@@ -19,14 +19,13 @@ The teaching approach is inspired by [LearnHarness](https://github.com/amosblomq
 
 ## Quick start
 
-It runs on your **Claude subscription** through Claude Code. **No API key needed.**
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Claude Code first. It runs on your **Claude subscription** through Claude Code. **No API key needed.**
 
 ```bash
 cd uniharness
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -e .                                        # or: uv pip install -e .   (add search by meaning: ".[semantic]")
-claude                                                  # one time: sign in with /login, then exit
-uniharness                                              # opens http://localhost:8765
+uv sync
+claude                     # one time: sign in with /login, then exit
+uv run uniharness          # opens http://localhost:8765
 ```
 
 If the app says Claude Code isn't signed in (this can happen on macOS, where the login lives in the Keychain), make a long-lived token instead:
@@ -42,7 +41,7 @@ Then just type what you want to learn. **+ New** always starts a fresh session w
 
 **Subjects are optional.** Make one (the sidebar, or 📚 Library) when you want to keep files, notes and progress together. Add files with **+ files**. If your source uses its own notation, write it in `data/courses/<subject>/conventions.md` (on disk, subjects live in `courses/`). `/` opens the command menu.
 
-Prefer the terminal? `uniharness cli` (math shows as raw LaTeX there).
+Prefer the terminal? `uv run uniharness cli` (math shows as raw LaTeX there).
 
 ## 📚 Library: see and control your data
 
@@ -57,7 +56,7 @@ Prefer the terminal? `uniharness cli` (math shows as raw LaTeX there).
 It doesn't read everything. For each question it searches page by page and opens only the pages it needs. PDFs over 20 pages that you attach in a chat aren't pasted into the conversation either; they're looked up the same way.
 
 - **By words:** always on. Finds exact terms, names and symbols.
-- **By meaning:** finds the right page when you use other words or another language (ask in Hebrew, find the English slide). Install with `pip install -e '.[semantic]'`, then press the button in 📚 Library to download the model once (135 MB). It runs on your computer.
+- **By meaning:** finds the right page when you use other words or another language (ask in Hebrew, find the English slide). Install with `uv sync --extra semantic`, then press the button in 📚 Library to download the model once (135 MB). Run the app with `uv run --extra semantic uniharness` to keep the extra installed. It runs on your computer.
 - **Picture pages:** slides whose equations are images have almost no text to search. **Describe picture pages** in the Library has your background agent look at each one once and write down what it shows. This uses your plan, so it only runs when you ask.
 
 In 🧠, the **Light size** and **Glow** sliders control how the 3D view looks.
@@ -373,7 +372,7 @@ To add a tool: write a function `(args, ctx) -> ToolResult`, wrap it in a `Tool(
 
 ## Choosing the agent
 
-Click **🤖** in the top bar (or edit `data/settings.yaml`, or run `uniharness agents` to see what's installed and signed in).
+Click **🤖** in the top bar (or edit `data/settings.yaml`, or run `uv run uniharness agents` to see what's installed and signed in).
 
 | Agent | Runs on | One-time setup |
 |---|---|---|
@@ -425,4 +424,4 @@ Other settings (environment variables): `UNIHARNESS_MAX_STEPS`, `UNIHARNESS_PY_T
 
 - `run_python` executes model-written code **on your computer** (separate process, timeout, working folder inside `data/sessions/`). It's not a security sandbox; it's meant for math. Don't point the app at materials you don't trust.
 - The server listens on `127.0.0.1` only. Don't expose it to a network.
-- Tests: `pip install -e .[dev] && pytest`. No login or key needed: they use scripted models, and if Codex / Gemini CLI are installed they also run the **real** CLIs against fake model servers to check the tools are actually called.
+- Tests: `uv sync --extra dev` then `uv run --extra dev pytest`. No login or key needed: they use scripted models, and if Codex / Gemini CLI are installed they also run the **real** CLIs against fake model servers to check the tools are actually called.
