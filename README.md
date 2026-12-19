@@ -1,0 +1,407 @@
+# UniHarness
+
+A personal teaching agent for **any** university course: engineering, sciences, medicine, law, humanities, languages. It first **measures what you already know**, then teaches from exactly there, and stores everything you learn in a **brain**: a knowledge graph shared across all your courses.
+
+- **Harness any agent:** the tutor can run on **Claude Code** (your Claude plan, the default), **Codex** (your ChatGPT plan), **Gemini CLI** (your Google account), **any MCP-capable command-line agent**, **any OpenAI-compatible endpoint** (local models via Ollama / LM Studio, or OpenRouter, OpenAI, Gemini API…), or an Anthropic API key. Switch with the 🤖 button, even mid-course: the brain, learner model, skills and tools stay the same.
+- **Probe first:** before teaching a new goal, it asks a few sharp questions to find your floor (what you reliably reason from) and your ceiling (where your reasoning runs out). You get an assessment card, then a plan from that point to the goal.
+- **A live plan map:** after measuring your level, the tutor draws a dependency map from what you hold to your goal (foundations at the bottom, goal on top), explains the approach, and waits for your OK. Every question moves "📍 you are here"; the map is redrawn when teaching shows it was wrong; unfinished plans carry over to your next session.
+- **The brain:** every idea that lands becomes a proposition in a graph, linked by reasoning chains ("these premises ⇒ this conclusion"). The same idea learned in two courses is one node with both tags, so it can bridge from DSP to probability to neuroscience. It's searched on every message (graph-RAG) and you can browse it (🧠 button).
+- **Modes (skills):** `/teach`, `/practice`, `/grill`, `/verify`, `/quick`, `/stuck`, `/lecture`, `/exam`, `/feynman`, `/intuition`, `/cheatsheet`, plus any you write yourself.
+- **Researches the web** when your materials and brain don't cover something, or when it needs to be current. It reads real sources, cites them inline, and can keep good ones in your brain with their links (`/research <topic>`).
+- **Checks itself:** computable claims go through real Python (numpy, scipy, sympy, python-control) before you see them; factual claims are grounded in your course materials with file+page.
+- **Knows you:** a learner model per course (what's solid, learning or shaky, your misconceptions, spaced-repetition reviews, exam dates).
+- **Knows the course:** searches your lecture PDFs/notes/homework, and a `conventions.md` per course keeps it in your lecturer's notation.
+- **Attention-friendly (helps with ADHD):** short chunks, one question at a time, a visible plan, a parking lot for tangents, a focus timer with break nudges, a 10-minute `/quick` mode for low-energy days, and a focus mode that hides everything else.
+
+The teaching approach is inspired by [LearnHarness](https://github.com/amosblomqvist/learnharness): find where your understanding ends, plan the shortest path to the goal, then teach one reasoning step at a time with a check after each step. The code here is a separate, much smaller Python implementation.
+
+---
+
+## Quick start
+
+It runs on your **Claude subscription** through Claude Code. **No API key needed.**
+
+```bash
+cd uniharness
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -e .                                        # or: uv pip install -e .
+claude                                                  # one time: sign in with /login, then exit
+uniharness                                              # opens http://localhost:8765
+```
+
+If the app says Claude Code isn't signed in (this can happen on macOS, where the login lives in the Keychain), make a long-lived token instead:
+
+```bash
+claude setup-token                       # prints a token tied to your subscription
+export CLAUDE_CODE_OAUTH_TOKEN=...       # Windows: setx CLAUDE_CODE_OAUTH_TOKEN "..."
+```
+
+Make sure `ANTHROPIC_API_KEY` is **not** set, because Claude Code would bill that key instead of your plan. UniHarness drops it automatically when it starts.
+
+Then:
+
+1. Pick **+ New course…** in the sidebar (e.g. "Control Systems").
+2. Click **+ files** and add lecture PDFs, homework, past exams, and photos of the board.
+3. Open `data/courses/<course>/conventions.md` and write down your lecturer's quirks (contour direction, sign conventions, DFT definition…). The agent also adds to this file when you correct it.
+4. Click a mode, or just type. `/` opens the command menu.
+
+Prefer the terminal? `uniharness cli` (math shows as raw LaTeX there).
+
+## Modes
+
+| Command | What it's for |
+|---|---|
+| `/teach <topic>` | Learn something properly: probe → plan → one step + one check at a time |
+| `/practice <topic>` | Exam-style problems in your course's style; the answer is verified and locked in *before* you see the problem; hint ladder |
+| `/grill <topic>` | Rapid-fire escalating questions with a score. Finds the holes before the exam does |
+| `/verify` | Attach your homework (photo/PDF/text): it finds the **first wrong step** instead of handing you the answer |
+| `/research <topic>` | Look something up properly: several searches, reads and cross-checks sources, cites them, offers to keep the best in your brain |
+| `/stuck` | Socratic hints to get unstuck on a problem without it being done for you |
+| `/quick` | 10 minutes, zero decisions: due reviews + quick wins. For days when starting is the hard part |
+| `/lecture <file>` | Walk through a specific lecture in your lecturer's notation, then save a summary note |
+| `/exam` | Plan backwards from an exam date in short, realistic sessions, saved as a note |
+| `/feynman <topic>` | You explain; it plays a curious confused student and pokes holes |
+| `/intuition <topic>` | Plots and physical pictures for things you can compute but don't *feel* |
+| `/cheatsheet <topic>` | A verified formula sheet in your course's notation |
+
+Other commands: `/course <name>`, `/park <thought>`, `/break`, `/normal`, `/done` (saves a summary so next session picks up where you stopped), `/help`.
+
+You don't have to use commands; asking "quiz me on root locus" switches modes by itself.
+
+## The probe: starting where you are
+
+`/teach`, `/lecture` (and plain "explain X" for anything non-trivial) start in a **probe phase** (🔍 badge in the top bar):
+
+1. The goal is made concrete ("understand entropy" → "predict the sign of ΔS for common processes and say why").
+2. The brain and learner model are checked first: what you've shown before isn't re-tested, and knowledge from *other* courses counts.
+3. A few questions, one at a time, chosen so different mental models give different answers. It asks for your reasoning, not definitions.
+4. Binary search for your edge: a strong answer jumps ahead, a miss narrows back.
+5. You get a card: ✅ solid / 🟡 partial / ⭕ gap per strand, your floor, your edge, and where teaching starts. Those results go into your learner model.
+
+The rules live in `uniharness/prompts/probe.md`; edit them to change how it measures.
+
+## The plan map
+
+After the probe, the tutor plans (it's told to think hard here) and draws the plan as a **dependency map** in a panel beside the chat (🗺 in the top bar):
+
+- **Nodes are landmarks**, not lesson steps: ◆ foundations (taken as given) at the bottom, the stations in between, ★ your goal on top. An arrow means "needed before". Only what's on the path to your goal is on the map, and what you already know is shown dashed and skipped.
+- **You approve it first.** The tutor explains the approach in a few sentences and waits: *✓ Looks good* or *✎ Change something*.
+- **It moves with you.** Every question is tagged with its node, so 📍 *you are here* moves as you go. Covered nodes fill in, answer dots show how each one went (green / amber / red), and a small dot shows your mastery of that node's concept.
+- **It changes when it was wrong.** If teaching shows a missing foundation or something you already know, the tutor redraws the map (progress is kept, and the reason is shown under the map). "A map that can't change is a wrong map."
+- **Click a node** to see what it builds on, then *▶ Work on this next*, *✓ I already know this* (it checks you quickly first), or *❓ Why is this on the path?*
+- **It carries over.** An unfinished plan is offered at your next session in that course (*↻ Continue…*).
+
+The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the model is in `plan.py`.
+
+## Interactive learning (beyond chat)
+
+- **Question cards.** Checks, predictions and probe questions come as cards: multiple choice, free text, or a number (with tolerance). Each card has a box for your reasoning, which can be messy, and a confidence rating from 1 to 5. The correct answer stays hidden from the page; the server grades the card and tells the tutor. A confident wrong answer is treated as a misconception to fix.
+- **Coding questions.** You get a small editor (Tab indents). **▶ Run tests** runs hidden tests against your code in a sandboxed subprocess. Then you submit. The tests are checked against a reference solution before you ever see the question.
+- **🧮 Solve panel (math, physics, circuits).** Instead of typing just a final number, you work the problem out line by line in a **visual equation editor** (MathLive; no LaTeX needed). Type `/` for a fraction, `^` for a power, `sqrt`, `pi`, `omega`…, or use the ⌨ math keyboard. Enter starts a new line. Every line is checked as you type:
+  - ✓ follows from your earlier lines (rearrangements, substitutions)
+  - ✗ algebra slip: this line doesn't follow
+  - NEW: a relation you brought in (a law, a definition); the tutor judges it
+  - ⚠ units don't match ("you're adding a voltage to a current")
+  
+  The problem's **givens** appear as chips you click to insert. Any line made of known quantities shows its value with units (`= 340.1 µA`). The final answer is graded as a formula or as a value with units: `2500 mV` = `2.5 V`; a missing unit, a wrong kind of quantity, an off-by-1000 prefix, a factor of 2π (ω vs f) and sign slips are all called out. **💡 Hints** come one at a time (nudge → method → first step), and **😵 stuck here** asks the tutor about one specific line. After you submit, **🎚 What if…?** sliders sweep each given and plot the answer live (log axis for R, C, L, f), with the correct formula dashed if yours differs.
+- **Writing equations anywhere.** Press **∑**, **Ctrl+M** or **Alt+=** in the chat box or any answer/reasoning box to open the equation editor. It's a visual editor (no LaTeX): `/` makes a fraction, `^` a power, `_` a subscript; `sqrt`, `pi`, `omega`, `int`, `sum`, `<=`, `->` and `+-` turn into symbols. Palettes cover basics, Greek, calculus, EE/signals (jω, ∠, ℱ, ℒ, δ(t), u(t)), vectors and matrices, and logic and sets. Enter inserts the equation. Double-click an equation already in the chat box to edit it. A live preview above the chat box shows how your message will look, and your own messages render as real math.
+- **Mode descriptions.** Every mode in the sidebar shows a one-line summary of what it changes; hover for the full description.
+- **Code-training blocks.** Three short drill formats, all auto-checked:
+  - **🔮 Predict the output.** Trace a snippet and write exactly what it prints. Errors count as output. Then see the real output and run it.
+  - **🧩 Arrange the code (Parsons puzzles).** Drag shuffled lines into order and set their indentation (drag sideways or use ⇤ ⇥). A few decoy lines target common mistakes. Each line gets its own feedback: green right, amber wrong indent, red misplaced, purple decoy. If the tutor attached tests, any order that passes them counts.
+  - **✏️ Fill in the code.** Type into the blanks that carry the idea. Answers are checked against accepted answers (ignoring spacing and quote style) or against hidden tests.
+- **`/code` training track.** A gym for any programming skill: lists, numpy, recursion, C pointers, DSP code. It climbs a ladder: predict → arrange → fill in → fix a bug → write it → use it in a new context. Two right in a row moves you up a rung; a miss gets a smaller drill on exactly that mistake, and a confident miss is treated as a misconception to come back to.
+- **Interactive demos.** The tutor can build a small HTML/JS simulation, such as a step response with a damping slider. It runs inline in a sandboxed iframe with no network access.
+- **Annotated figures.** The tutor can cut out part of a page from your course PDFs and draw arrows, boxes and labels on it ("look *here*").
+- **Side questions.** Use 💬 **Aside**, or select any text in the lesson and click *Ask aside*. You get a quick answer in a side panel, and the lesson's flow and plan stay as they were.
+- **Dictation.** The 🎤 button sits on the composer and on every reasoning box. **EN/HE** switches the language. This needs Chrome or Edge; the button hides itself when the browser has no speech recognition.
+- **Drawing pad.** 🖊 opens a canvas for circuits, diagrams and handwritten math, with pens, colours, an eraser and undo (Ctrl+Z). The sketch is attached to your next message as an image. **Optics stamps** let you sketch a setup in seconds: an optical axis, object/image arrows, rays (Shift for horizontal), dashed virtual rays, converging/diverging lenses, concave/convex/plane mirrors, stops, screens and labelled points (F, F′, C). Stamps snap onto the axis.
+- **🧮 Engineering calculator** (top bar). Type like you would on paper; units are tracked and checked:
+  - `10 kΩ * 2 mA` → `20 V`, `12 V * 12 V / 8 Ω in W` → `18 W`, `c / 2.4 GHz in cm`, and `5 V + 2 A` gives an error (a voltage plus a current).
+  - SPICE suffixes `4.7k 10n 2.2u 1meg`. Milli needs a unit (`5 mA`), since a bare `m` means metres.
+  - `R1 = 4.7k` stores a variable (chips under the history), `ans` is the last result, and `R1 || 10k` is a parallel combination.
+  - Complex with `j`: `1/(j 2 pi f C)`, `(3+4j) in polar` → `5 ∠ 53.13°`, plus `abs()`, `arg()`, `Re()`, `Im()`.
+  - `dB()`, `log10`, `ln`, trig with `deg`. Constants: `c q k_B eps0 mu0 h g N_A V_T`.
+  - Live preview as you type, ↑/↓ for history, and **→ chat** drops a result into your message. A keypad of units and functions covers mouse use.
+  - **🎨 Parts tab:** the nearest E12/E24/E96 value (with error and the neighbours) and the resistor colour bands.
+- **🔌 Circuit lab.** A circuit simulator that works like Falstad/CircuitJS, built in (works offline). Open it from **🔌** in the top bar, or get a live circuit from the tutor right in the chat.
+  - **Draw:** pick a part (or press its key) and drag on the grid. Parts: wires `W`, resistors `R`, capacitors `C`, inductors `L`, DC sources `B`, AC/signal sources `A` (sine, square, triangle), current sources `I`, ground `G`, switches `S`, diodes `D`, LEDs `E`, NPN/PNP `N`/`P`, N/P-MOSFETs `M`/`K`, op-amps `O`, voltmeters `U`. `R` rotates, Del deletes, Ctrl+Z undoes, double-click edits a value (`4.7k`, `10u`, `1meg`), and the wheel zooms.
+  - **Run** (Space): real-time transient simulation with **moving current dots** and **voltage colours** (green +, red −). Hover anything for V, I and P; click a switch to flip it; LEDs glow with their current.
+  - **📈 Scope** any node voltage or part current; **🎚 sliders** tweak values while it runs.
+  - **DC op** labels every node with its operating-point voltage; **AC sweep** draws a Bode plot (gain and phase, with the −3 dB point).
+  - **💬 Ask the tutor** sends the circuit (netlist, node voltages, scope readings) into your message.
+  - Examples: divider, RC charging, RLC ringing, rectifier, LED, common-emitter amplifier, inverting op-amp, RC low-pass.
+
+  The engine is modified nodal analysis like SPICE: trapezoidal integration, Newton–Raphson for diodes, transistors and op-amps (with rail saturation), and a small-signal AC analysis. It's checked against hand calculations (`tests/js/`).
+- **Optics ray diagrams.** For geometric optics the tutor draws *traced* diagrams with `draw_optics`, not hand-waved sketches. It supports thin lenses, mirrors, refracting surfaces, stops and screens, an object or an incoming beam, and principal, fan or marginal rays. Real and virtual images (with dashed back-extensions), intermediate images in multi-lens systems, and F, F′ and C are all marked. The tutor gets the computed image positions and magnifications, so it checks its algebra against them. It can also hide the image and ask you to predict it first.
+- **Optics code.** Inside `run_python`, the tutor has `optics`: ABCD matrices, the thin-lens equation, Snell, Fresnel, Brewster, thin films, Gaussian beams (q-parameter), single slit, double slit, gratings, Airy, and angular-spectrum propagation.
+- **Flashcards.** Use `/flashcards`, or the tutor adds cards while you learn. 🃏 reviews the cards that are due, with spaced repetition (SM-2: Again/Hard/Good/Easy, keys 1–4). Grades also feed the mastery model.
+- **Practice from memory.** In 🧠, open any fact, concept or mistake, then click **＋ Practice set**. **🏋️ Practise N selected →** starts a practice session on exactly those.
+
+Guard rails: during the opening probe, the tutor can only ask questions. It can't plan, teach or write to memory until it has finished assessing you. Until you confirm the plan, it can't start teaching from it. Extracted memory runs through an **identity auditor**, which checks that "the same fact" really is the same fact before merging.
+
+## Getting things done: homework, exams, Moodle, phone
+
+### 🎓 Moodle
+Click **🎓 Moodle** in the sidebar (next to *+ files*) enter your university's Moodle address, and connect once, with one of:
+- **Username & password.** The password is sent only from this app, on your computer, to Moodle, once, to get an app token. It's never saved; only the token is kept, in `data/moodle.json`.
+- **A token** from Moodle → your profile → Preferences → *Security keys* (the "Moodle mobile web service" key).
+- **The single sign-on link**, if Moodle signs you in through a university page (instructions in the dialog).
+
+Then pick which Moodle courses to sync and where each one goes (an existing course, or a new one). Every 6 hours (and on *Sync now*):
+- new and changed **course files** (PDFs, notes, homework, past exams, code; not recordings) download into `data/courses/<course>/materials/moodle/<section>/` and are **added to memory**;
+- **assignments** (with their text and attached files) and **quiz deadlines** appear under **Upcoming**, and the tutor knows about them.
+
+It uses Moodle's official web-service API (the one the Moodle phone app uses). If a site has that API switched off for students, the dialog says so; you can still add files by hand.
+
+### 📥 Homework agent (`/homework`)
+Click a deadline under **Upcoming**, attach an assignment PDF, or just type `/homework`. The tutor:
+1. splits the assignment into its problems, with honest time estimates and the concepts each one tests;
+2. spreads them over the days before the deadline in ~45-minute sittings, keeping the last day for `/verify` (you get a checklist and a day-by-day plan; progress shows in the sidebar);
+3. coaches each problem: the solve panel for calculations, Socratic hints, and teaching the idea on a *different* example when you're stuck.
+
+**It never writes a solution you could hand in.** It's there to make *you* able to solve it.
+
+### 📝 Past exams and timed mock exams (`/mock`)
+The tutor reads the course's past exams (files named like *exam*, *moed*, *מבחן*, *בחינה*, *מועד*…) and shows **what the exams actually test**: topics by share of points, next to your own mastery, plus typical questions and question types. Then it writes a **mock exam** in your lecturer's style (new questions, answers checked first) and starts a **countdown**. Hints, side questions and feedback are off until you submit (or time runs out). Then you get points per question, what cost you the most, and a focus list.
+
+### 📱 Phone buddy (Telegram)
+Click **📱** in the top bar. Make a bot with @BotFather (30 seconds), paste its token, and press Start in the bot. From then on:
+- `/review`: due flashcards with Show / Again / Hard / Good / Easy buttons (the same deck and spaced repetition as the app)
+- `/due`: deadlines, homework and review count
+- anything else: ask your tutor, with the same memory (it's a "📱 Phone" session in History; math comes as Unicode, since Telegram can't render LaTeX)
+- one **daily nudge** at a time you choose, *only* when something's actually due
+
+The bot runs from this computer (no server anywhere), and only answers the one chat you paired with a one-time code.
+
+### Nothing gets lost
+- **Automatic wrap-up.** Starting a new session, switching sessions, closing the tab, or 20 quiet minutes wraps the old session up in the background: the rest of what you learned goes into memory, and a two-line summary is saved for next time. `/done` still works too.
+- **General course.** If you study with no course picked, the session is filed under **General**, so mastery, reviews and plans still count. Switch to the real course later (`/course Signals`, or the tutor does it) and that session's progress moves with it.
+
+## Hebrew (RTL)
+
+- **Every paragraph picks its own direction.** Hebrew reads right-to-left and English left-to-right, even in a mixed message. Lists and quotes follow their first word; text boxes follow what you type.
+- **Math and code always stay left-to-right**, so $\omega_c = 1/RC$ inside a Hebrew sentence comes out the right way round.
+- **Backwards PDFs are fixed.** Many Hebrew lecture PDFs store text in visual order, which extracts as "לגעמה". Pages like that are detected from final letters (ם ן ץ…) that sit at the start of words, then flipped. Formulas and numbers inside them are kept intact.
+- **Reply language** is set by `language:` in your profile: `auto` (the tutor answers in whatever language you write in; this is the default), `Hebrew` or `English`. In Hebrew, the first time a technical term comes up, the tutor writes its English name next to it: התנגדות (resistance).
+- **🔤 terms** under the course picker is a Hebrew ↔ English glossary for each course, so the lecturer's Hebrew and the textbook's English line up. The tutor adds terms as you go (`glossary_add`) and uses them from then on. You can also add or remove terms yourself.
+
+## Courses: you decide
+
+- **🔒 Course lock** (under the course menu, on by default): the tutor never switches or creates a course by itself. It only mentions it in one line when a topic seems to belong elsewhere. Click it to let the tutor switch.
+- **Picking another course mid-session** asks what you mean: *start a new session there* (this one stays put), *move this whole session there* (it was filed wrong; its memories and progress move too), or *continue here in the new course from now on*.
+- **Moving old sessions:** in History, hover a session and click ⇄, or click the course badge at the top of a session. The History filter shows all courses, this course, or one course.
+
+## Switching agents mid-conversation
+
+Click 🤖 at the top to pick which agent answers **in this conversation**: Claude Code, Codex, Gemini CLI, a local model, or the API. The new agent gets the whole conversation so far, including what the previous agent said and which tools it used, and a divider marks where the switch happened. Other conversations keep their own agent. *Default agent & settings…* in the same menu sets the agent for new conversations.
+
+Claude Code keeps its own copy of a conversation. If another agent answered in between, UniHarness starts it a fresh session with the full history instead of resuming its outdated copy.
+
+### Tools load when needed
+
+Every message carries a small core of tools (question cards, Python, memory, materials, modes). The rest come in groups (plan map, practice panels, circuits, optics, slides, homework/exams, web), each with its own instructions. A group loads when the mode needs it, when your message is clearly about it ("RC circuit", "עדשה"), or when the tutor asks for it (`more_tools`). Once loaded, a group stays for the rest of the session. In a fresh session this roughly halves the fixed per-message overhead (tool descriptions plus system prompt, measured in characters).
+
+## Model, effort and context
+
+- In the 🤖 menu, **Model & effort** sets these for this conversation only. Use a faster model or lower effort for quick questions, and raise it for proofs and debugging. Claude Code and the Anthropic API support Low to Max; Codex Low to XHigh; OpenAI-style endpoints Low to High; Gemini CLI has no effort setting. The default effort for new conversations is in *Default agent & settings…*.
+- If a model refuses an effort level, the reply uses the model's default, you're told once, and that level isn't sent again for that model.
+- The **context meter** next to Send shows how full the context was on the last reply: an exact count of the window for Claude Code and the API; an estimate of what was sent for Codex and Gemini. From 80% a **Fresh chat** button appears; the old chat is wrapped up into memory first.
+
+## Seeing the model think
+
+While the tutor reasons, a muted **💭 Thinking…** panel streams above the answer. Once it answers, the panel folds into **💭 Thought for 8s ▸**, which you can open later, also after a reload. This is the summary of its reasoning that each agent provides: Claude Code, Codex, the Anthropic API, and local reasoning models through an OpenAI-style endpoint. Gemini CLI doesn't pass its thoughts on. Turn it off with *Show the model's thinking* in *Default agent & settings…*. If a model can't show its thinking, it's turned off for that model after one message.
+
+## Presentations (`/present`)
+
+The tutor builds talks you'll actually give, like a final-project defence or a seminar, using Claude's presentation method. It agrees an outline with you first (one message per slide, titles that state the point, about 1.5–2 min per slide). Then it builds the slides with a theme picked for your topic, a visual on every slide (numbers, equations, steps, comparisons, real charts, your plots) and speaker notes. It checks that every slide fits and that the timing matches your talk length.
+
+- **In the app:** the slides open in a viewer. **Present** goes full screen (F, arrow keys, B blanks the screen). **Presenter view** opens a second window with your notes, a timer and the next slide; the two windows stay in sync. Double-click any text to edit it, and ↶ undoes. The tutor sees your edits.
+- **⤓ PowerPoint** downloads an editable .pptx: real text boxes, native charts, and speaker notes in the notes pane. Equations are high-resolution images, and the LaTeX source is kept in each image's alt text. **⤓ PDF** prints one slide per page.
+- **Rehearsal:** say what you'd say slide by slide and get timing and feedback, then face 4–6 examiner questions.
+- Hebrew slides are laid out right-to-left. The method is adapted from Anthropic's pptx skill (Apache-2.0); see `licenses/`.
+
+## Memory: one graph (graph RAG)
+
+**Fixing what's filed where.** Each memory is tagged with the course you were studying when it was taught. Switching a session to another course keeps the earlier teaching in the old course. To fix a mistake: in the brain view's colour key, click **manage** next to a course to see its memories grouped by lesson. Tick the ones that don't belong, then move them, remove them from the course, or delete them. You can also move a whole lesson at once. Clicking a single memory shows its course chips (✕ removes one) and *Move to…* / *Also belongs to…* menus.
+
+
+Everything UniHarness remembers is **one graph**, which it calls the brain:
+
+| Node | What it is | Stored in |
+|---|---|---|
+| ● **fact** | a self-contained statement learned in a lesson, a lecture file or a web source | `brain/graph.json` |
+| ■ **concept** | an idea you're learning, with your mastery per course and when it's due for review | `learner.json` |
+| ▲ **mistake** | a specific misconception that was caught (especially confidently wrong answers) | `learner.json` |
+| ◆ **lesson** | a past session: title, date, summary, what it taught and practised | `sessions/` |
+| ▪ **source** | the lecture file or web page facts came from | facts' sources |
+| ★ **deadline** | an exam or quiz, linked to the concepts its topics name | `learner.json` |
+| ⬡ **course** | course hubs | `courses/` |
+
+They're linked by typed edges: *because* (reasoning chains between facts), *about* (fact → concept), *mistake* (misconception → concept), *needed for* (concept → concept, **learned from your plan maps**), *taught* / *practised* (lesson → fact / concept), *from* (fact → source), *tests* (deadline → concept), and course links.
+
+**Retrieval is graph RAG.** On every message, a lexical search (BM25 + fuzzy trigrams) finds matching nodes of *any* type. Activation then spreads three steps along the weighted links, normalised so course hubs don't flood everything. The best nodes of each type go to the tutor as a structured brief:
+
+> *Facts already in your memory* (with their reasoning) · *your state on these concepts* (and what they build on) · *misconceptions caught before* · *past lessons on this* · *sources to cite* · *related deadlines*
+
+So asking about the distribution of X+Y in Probability also brings back the convolution facts you learned in Signals (via a "needed for" link), the misconception you had last week, the lesson where you did flip-and-slide, the lecture page to cite, and the midterm that tests it.
+
+**How it fills up:** the tutor writes facts as steps land (`brain_add`); a background extractor reads what was taught (in long sessions and at `/done`); course files and web pages can be imported; the learner model, lessons, plans and deadlines join automatically.
+
+**Browsing:** 🧠 (Ctrl+B) opens your memory as a **3D neural cloud**: each course is a glowing cluster of neurons in its own colour, reasoning chains are the dendrites inside it, and faint curved filaments bridge courses. Your mastery tints each neuron (bright = solid, warm = shaky, dim = untested). It rotates slowly; drag to orbit, scroll to zoom, click a neuron to fly to it.
+
+**Watch your memory fire.** Whenever the tutor recalls memory for your message, the recalled neurons light up (the direct matches first, then what they're linked to) and pulses travel along the links between them: the graph-RAG walk, made visible. If the 🧠 view is closed, the 🧠 button pulses and the firing replays when you open it.
+
+Prefer a flat map? The **2D** button switches (it remembers your choice). The 3D view needs WebGL, which any laptop GPU (including integrated graphics) handles; without WebGL it falls back to 2D automatically.
+
+The memory graph view also lets you toggle layers (facts, concepts, mistakes, lessons, sources, deadlines, courses), filter by course or session, search, and click any node. Concepts show your mastery per course and their mistakes and prerequisites; lessons can be reopened or turned into a recap quiz; mistakes have *Check if I still think this*.
+
+The files stay the source of truth; `memory.py` joins them into the graph and caches it until something changes. The extractor model is `UNIHARNESS_BRAIN_MODEL`, or pick a separate agent for background brain work in 🤖.
+
+## Your own modes
+
+A mode is a Markdown file. Put it in `data/skills/` and it appears in the sidebar and the `/` menu:
+
+```markdown
+---
+name: derive-it
+command: derive
+description: Derive a formula with me doing each step.
+---
+Instructions for the agent, in plain language…
+```
+
+Add `probe: true` to the header to make the mode start with the probe phase. A file with the same `name` as a built-in mode **replaces** it, so you can make `/grill` harsher or `/teach` slower without touching code. See `examples/skills/derive-it.md`. The built-in modes in `uniharness/skills/` are good templates.
+
+## How you like to learn
+
+Click **⚙ How I like to learn** (or edit `data/profile.yaml`). Everything there goes into the agent's instructions on every message:
+
+```yaml
+language: English            # math always stays in LaTeX
+attention:
+  enabled: true
+  chunk_words: 120           # max new material before you're asked something
+  one_question_at_a_time: true
+  break_every_minutes: 25
+  park_tangents: true
+  ...
+about_me: |
+  Free text: how you learn, what annoys you, what works.
+```
+
+## Your data
+
+Everything is plain files in `data/` that you can open, edit, back up or sync:
+
+```
+data/
+  profile.yaml                  how you like to be taught
+  learner.json                  how well YOU hold each concept (mastery, misconceptions, reviews, exams)
+  brain/graph.json              the knowledge graph: propositions + reasoning chains, all courses
+  courses/<course>/
+    conventions.md              your lecturer's notation, always in context
+    materials/                  PDFs, slides, homework, photos
+    notes/                      summaries, cheat sheets, exam plans the agent saved
+  skills/                       your own modes
+  sessions/                     every conversation, plus generated plots
+```
+
+Change the location with `UNIHARNESS_DATA=/path/to/folder`. Point it at a synced folder (Drive, Dropbox) to use the same data on two computers.
+
+**Backups:** `data/` is never committed to git, so back it up yourself. `scripts/backup.sh <folder or rclone remote>` saves a dated archive and keeps the newest 7. It leaves out saved sign-in tokens and agent settings.
+
+## How it works
+
+```
+your message
+  → system prompt = teaching doctrine + probe rules + your profile + active course
+                    (conventions, files, learner model, last session) + phase (probe/teach)
+                    + brain context retrieved for this message + active mode
+  → Claude streams a reply and may call tools
+  → tools run (Python check, search materials, update learner model, plan…)
+  → results go back to Claude → repeat until it answers (max 24 steps)
+```
+
+| File | Role |
+|---|---|
+| `agent.py` | The loop, the system prompt, slash commands, context trimming |
+| `backends.py` | Agent registry, settings (`data/settings.yaml`), status checks |
+| `subscription.py` | Claude Code via the Claude Agent SDK (default) |
+| `cli_agents.py` | Codex, Gemini CLI and custom agents: command building, output parsing |
+| `openai_compat.py` | Any `/v1/chat/completions` endpoint, with UniHarness running the tool loop |
+| `web.py`, `tools/web_tools.py` | Web search providers, page reading with URL safety, brain import with citations |
+| `toolhost.py` | UniHarness's tools as an MCP server (streamable HTTP) for any agent |
+| `turns.py` | Shared turn recording: same history format whatever agent ran it |
+| `llm.py` | Optional API-key backend (streaming, prompt caching) and a scripted fake for tests |
+| `tools/python_exec.py` | Sandboxed-ish Python runner; plots go to both you and the model |
+| `tools/materials.py` | Courses, PDF text extraction, BM25 search (no vector DB needed) |
+| `plan.py`, `tools/plan_tools.py` | The plan map: validation (one goal, no cycles, nothing off-path), statuses, carry-over |
+| `memory.py` | One graph of all memory: typed nodes/edges from every store, graph-RAG retrieval, export for the UI |
+| `brain.py` | Knowledge graph: storage, dedupe/merge, graph-RAG retrieval, LLM extraction, imports |
+| `tools/brain_tools.py` | `brain_search`, `brain_add`, `brain_node`, `brain_import`, `begin_probe`, `probe_done` |
+| `search.py` | BM25 + trigram similarity used by materials and the brain |
+| `prompts/probe.md` | The probe rules |
+| `tools/learner.py` | Learner model + spaced repetition |
+| `tools/session_tools.py` | Plan, parking lot, locked practice answers, mode switching, wrap-up |
+| `prompts/base.md` | The teaching approach: edit it to change how it teaches everywhere |
+| `skills/*.md` | The modes |
+| `server.py`, `web/index.html` | Local web app (FastAPI + server-sent events, KaTeX math, 3D memory view with three.js + 3d-force-graph, d3 maps, all bundled offline) |
+
+To add a tool: write a function `(args, ctx) -> ToolResult`, wrap it in a `Tool(...)` with a JSON schema, and add it to a `TOOLS` list.
+
+## Choosing the agent
+
+Click **🤖** in the top bar (or edit `data/settings.yaml`, or run `uniharness agents` to see what's installed and signed in).
+
+| Agent | Runs on | One-time setup |
+|---|---|---|
+| **Claude Code** (default) | your Claude plan | `claude` → `/login` (bundled with the app) |
+| **Codex** | your ChatGPT plan | `npm i -g @openai/codex`, then `codex login` |
+| **Gemini CLI** | your Google account | `npm i -g @google/gemini-cli`, then run `gemini` once and sign in |
+| **Custom agent** | whatever it uses | give a command template (see below) |
+| **OpenAI-compatible endpoint** | local model, or that service's API key | pick a preset: Ollama, LM Studio, OpenRouter, OpenAI, Gemini API, or any `/v1` URL |
+| **Anthropic API key** | pay as you go | `ANTHROPIC_API_KEY` |
+
+**How every agent gets the same tutor.** UniHarness serves its own tools (Python checks, your materials, the brain, the learner model, plan, probe…) as an **MCP server inside the app**. Each turn, the agent gets the teaching instructions, the conversation so far, and a private link to those tools, which are auto-approved for that turn only. The agent's *own* shell/file tools stay locked down: Codex runs with a read-only sandbox, and Gemini only trusts the UniHarness server. Because the history is kept by UniHarness rather than by the agent, you can switch agents between messages and the lesson continues.
+
+**Background brain work** (extracting knowledge into the graph) can use a different agent, e.g. teach with Claude Code but extract with a local Ollama model to save your plan's limits.
+
+**Custom agents.** Anything that can connect to an MCP server over HTTP works. Give a command with placeholders:
+
+```
+myagent --mcp-url {mcp_url} --prompt-file {prompt_file} --model {model}
+```
+
+`{mcp_url}` is UniHarness's tool server for this turn, `{prompt_file}` holds the instructions + conversation (without it, the prompt goes on stdin), `{system_file}` holds just the instructions, and `{workdir}` is a scratch folder. Whatever the agent prints becomes the tutor's reply. `tests/fake_agent.py` is a 25-line working example.
+
+## Web research
+
+The tutor trusts sources in this order: **your course materials → your brain → the web**. The web fills gaps and keeps things current; it never overrides how your course does things.
+
+- **Tools for every agent:** `web_search`, `web_fetch` (pages and online PDFs, in parts) and `brain_import_url` (reads a source into the brain as propositions that cite the URL; it shows up as 🌐 under "Where you met it").
+- **Search provider:** DuckDuckGo works with no key. For heavier use, set `TAVILY_API_KEY` or `BRAVE_API_KEY` (both have free tiers), and *Automatic* picks it up.
+- **Native search too:** Claude Code gets its own read-only WebSearch/WebFetch, Codex runs with `--search`, and Gemini CLI has Google Search built in. These are covered by your plans.
+- **Safety:** only http(s); addresses that resolve to your own machine or local network are refused, including via redirects; page text is passed to the tutor as untrusted data with an instruction to ignore any commands in it.
+- Turn it off, or change provider, with 🤖 → *Web research*.
+
+## Subscription, models & limits
+
+The rest of this section is about the default agent, Claude Code. By default UniHarness runs through the **Claude Agent SDK**, which drives the Claude Code CLI bundled with it, signed in with your Claude account. Usage counts against your **plan's usage limits** (the same pool as Claude Code), not a separate bill. If you hit your limit, the app tells you; it resets on your plan's normal schedule.
+
+- Claude Code's own tools (shell, file editing, web) are **switched off** for the tutor: it only gets UniHarness's tools (Python checks, your materials, the brain, the learner model).
+- Each conversation continues one Claude Code session, so long lessons keep their context.
+- Model: Claude Code's default for your plan. Pick one with `export UNIHARNESS_MODEL=opus` (or `sonnet`, or a full model name).
+- The brain's background extraction uses `UNIHARNESS_BRAIN_MODEL` (default `sonnet`). It also counts toward your limits, and importing big PDF folders uses a fair amount, so import a few lectures first.
+
+Prefer a pay-as-you-go API key instead? `export UNIHARNESS_BACKEND=api` plus `ANTHROPIC_API_KEY`. The top bar then shows a running cost estimate.
+
+This is for running on **your own** account, for yourself. Anthropic doesn't allow products that let *other people* log in with their claude.ai accounts, so don't host it for others.
+
+Other settings (environment variables): `UNIHARNESS_MAX_STEPS`, `UNIHARNESS_PY_TIMEOUT`, `UNIHARNESS_MAX_TOKENS`, `UNIHARNESS_KEEP_TOOL_RESULTS`.
+
+## Notes
+
+- `run_python` executes model-written code **on your computer** (separate process, timeout, working folder inside `data/sessions/`). It's not a security sandbox; it's meant for math. Don't point the app at materials you don't trust.
+- The server listens on `127.0.0.1` only. Don't expose it to a network.
+- Tests: `pip install -e .[dev] && pytest`. No login or key needed: they use scripted models, and if Codex / Gemini CLI are installed they also run the **real** CLIs against fake model servers to check the tools are actually called.

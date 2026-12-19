@@ -1,0 +1,894 @@
+"""The agent loop.
+
+    user message
+      -> build system prompt (doctrine + your profile + active course + learner model + active mode)
+      -> model streams a reply, possibly asking for tools
+      -> run the tools, append results, call the model again
+      -> repeat until the model answers without tools (or the step cap is hit)
+
+`Agent.send()` is a generator of UI events, so the web UI and the CLI consume the same loop.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import threading
+import time
+import traceback
+from datetime import datetime
+from typing import Any, Iterator
+
+from .brain import Brain, extract_session, uncovered_session_text
+from .memory import memory_for
+from .plan import describe as describe_plan
+from .plan import progress as plan_progress
+from .config import Config
+from .llm import LLM, TurnResult
+from .profile import attention_settings, load_profile, render_profile
+from .session import Session
+from .skills import find_by_command, load_skills, skills_index
+from .tools import Tool, ToolContext, ToolResult, all_tools
+from .tools.learner import LearnerModel
+from .tools.materials import Materials
+
+Event = dict[str, Any]
+
+HELP = """**Commands**
+- `/course <name>`: switch course (`/courses` lists them)
+- `/teach <topic>`, `/grill <topic>`, `/practice <topic>`, `/verify`, `/lecture <file>`, `/exam`, `/quick`, `/feynman <topic>`, `/stuck`, `/cheatsheet <topic>`, `/intuition <topic>`: switch mode (`/modes` lists all, including your own)
+- `/normal`: leave the current mode
+- `/park <thought>`: park a tangent for later
+- `/break`: reset the focus timer
+- `/done`: wrap up and save where you stopped
+"""
+
+
+def well_formed(msgs: list[dict]) -> list[dict]:
+    """Make a history safe for API agents after other agents wrote part of it: every tool_use gets a tool_result,
+    stray tool_results are dropped, roles alternate, and the history starts with the learner.
+    thinking / redacted_thinking blocks are kept exactly as they are and where they are (the API needs them back
+    unchanged to continue a tool loop)."""
+    uses = {b["id"] for m in msgs if m["role"] == "assistant" and isinstance(m["content"], list)
+            for b in m["content"] if b.get("type") == "tool_use"}
+    out: list[dict] = []
+    for m in msgs:
+        content = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": str(m["content"])}]
+        if m["role"] == "user":
+            content = [b for b in content if b.get("type") != "tool_result" or b.get("tool_use_id") in uses]
+        content = [b for b in content if not (b.get("type") == "text" and not str(b.get("text", "")).strip())]
+        if not content:
+            continue
+        if out and out[-1]["role"] == m["role"]:
+            out[-1] = {"role": m["role"], "content": out[-1]["content"] + content}
+        else:
+            out.append({"role": m["role"], "content": content})
+    for i, m in enumerate(out):  # answer any tool call that has no result (e.g. a tool only the other agent had)
+        if m["role"] != "assistant":
+            continue
+        ids = [b["id"] for b in m["content"] if b.get("type") == "tool_use"]
+        if not ids:
+            continue
+        nxt = out[i + 1] if i + 1 < len(out) and out[i + 1]["role"] == "user" else None
+        have = {b.get("tool_use_id") for b in (nxt["content"] if nxt else []) if b.get("type") == "tool_result"}
+        missing = [{"type": "tool_result", "tool_use_id": t, "content": "(handled by another agent)"} for t in ids if t not in have]
+        if missing:
+            if nxt:
+                nxt["content"] = ([b for b in nxt["content"] if b.get("type") == "tool_result"] + missing
+                                  + [b for b in nxt["content"] if b.get("type") != "tool_result"])
+            else:
+                out.insert(i + 1, {"role": "user", "content": missing})
+    while out and out[0]["role"] != "user":
+        out.pop(0)
+    return out
+
+
+class Agent:
+    def __init__(self, cfg: Config, llm: LLM, session: Session | None = None, brain_llm=None):
+        self.cfg = cfg
+        cfg.ensure_dirs()
+        self.llm = llm
+        self.brain_llm = brain_llm or llm  # background knowledge extraction (can be a different agent)
+        self.session = session or Session()
+        self.learner = LearnerModel.shared(cfg.learner_path)
+        self.brain = Brain.shared(cfg.brain_path)
+        self.materials = Materials(cfg.courses_dir)
+        self.memory = memory_for(cfg, self.brain, self.learner, self.materials)
+        self.all_tools: dict[str, Tool] = {t.name: t for t in all_tools()}
+        self._loaded_mid: list[str] = []  # groups loaded by a tool during the current turn (never saved)
+
+    # ------------------------------------------------------------------ prompt
+    def skills(self):
+        return load_skills(self.cfg.builtin_skills_dir, self.cfg.user_skills_dir)
+
+    def active_groups(self) -> set[str]:
+        """Tool groups for this moment: what the mode needs, what the session loaded, plus the lesson map once a lesson runs."""
+        from .tools import groups as G
+
+        s = self.session
+        act = set(s.tool_groups) | G.for_skill(s.skill)
+        if s.plan or s.phase or s.assessment or (not s.skill and self._learner_turns() >= 3):
+            act.add("plan")  # the probe hands off to plan_init, so a probe (or its result) needs the map too
+        if s.exam or self.exam_active():
+            act.add("coursework")
+        return act & set(G.GROUPS)
+
+    @property
+    def tools(self) -> dict[str, Tool]:
+        """What the model is offered this turn: the core plus the active groups (every tool still runs if called)."""
+        from .tools import groups as G
+
+        act = self.active_groups()
+        allowed = {t for k in act for t in G.GROUPS[k]["tools"]}
+        return {n: t for n, t in self.all_tools.items() if n not in G.GROUPED or n in allowed}
+
+    def _learner_turns(self) -> int:
+        """Messages the learner wrote (tool results and tutor-only notes don't count)."""
+        n = 0
+        for m in self.session.messages:
+            if m["role"] != "user":
+                continue
+            blocks = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": str(m["content"])}]
+            n += any(b.get("type") == "text" and not str(b.get("text", "")).startswith("[tutor-only]") for b in blocks)
+        return n
+
+    def load_groups(self, names) -> list[str]:
+        """Load tool groups for the rest of the session. Unknown names and groups already offered are skipped;
+        returns the newly loaded ones in GROUPS order."""
+        from .tools import groups as G
+
+        wanted, act = set(names), self.active_groups()
+        new = [g for g in G.GROUPS if g in wanted and g not in act]
+        self.session.tool_groups.extend(new)
+        return new
+
+    def _load_mid_turn(self, names) -> list[str]:
+        """load_groups for tools (more_tools): also remember them, so backends with a fixed tool list can continue once."""
+        new = self.load_groups(names)
+        self._loaded_mid.extend(new)
+        return new
+
+    def system_prompt(self) -> list[dict]:
+        base = (self.cfg.prompts_dir / "base.md").read_text(encoding="utf-8")
+        base += "\n\n" + (self.cfg.prompts_dir / "probe.md").read_text(encoding="utf-8")
+        profile = render_profile(load_profile(self.cfg.profile_path))
+        skills = self.skills()
+        s = self.session
+
+        # Stable part first (cached), dynamic part second.
+        from .tools import groups as G
+
+        act = self.active_groups()
+        gp = G.prompts(act)
+        stable = base + ("\n\n" + gp if gp else "") + "\n\n" + profile + "\n\n# Modes (skills) you can load\n" + skills_index(skills)
+
+        dyn = [f"# Right now\nDate: {datetime.now().strftime('%A %Y-%m-%d %H:%M')}. Focus time this stretch: {s.focus_minutes()} min."]
+        more = G.menu(act)
+        if more:
+            dyn.append(more)
+        courses = self.materials.courses()
+        if courses:
+            dyn.append("Courses: " + ", ".join(f"{c['name']} ({c['slug']}, {c['files']} files)" for c in courses))
+        else:
+            dyn.append("The learner has no courses set up yet. If they mention one, offer to create it.")
+        if s.channel == "phone":
+            dyn.append("# On their phone (Telegram)\nReply in short plain text (≤120 words), math in Unicode (ω, ², √, ≤), not LaTeX. "
+                       "Cards, panels, demos and figures can't be shown there: don't use ask_* or show_* tools. For anything big, "
+                       "suggest continuing on the computer.")
+        if self.exam_active():
+            left = int((s.exam["ends"] - time.time()) // 60)
+            dyn.append(f"# MOCK EXAM IN PROGRESS ({s.exam['title']}, {left} min left)\nExam rules: if the learner writes, reply in one line "
+                       "without teaching or hints (clarify wording only). Grading happens when they submit (/finish).")
+        from .moodle import upcoming_deadlines
+
+        dl = upcoming_deadlines(self.learner, 14)
+        if dl:
+            dyn.append("Upcoming deadlines (next 14 days): " + "; ".join(
+                f"{d['title']} [{d['course']}] due {datetime.fromtimestamp(d['due']).strftime('%a %d %b %H:%M')}"
+                + (f" (homework {d['homework']})" if d.get("homework") else "") for d in dl[:8])
+                + ". Mention one only if it's relevant or close; never nag.")
+        if s.course:
+            meta = self.materials.meta(s.course)
+            dyn.append(f"\n# Active course: {meta.get('name', s.course)}" + (f" — lecturer: {meta['lecturer']}" if meta.get("lecturer") else ""))
+            if self.cfg.course_locked():
+                dyn.append(("This session is filed under General (no course picked). " if s.course == self.GENERAL else "")
+                           + "The learner controls which course this session is in (course lock on): never call set_course or "
+                           "create a course on your own. If the topic clearly belongs elsewhere, mention it in one line and let them move it.")
+            elif s.course == self.GENERAL:
+                dyn.append("This session is filed under General (no course picked). If the topic clearly belongs to one of their "
+                           "courses, call set_course: the session's progress moves with it.")
+            conv = self.materials.conventions(s.course).strip()
+            if conv:
+                dyn.append("## Lecturer's conventions (these override textbook defaults)\n" + conv)
+            gl = self.materials.glossary(s.course)
+            if gl:
+                dyn.append("## Course glossary (Hebrew ↔ English; use these terms)\n" + "; ".join(
+                    f"{t['he']} = {t['en']}" + (f" ({t['note']})" if t.get("note") else "") for t in gl[:80]))
+            files = self.materials.files(s.course)
+            if files:
+                dyn.append("## Files\n" + "\n".join(f"- {f}" for f in files[:80]))
+            dyn.append("## Learner model\n" + self.learner.snapshot(s.course))
+        else:
+            due = self.learner.due()
+            if due:
+                dyn.append(f"{len(due)} concept(s) due for review across courses.")
+        # Graph-RAG: pull what the brain already holds about what's being discussed.
+        cur = (s.plan or {}).get("current")
+        cur_title = next((n["title"] for n in (s.plan or {}).get("nodes", []) if n["id"] == cur), "")
+        query = " ".join(filter(None, [self._last_user_text(), (s.plan or {}).get("goal", ""), cur_title, (s.assessment or {}).get("goal", "")]))
+        if query.strip():
+            ctx = self.memory.context_for(query, s.course)
+            if ctx:
+                dyn.append(
+                    "# Memory: what's relevant to this, retrieved from their memory graph (all courses)\n"
+                    "Use it: build on facts they hold, aim checks at shaky concepts and old misconceptions, refer back to past "
+                    "lessons naturally (\"last time we…\"), bridge to other courses, and cite the sources.\n\n" + ctx
+                )
+        st = self.brain.stats()
+        if st["nodes"]:
+            dyn.append(f"Brain size: {st['nodes']} propositions, {st['chains']} chains, {st['cross_course']} shared across courses.")
+        if s.phase == "probe":
+            dyn.append(
+                "# PHASE: PROBE\nYou are measuring, not teaching. Follow the probe doctrine. One question at a time. "
+                "Finish with probe_done when you know where to start."
+            )
+        elif s.assessment:
+            a = s.assessment
+            strands = "; ".join(f"{x.get('concept')}={x.get('level')}" for x in a.get("strands") or [])
+            dyn.append(
+                f"# Assessment from the probe\nGoal: {a.get('goal')}\nStrands: {strands}\nFloor: {a.get('floor')}\n"
+                f"Ceiling: {a.get('ceiling')}\nStart from: {a.get('start_from')}"
+            )
+        if s.plan:
+            dyn.append("# The plan map (the learner sees it live)\n" + describe_plan(s.plan))
+        elif s.course:
+            ap = self.learner.course(s.course).get("active_plan")
+            if ap and not ap.get("completed"):
+                p = plan_progress(ap)
+                dyn.append(
+                    f"# Unfinished plan from an earlier session\nGoal: {ap['goal']} ({p['done']}/{p['total']} covered, last at "
+                    f"{p['current_title'] or 'the start'}). If the learner wants to keep going on it, call plan_continue; "
+                    "if they want something else, leave it."
+                )
+        if s.parked:
+            dyn.append("# Parking lot\n" + "\n".join(f"{i + 1}. {p['text']}" for i, p in enumerate(s.parked)))
+        open_p = {k: v for k, v in s.problems.items() if not v.get("revealed")}
+        if open_p:
+            dyn.append(
+                "# Open problems (committed answers — never reveal before the learner has tried)\n"
+                + "\n".join(f"- {k}: {v['summary']} → answer: {v['answer']}" for k, v in open_p.items())
+            )
+        if s.skill and s.skill in skills:
+            dyn.append(f"# ACTIVE MODE: {s.skill}\nFollow these instructions for this mode:\n\n{skills[s.skill].body}")
+
+        return [
+            {"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": "\n\n".join(dyn)},
+        ]
+
+    # --------------------------------------------------------------- messages
+    def _trimmed_messages(self) -> list[dict]:
+        """Old tool outputs and images are the bulk of context; keep only recent ones in full."""
+        msgs = copy.deepcopy(self.session.messages)
+        tool_results = [
+            (i, j) for i, m in enumerate(msgs) if m["role"] == "user" and isinstance(m["content"], list)
+            for j, b in enumerate(m["content"]) if b.get("type") == "tool_result"
+        ]
+        for i, j in tool_results[: -self.cfg.keep_tool_results]:
+            msgs[i]["content"][j]["content"] = "[older tool output trimmed]"
+        # Drop images from user messages older than the last 4 user turns.
+        user_idx = [i for i, m in enumerate(msgs) if m["role"] == "user"]
+        for i in user_idx[:-4]:
+            if isinstance(msgs[i]["content"], list):
+                msgs[i]["content"] = [
+                    {"type": "text", "text": "[image/document shown earlier]"} if b.get("type") in ("image", "document") else b
+                    for b in msgs[i]["content"]
+                ]
+        # Signed thinking is only needed in the current tool-use loop (after the learner's last own message); older
+        # turns' thinking is dropped, so a model switch never sends another model's signatures.
+        last_user = max((i for i, m in enumerate(msgs) if m["role"] == "user" and isinstance(m["content"], list)
+                         and any(b.get("type") != "tool_result" for b in m["content"])), default=-1)
+        for i, m in enumerate(msgs):
+            if i < last_user and m["role"] == "assistant" and isinstance(m["content"], list):
+                m["content"] = [b for b in m["content"] if b.get("type") not in ("thinking", "redacted_thinking")]
+        return well_formed(msgs)
+
+    # ----------------------------------------------------------- slash commands
+    def _command(self, text: str) -> tuple[str | None, list[Event]]:
+        """Handle /commands. Returns (text to send to the model or None, local events)."""
+        cmd, _, rest = text[1:].partition(" ")
+        cmd, rest = cmd.lower().strip(), rest.strip()
+        s = self.session
+        skills = self.skills()
+
+        def say(msg: str) -> list[Event]:
+            return [{"type": "text", "text": msg}, self._state_event()]
+
+        if cmd in ("help", "?"):
+            return None, say(HELP)
+        if cmd == "modes":
+            return None, say("**Modes**\n" + skills_index(skills))
+        if cmd == "courses":
+            cs = self.materials.courses()
+            return None, say("\n".join(f"- **{c['name']}** (`{c['slug']}`, {c['files']} files)" for c in cs) or "No courses yet: `/course <name>` creates one.")
+        if cmd == "course":
+            if not rest:
+                return None, say(f"Active course: `{s.course or 'none'}`")
+            slug = self.materials.resolve(rest)
+            if not slug:
+                slug = self.materials.create(rest)
+                self.switch_course(slug)
+                return None, say(
+                    f"Created **{rest}** and made it active.\n\nDrop lecture PDFs, homework and photos into "
+                    f"`data/courses/{slug}/materials/` (or use the upload button), and jot your lecturer's notation in "
+                    f"`conventions.md`."
+                )
+            moved = self.switch_course(slug)
+            return None, say(f"Switched to **{self.materials.meta(slug).get('name', slug)}**." + (f" Moved this session's progress there from General ({moved} concepts)." if moved else ""))
+        if cmd == "normal":
+            s.skill = None
+            s.phase = None
+            return None, say("Back to normal mode.")
+        if cmd == "park":
+            if rest:
+                s.parked.append({"text": rest, "t": datetime.now().strftime("%H:%M"), "done": False})
+            return None, say("Parked 🅿️" if rest else "Usage: `/park <thought>`")
+        if cmd == "break":
+            s.focus_started_at = time.time()
+            return None, say("Timer reset. Enjoy the break. Water, stretch, look at something far away. Type anything when you're back.")
+        if cmd in ("finish", "submit"):
+            if not self.exam_active():
+                return None, say("No mock exam is running. `/mock` starts one.")
+            from .tools.study_tools import exam_report_message
+
+            s.exam["finished"] = True
+            s.exam["submitted"] = time.time()
+            return exam_report_message(s), []
+        if cmd in ("done", "end", "bye"):
+            return "I'm done for now. Please wrap up: save where we stopped (end_session) and tell me in two lines what we did and what's next.", []
+        sk = find_by_command(skills, cmd)
+        if sk:
+            s.skill = sk.name
+            if sk.probe:
+                s.phase, s.assessment = "probe", None
+            if s.title == "New session":
+                label = rest
+                if rest.startswith(("moodle-", "hw-")):  # a deadline / homework id: title it by its name
+                    for c in self.learner.data.get("courses", {}).values():
+                        for d in list(c.get("deadlines", [])) + list(c.get("homework", {}).values()):
+                            if d.get("id") == rest:
+                                label = d.get("title", rest)
+                s.title = f"{sk.name.replace('-', ' ').capitalize()}" + (f": {label[:50]}" if label else "")
+            msg = f"[Switched to {sk.name} mode]" + (f" {rest}" if rest else " Start this mode: ask me what I want if it isn't clear.")
+            return msg, [self._state_event()]
+        return None, say(f"Unknown command `/{cmd}`. Type `/help`.")
+
+    # -------------------------------------------------------------------- loop
+    def send(self, text: str, attachments: list[dict] | None = None, answer: dict | None = None) -> Iterator[Event]:
+        """Process one user message. Yields events:
+        text {text} · tool_start {id,name,label,secret} · tool_end {id,ok,summary,images,secret}
+        thinking {text: delta} · thinking_done {secs} (only with the show_thinking setting on)
+        state {...} · error {message} · done {}
+        """
+        closed = False
+        try:
+            yield from self._send(text, attachments or [], answer)
+        except GeneratorExit:  # the browser went away mid-reply: still save, just don't talk to it
+            closed = True
+            raise
+        except Exception as e:  # surface errors in the UI instead of hanging
+            traceback.print_exc()
+            yield {"type": "error", "message": f"{type(e).__name__}: {e}"}
+        finally:
+            self.session.save(self.cfg.sessions_dir)
+            self._maybe_extract()
+            if not closed:
+                yield self._state_event()
+                yield {"type": "done"}
+
+    def _maybe_extract(self) -> None:
+        """Ongoing knowledge: once enough new teaching has piled up, extract it into the brain in the background."""
+        text, _ = uncovered_session_text(self.session)
+        if len(text) < self.cfg.brain_auto_chars or not hasattr(self.brain_llm, "structured"):
+            return
+
+        course = self.session.course  # the course this teaching happened under, even if you switch before the background job runs
+
+        def work():
+            try:
+                meta = self.materials.meta(course) if course else {}
+                extract_session(self.brain_llm, self.brain, self.session, min_chars=self.cfg.brain_auto_chars,
+                                subject_hint=meta.get("name", ""), course=course)
+                self.session.save(self.cfg.sessions_dir)
+            except Exception:
+                traceback.print_exc()
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def exam_active(self) -> bool:
+        e = self.session.exam
+        return bool(e) and not e.get("finished")
+
+    GENERAL = "general"
+
+    def ensure_general(self) -> str:
+        if not self.materials.exists(self.GENERAL):
+            self.materials.create("General")
+        return self.GENERAL
+
+    def switch_course(self, slug: str) -> int:
+        """Change this session's course; progress made under General moves along."""
+        s = self.session
+        old = s.course
+        if old and old not in (self.GENERAL, slug):
+            self._flush_brain(old)  # what was taught under the old course stays in the old course
+        s.course = slug
+        moved = 0
+        if old == self.GENERAL and slug != self.GENERAL:
+            moved = self.learner.move_session(s.id, old, slug)
+            self.brain.retag_session(s.id, old, slug)
+        return moved
+
+    def _flush_brain(self, course: str) -> None:
+        text, _ = uncovered_session_text(self.session)
+        if len(text) < 200 or not hasattr(self.brain_llm, "structured"):
+            return
+
+        def work():
+            try:
+                meta = self.materials.meta(course) or {}
+                extract_session(self.brain_llm, self.brain, self.session, min_chars=200, subject_hint=meta.get("name", ""), course=course)
+                self.session.save(self.cfg.sessions_dir)
+            except Exception:
+                traceback.print_exc()
+
+        t = threading.Thread(target=work, daemon=True)
+        t.start()
+        t.join(timeout=0.05)
+
+    WRAP_SCHEMA = {"type": "object", "properties": {"title": {"type": "string", "description": "4-8 word title of what was studied"},
+                   "summary": {"type": "string", "description": "two sentences: what was covered and how it went"},
+                   "next_steps": {"type": "string", "description": "one sentence: where to pick up next time"}},
+                   "required": ["summary"]}
+
+    def wrap_up(self) -> dict | None:
+        """Quiet /done: pull the session's remaining teaching into memory and save a summary. Safe to repeat."""
+        s = self.session
+        if s.wrapped_upto >= len(s.messages) or not any(m["role"] == "user" for m in s.messages):
+            return None
+        out: dict = {}
+        upto = len(s.messages)  # snapshot: the learner may keep chatting while this runs
+        meta = self.materials.meta(s.course) if s.course else {}
+        try:
+            r = extract_session(self.brain_llm, self.brain, s, min_chars=200, subject_hint=meta.get("name", "")) if hasattr(self.brain_llm, "structured") else None
+            if r:
+                out["brain"] = len(r.get("created", []))
+        except Exception:
+            traceback.print_exc()
+        text = self._transcript_text(s.messages[s.wrapped_upto:upto])
+        if len(text) > 300 and hasattr(self.brain_llm, "structured"):
+            try:
+                w = self.brain_llm.structured("Summarise a tutoring session for the learner's own records, briefly and concretely.",
+                                              text[-24000:], self.WRAP_SCHEMA)
+                out.update(w)
+                if s.course:
+                    c = self.learner.course(s.course)
+                    entry = {"date": datetime.now().strftime("%Y-%m-%d"), "session": s.id, "summary": w.get("summary", ""),
+                             "next_steps": w.get("next_steps", "")}
+                    c["sessions"] = ([x for x in c["sessions"] if x.get("session") != s.id] + [entry])[-20:]
+                    self.learner.save()
+                if s.title in ("New session", "") and w.get("title"):
+                    s.title = w["title"][:80]
+            except Exception:
+                traceback.print_exc()
+        s.wrapped_upto = max(s.wrapped_upto, upto)
+        s.save(self.cfg.sessions_dir)
+        return out
+
+    @staticmethod
+    def _transcript_text(msgs: list) -> str:
+        parts = []
+        for m in msgs:
+            c = m["content"]
+            if isinstance(c, str):
+                parts.append(f"{m['role']}: {c}")
+                continue
+            for b in c:
+                if b.get("type") == "text" and not b.get("text", "").startswith("[tutor-only]"):
+                    parts.append(f"{m['role']}: {b['text']}")
+        return "\n".join(parts)
+
+    def _last_user_text(self) -> str:
+        for m in reversed(self.session.messages):
+            if m["role"] == "user" and isinstance(m["content"], list):
+                t = " ".join(b.get("text", "") for b in m["content"] if b.get("type") == "text")
+                if t.strip():
+                    return t[:2000]
+        return ""
+
+    def _send(self, text: str, attachments: list[dict], answer: dict | None = None) -> Iterator[Event]:
+        s = self.session
+        text = text.strip()
+        if answer:
+            from .tools.interaction_tools import answer_message
+
+            q = s.questions.get(answer.get("qid", ""))
+            if not q:
+                yield {"type": "error", "message": "That question no longer exists."}
+                return
+            if q.get("answer") is not None:
+                yield {"type": "error", "message": "You already answered that one."}
+                return
+            from .tools.interaction_tools import run_code
+
+            if self.exam_active() and time.time() > s.exam["ends"] + 90:
+                yield {"type": "error", "message": "Time's up: this answer came after the exam ended."}
+                return
+            blocks, verdict = answer_message(q, answer, runner=lambda code, tests: run_code(code, tests, self.cfg, s.id))
+            q["answer"] = {k: v for k, v in answer.items() if k != "qid"}
+            q["verdict"] = verdict
+            if self.exam_active():  # exam rules: collect silently, no feedback, no tutor turn
+                q["answered_at"] = time.time()
+                yield {"type": "answered", "qid": q["id"], "verdict": None, "feedback": None, "exam": True}
+                yield {"type": "state", "state": self._state_event()["state"]}
+                return
+            s.messages.append({"role": "user", "content": [*attachments, *blocks]})
+            yield {"type": "answered", "qid": q["id"], "verdict": verdict, "feedback": q.get("feedback")}
+            yield {"type": "state", "state": self._state_event()["state"]}
+            yield from self._respond()
+            return
+        if text.startswith("/"):
+            text, events = self._command(text)
+            yield from events
+            if text is None:
+                return
+        if not text and not attachments:
+            return
+
+        if not s.course:  # nothing is lost: course-less study is filed under General until it's moved
+            s.course = self.ensure_general()
+        content: list[dict] = [*attachments]
+        if text:
+            content.append({"type": "text", "text": text})
+            from .tools import groups as G
+
+            self.load_groups(G.triggered(text))
+        s.messages.append({"role": "user", "content": content})
+        if s.title == "New session" and text:
+            s.title = text[:60] + ("…" if len(text) > 60 else "")
+        yield from self._respond()
+
+    def _respond(self) -> Iterator[Event]:
+        s = self.session
+        content = s.messages[-1]["content"]
+        self._loaded_mid = []
+        if hasattr(self.llm, "run_turn"):
+            # Subscription backend: Claude Code runs the tool loop; we just relay its events.
+            failed = False
+            for ev in self.llm.run_turn(self, content):
+                failed = failed or ev.get("type") == "error"
+                yield ev
+            if self._loaded_mid and not failed:  # those agents fix their tool list per turn: continue once (never more) with the new tools
+                names = ", ".join(self._loaded_mid)
+                self._loaded_mid = []
+                note = f"[tutor-only] The {names} tools are loaded now. Continue where you left off; don't mention this note."
+                s.messages.append({"role": "user", "content": [{"type": "text", "text": note}]})
+                yield from self.llm.run_turn(self, s.messages[-1]["content"])
+                self._loaded_mid = []
+            return
+
+        from . import backends as B
+
+        model, effort = B.turn_choice(self, B.backend_kind(self.llm))  # this conversation's choice, read per turn
+        which = model or B.configured_model(self.llm) or ""
+        no_effort = self.__dict__.setdefault("_no_effort", set())  # models that refused an effort level (asked once, not every turn)
+        if (which, effort) in no_effort:
+            effort = None
+        extra = {k: v for k, v in (("model", model), ("effort", effort)) if v}
+        from .turns import Thinking, record_thinking, show_thinking
+
+        show = show_thinking(self)
+        if show and _takes_kwarg(self.llm.stream, "thinking"):
+            extra["thinking"] = True  # ask for reasoning summaries (backends that can't, just stream what they have)
+        for step in range(self.cfg.max_steps):
+            tool_specs = [t.spec() for t in self.tools.values()]  # tools loaded mid-turn (more_tools) appear on the next step
+            result: TurnResult | None = None
+            system, msgs = self.system_prompt(), self._trimmed_messages()
+            th = Thinking(show)
+            for kind, payload in self.llm.stream(system, msgs, tool_specs, self.cfg.max_tokens, **extra):
+                if kind == "thinking":
+                    yield from th.add(payload)
+                elif kind == "text":
+                    yield from th.close()
+                    yield {"type": "text", "text": payload}
+                elif kind == "notice":  # the model refused the effort setting and answered without it: say so once
+                    no_effort.add((which, extra.pop("effort", None)))
+                    yield {"type": "error", "message": payload}
+                elif kind == "final":
+                    result = payload
+            assert result is not None
+            # The signed blocks are the authoritative text; streamed deltas cover backends without blocks.
+            blocks_text = "\n\n".join(b["thinking"] for b in result.content if b.get("type") == "thinking" and b.get("thinking"))
+            if show and blocks_text and not th.text:  # nothing streamed: show it as one chunk
+                yield from th.add(blocks_text)
+            yield from th.close()
+            s.add_usage(result.usage)
+            self._record_context(result.usage, system, msgs, tool_specs, model)
+            s.messages.append({"role": "assistant", "content": result.content or [{"type": "text", "text": "…"}]})
+            if show:
+                streamed, secs = th.take()
+                record_thinking(s, len(s.messages) - 1, blocks_text or streamed, secs)
+
+            uses = [b for b in result.content if b.get("type") == "tool_use"]
+            if result.stop_reason == "max_tokens" and not uses:
+                yield {"type": "text", "text": "\n\n*(cut off: say “continue”)*"}
+            if not uses:
+                return
+
+            results = []
+            for u in uses:
+                tool = self.all_tools.get(u["name"])
+                yield {
+                    "type": "tool_start",
+                    "id": u["id"],
+                    "name": u["name"],
+                    "label": tool.label if tool else u["name"],
+                    "secret": bool(tool and tool.secret),
+                    "input": None if (tool and tool.secret) else _preview(u["input"]),
+                }
+                r = self._run_tool(tool, u)
+                s.tool_meta[u["id"]] = {"summary": r.summary, "images": r.images, "card": r.card, "question": r.question, "demo": r.demo, "circuit": r.circuit}
+                results.append(
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": u["id"],
+                        "content": r.content,
+                        **({"is_error": True} if r.is_error else {}),
+                    }
+                )
+                yield {
+                    "type": "tool_end",
+                    "id": u["id"],
+                    "ok": not r.is_error,
+                    "summary": r.summary,
+                    "images": r.images,
+                    "card": r.card,
+                    "question": r.question,
+                    "demo": r.demo,
+                    "circuit": r.circuit,
+                    "secret": bool(tool and tool.secret),
+                }
+                if r.state_changed:
+                    yield self._state_event()
+            s.messages.append({"role": "user", "content": results})
+            s.save(self.cfg.sessions_dir)
+
+        yield {"type": "text", "text": "\n\n*(I hit my step limit for one message. Say “continue” to keep going.)*"}
+
+    def _record_context(self, usage, system: list, msgs: list, tools: list, model: str | None) -> None:
+        """API path: the last request's prompt size is the current context (input + cache read + cache write).
+        Endpoints that report no usage get an estimate of what was sent."""
+        from .llm import estimate_tokens
+
+        name = model or getattr(self.llm, "model", "") or ""
+        used, estimated = usage.input_tokens + usage.cache_read + usage.cache_write, False
+        if not used:
+            used, estimated = estimate_tokens(_payload_text(system), _payload_text(tools), _payload_text(msgs)), True
+        win = getattr(self.llm, "context_window", None)
+        self.session.set_context(used, win(name) if callable(win) else None, name, estimated)
+
+    def _run_tool(self, tool: Tool | None, use: dict) -> ToolResult:
+        if tool is None:
+            return ToolResult(f"Unknown tool {use['name']}", is_error=True, summary="unknown tool")
+        blocked = self._phase_block(tool.name, use.get("input") or {})
+        if blocked:
+            return ToolResult(blocked, is_error=True, summary="not yet")
+        ctx = ToolContext(self.cfg, self.session, self.learner, self.materials, self.skills(), llm=self.brain_llm, brain=self.brain,
+                          load_groups=self._load_mid_turn)
+        try:
+            return tool.fn(use.get("input") or {}, ctx)
+        except KeyError as e:
+            return ToolResult(f"Missing required argument {e}", is_error=True, summary="bad arguments")
+        except Exception as e:
+            traceback.print_exc()
+            return ToolResult(f"Tool failed: {type(e).__name__}: {e}", is_error=True, summary="failed")
+
+    # Each phase has its own job; tools that belong to another phase are refused with a reason (all agents).
+    PROBE_BLOCKED = {"plan_init", "plan_focus", "plan_confirm", "plan_mark", "brain_add", "commit_answer", "ask_code", "show_demo", "add_flashcards"}
+
+    def _phase_block(self, name: str, args: dict) -> str | None:
+        s = self.session
+        if s.phase == "probe":
+            if name in self.PROBE_BLOCKED:
+                return ("You're in the probe: measuring, not teaching. Finish with probe_done (goal, strands, floor, ceiling, "
+                        "start_from) before planning or teaching.")
+            if name == "ask_question" and args.get("role") not in (None, "probe"):
+                return "During the probe, questions have role 'probe'."
+        if s.plan and not s.plan.get("confirmed") and not s.plan.get("completed"):
+            if name in ("plan_focus", "ask_code", "show_demo") or (name in ("ask_question", "ask_parsons", "ask_fill", "ask_predict", "ask_solve") and args.get("node")):
+                return "The learner hasn't approved the plan yet. Present the approach, ask them to confirm, and wait (plan_confirm when they agree)."
+        return None
+
+    def _state_event(self) -> Event:
+        from . import backends as B
+
+        sess = self.session
+        st = sess.ui_state(sess.model or self.llm.model)
+        st["learner"] = self.learner.overview()
+        st["session_knowledge"] = [
+            {"id": n["id"], "statement": n["statement"], "kind": n["kind"]} for n in self.brain.session_nodes(self.session.id)
+        ][-40:]
+        st["brain"] = self.brain.stats()
+        st["side"] = self.session.side[-20:]
+        e = self.session.exam
+        st["exam"] = {k: e.get(k) for k in ("title", "minutes", "started", "ends", "finished")} if e else None
+        from .moodle import upcoming_deadlines
+
+        hws = []
+        for slug, c in self.learner.data.get("courses", {}).items():
+            for hw in c.get("homework", {}).values():
+                done = sum(p["status"] in ("done", "verified") for p in hw["problems"])
+                if done < len(hw["problems"]):
+                    hws.append({"id": hw["id"], "course": slug, "title": hw["title"], "due": hw.get("due"), "done": done, "total": len(hw["problems"])})
+        st["homework"] = sorted(hws, key=lambda h: h.get("due") or 9e12)[:8]
+        st["deadlines"] = [{k: d.get(k) for k in ("id", "title", "due", "course", "kind", "homework", "url")} for d in upcoming_deadlines(self.learner, 21)][:10]
+        from .flashcards import Flashcards
+
+        st["flashcards"] = Flashcards.shared(self.cfg.data_dir / "flashcards.json").stats()
+        if self.session.plan:
+            mm = self.learner.mastery_map(self.session.course)
+            from .store import slugify as _sl
+
+            st["plan_progress"] = plan_progress(self.session.plan)
+            st["plan_mastery"] = {n["id"]: mm.get(_sl(n["concept"])) for n in self.session.plan["nodes"] if n.get("concept")}
+        elif self.session.course:
+            ap = self.learner.course(self.session.course).get("active_plan")
+            st["resumable_plan"] = {"goal": ap["goal"], **{k: v for k, v in plan_progress(ap).items() if k != "statuses"}} if ap and not ap.get("completed") else None
+        if self.memory.fired:
+            st["recall"] = self.memory.fired
+        st["billing"] = getattr(self.llm, "billing", "api")
+        if st["billing"] != "api":
+            st["cost_usd"] = 0  # covered by your plan (or local): nothing to meter
+        st["agent"] = getattr(self.llm, "agent_label", None) or type(self.llm).__name__
+        st["agent_key"] = self.session.agent
+        st["agent_own"] = bool(self.session.agent)
+        # Effective model and effort for this conversation (None: the agent's default) and whether it picked them.
+        st["model"] = sess.model or B.configured_model(self.llm)
+        st["model_own"] = bool(sess.model)
+        st["effort"] = B.map_effort(B.backend_kind(self.llm), sess.effort or B.load_settings(self.cfg).get("effort") or None)
+        st["effort_own"] = bool(sess.effort)
+        st["context"] = sess.context or None
+        st["courses"] = self.materials.courses()
+        a = attention_settings(load_profile(self.cfg.profile_path))
+        st["break_every"] = a.get("break_every_minutes") if a.get("enabled") else None
+        return {"type": "state", "state": st}
+
+    def side_answer(self, question: str) -> str:
+        """Answer a side question without touching the lesson: own context, no tools, kept in session.side."""
+        from .turns import render_history
+
+        hist = render_history(self.session, max_chars=6000) if self.session.messages else ""
+        mem = self.memory.context_for(question, self.session.course)
+        prompt = (
+            "You are the learner's tutor answering a quick SIDE QUESTION asked in a side panel during a lesson. Answer it "
+            "directly and briefly (under ~150 words, LaTeX for math), connect it to the lesson if useful, and don't continue "
+            "or change the lesson itself. If it needs a long answer, give the gist and suggest exploring it after the lesson.\n\n"
+            + (f"<lesson_so_far>\n{hist}\n</lesson_so_far>\n\n" if hist else "")
+            + (f"<their_memory>\n{mem}\n</their_memory>\n\n" if mem else "")
+            + f"Side question: {question}"
+        )
+        ans = self.llm.complete(prompt, max_tokens=700)
+        self.session.side.append({"q": question, "a": ans, "t": datetime.now().strftime("%H:%M")})
+        self.session.save(self.cfg.sessions_dir)
+        return ans
+
+    def _public_question(self, q: dict | None) -> dict | None:
+        if not q:
+            return None
+        full = self.session.questions.get(q["id"], {})
+        out = dict(q)
+        if full.get("answer") is not None:
+            out["answer"] = full["answer"]
+            if self.exam_active():
+                return out  # no verdicts or feedback until the exam is submitted
+            out["verdict"] = full.get("verdict")
+            if full.get("feedback") is not None:
+                out["feedback"] = full["feedback"]
+        return out
+
+    # ----------------------------------------------------------------- history
+    def transcript(self) -> list[dict]:
+        """Messages reshaped for the UI (text + tool chips + images), hiding raw tool payloads.
+        With show_thinking on, an assistant message's stored reasoning comes first: {"kind": "thinking", "text", "secs"}."""
+        from .turns import show_thinking
+
+        thinking = self.session.thinking if show_thinking(self) else {}
+        out: list[dict] = []
+        results: dict[str, dict] = {}
+        for m in self.session.messages:
+            if m["role"] == "user" and isinstance(m["content"], list):
+                for b in m["content"]:
+                    if b.get("type") == "tool_result":
+                        results[b["tool_use_id"]] = b
+        switches = {}
+        for x in self.session.agent_log:
+            switches.setdefault(x["at"], x["agent"])
+        for idx, m in enumerate(self.session.messages):
+            if idx in switches:
+                out.append({"role": "note", "text": f"Switched to {switches[idx]}"})
+            if m["role"] == "user":
+                blocks = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]
+                if all(b.get("type") == "tool_result" for b in blocks):
+                    continue
+                text = "\n".join(b["text"] for b in blocks if b.get("type") == "text" and not b["text"].startswith("[tutor-only]"))
+                n_att = sum(b.get("type") in ("image", "document") for b in blocks)
+                if not text.strip() and not n_att:
+                    continue  # a note only the tutor sees
+                out.append({"role": "user", "text": text, "attachments": n_att})
+            else:
+                item = {"role": "assistant", "parts": []}
+                th = thinking.get(str(idx))
+                if th and th.get("text"):
+                    item["parts"].append({"kind": "thinking", "text": th["text"], "secs": th.get("secs") or 0})
+                for b in m["content"]:  # raw thinking / redacted_thinking blocks are never shown: the stored copy is
+                    if b["type"] == "text":
+                        item["parts"].append({"kind": "text", "text": b["text"]})
+                    elif b["type"] == "tool_use":
+                        tool = self.all_tools.get(b["name"])
+                        r = results.get(b["id"], {})
+                        meta = self.session.tool_meta.get(b["id"], {})
+                        item["parts"].append(
+                            {
+                                "kind": "tool",
+                                "label": tool.label if tool else b["name"],
+                                "name": b["name"],
+                                "ok": not r.get("is_error"),
+                                "secret": bool(tool and tool.secret),
+                                "input": None if (tool and tool.secret) else _preview(b["input"]),
+                                "summary": meta.get("summary", ""),
+                                "card": meta.get("card", ""),
+                                "demo": meta.get("demo"),
+                                "circuit": meta.get("circuit"),
+                                "question": self._public_question(meta.get("question")),
+                                "images": meta.get("images", []),
+                            }
+                        )
+                # merge consecutive assistant messages (tool loops) into one bubble
+                if out and out[-1]["role"] == "assistant":
+                    out[-1]["parts"] += item["parts"]
+                else:
+                    out.append(item)
+        return out
+
+
+def _takes_kwarg(fn, name: str) -> bool:
+    """Does this callable accept keyword `name` (by name or **kwargs)? Older/fake backends don't take `thinking`."""
+    import inspect
+
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return name in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+
+
+def _payload_text(obj) -> str:
+    """JSON of a request part for token estimates, with base64 image/PDF data left out (it isn't billed as text)."""
+
+    def strip(x):
+        if isinstance(x, dict):
+            if x.get("type") == "base64":
+                return {k: v for k, v in x.items() if k != "data"}
+            return {k: strip(v) for k, v in x.items()}
+        if isinstance(x, list):
+            return [strip(v) for v in x]
+        return x
+
+    return json.dumps(strip(obj), ensure_ascii=False)
+
+
+def _preview(inp: dict) -> str:
+    if "code" in inp:
+        return inp["code"]
+    s = json.dumps(inp, ensure_ascii=False, indent=1)
+    return s if len(s) < 1500 else s[:1500] + "…"

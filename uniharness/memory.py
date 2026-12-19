@@ -1,0 +1,363 @@
+"""All of UniHarness's memory as ONE graph, retrieved graph-RAG style.
+
+Node types
+  fact           a proposition from the brain (what's true about the subject)
+  concept        an idea you're learning, with your mastery per course (learner model)
+  misconception  a specific wrong belief that was caught, attached to its concept
+  session        a past lesson: title, date, summary, what it taught and practised
+  source         a course file or web page that facts came from
+  course         a course hub
+  exam           an upcoming exam / quiz / deadline
+
+Edges (weights steer retrieval)
+  fact ─because→ fact             reasoning chains                         1.0
+  fact ─about→ concept                                                      0.8
+  misconception ─about→ concept                                             1.0
+  concept ─needed_for→ concept    learned from your plan maps               0.9
+  session ─taught→ fact                                                     0.5
+  session ─practised→ concept     from answers recorded in that session     0.6
+  fact ─from→ source                                                        0.4
+  exam ─tests→ concept            concepts named in the exam's topics      0.6
+  course ─covers→ concept / exam ─for→ course / session ─in→ course         0.15 (hubs stay quiet)
+
+The files stay the source of truth (brain/graph.json, learner.json, sessions/, courses/); this module
+joins them into one graph, cached until any of them changes.
+
+Retrieval = seeds + spreading activation:
+  1. lexical search (BM25 + fuzzy trigrams) over every node's text finds seed nodes of any type
+  2. activation spreads three steps along typed, weighted edges (normalised by degree so hubs don't flood)
+  3. the best nodes per type become a structured context: facts with their reasoning, your state on the
+     concepts involved (mastery, misconceptions, due reviews), past sessions on it, and the sources
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import threading
+from collections import defaultdict
+from datetime import datetime
+
+from .search import BM25, similarity
+from .store import read_json, slugify
+
+W = {
+    "because": 1.0,
+    "about": 0.8,
+    "mistake": 1.0,
+    "needed_for": 0.9,
+    "taught": 0.5,
+    "practised": 0.6,
+    "from": 0.4,
+    "covers": 0.15,
+    "for": 0.15,
+    "tests": 0.6,
+    "in": 0.15,
+}
+TYPES = ("fact", "concept", "misconception", "session", "source", "course", "exam")
+
+
+class MemoryGraph:
+    _lock = threading.Lock()
+
+    def __init__(self, cfg, brain, learner, materials):
+        self.cfg, self.brain, self.learner, self.materials = cfg, brain, learner, materials
+        self._sig = None
+        self.nodes: dict[str, dict] = {}
+        self.edges: list[tuple[str, str, str]] = []
+        self.adj: dict[str, list[tuple[str, str, float]]] = {}
+        self._bm25 = None
+        self._ids: list[str] = []
+        self.fired: dict | None = None  # the last recall, for the UI to replay as neurons firing
+        self.fire_seq = 0
+
+    # ------------------------------------------------------------------ build
+    def _signature(self):
+        try:
+            sess = (self.cfg.sessions_dir / "_index.json").stat().st_mtime
+        except OSError:
+            sess = 0
+        return (self.brain.version, len(self.brain.nodes), len(self.brain.chains), len(self.brain.concept_links),
+                getattr(self.learner, "version", 0), sess)
+
+    def ensure(self) -> "MemoryGraph":
+        with self._lock:
+            sig = self._signature()
+            if sig != self._sig:
+                self._build()
+                self._sig = sig
+        return self
+
+    def _add(self, nid: str, type_: str, label: str, text: str = "", **meta) -> str:
+        if nid not in self.nodes:
+            self.nodes[nid] = {"id": nid, "type": type_, "label": label, "text": text or label, **meta}
+        return nid
+
+    def _edge(self, a: str, b: str, kind: str) -> None:
+        if a in self.nodes and b in self.nodes and a != b:
+            self.edges.append((a, b, kind))
+
+    def _build(self) -> None:
+        self.nodes, self.edges = {}, []
+        learner = self.learner.data.get("courses", {})
+        course_names = {c["slug"]: c["name"] for c in self.materials.courses()}
+
+        # courses
+        for slug in set(course_names) | set(learner):
+            self._add(f"course:{slug}", "course", course_names.get(slug, slug))
+
+        # concepts (merged across courses by slug) + misconceptions + exams + practised-in-session
+        practised = defaultdict(set)
+        for slug, c in learner.items():
+            for key, v in c.get("concepts", {}).items():
+                cid = f"concept:{key}"
+                node = self.nodes.get(cid) or self.nodes.setdefault(
+                    cid, {"id": cid, "type": "concept", "label": v.get("name", key), "text": v.get("name", key), "per_course": {}}
+                )
+                node["per_course"][slug] = {
+                    "status": v.get("status"), "mastery": v.get("mastery"), "next_review": v.get("next_review"),
+                    "last": (v.get("evidence") or [{}])[-1].get("t"),
+                }
+                self._edge(f"course:{slug}", cid, "covers")
+                for i, m in enumerate(v.get("misconceptions", [])):
+                    mid = self._add(f"mis:{slug}:{key}:{i}", "misconception", m[:80], m, course=slug, concept=v.get("name", key))
+                    self._edge(mid, cid, "mistake")
+                for ev in v.get("evidence", []):
+                    if ev.get("s"):
+                        practised[ev["s"]].add(cid)
+            for e in c.get("exams", []):
+                xid = self._add(f"exam:{slug}:{e['date']}", "exam", f"{e.get('kind', 'exam')} {e['date']}", f"{e.get('kind', 'exam')} {e['date']} {e.get('topics', '')}", course=slug, date=e["date"], topics=e.get("topics", ""))
+                self._edge(xid, f"course:{slug}", "for")
+
+        # sessions (episodes): summaries from wrap-ups, titles from session files
+        summaries = {}
+        for slug, c in learner.items():
+            for s in c.get("sessions", []):
+                summaries[s.get("session")] = (slug, s)
+        try:
+            from .session import Session
+
+            listed = Session.list(self.cfg.sessions_dir, limit=400)
+        except Exception:
+            listed = []
+        for s in listed:
+            slug, summ = summaries.get(s["id"], (s.get("course"), {}))
+            text = " ".join(filter(None, [s.get("title"), summ.get("summary"), summ.get("next_steps")]))
+            when = datetime.fromtimestamp(s["last_active"]).strftime("%Y-%m-%d") if s.get("last_active") else summ.get("date", "")
+            sid = self._add(f"session:{s['id']}", "session", s.get("title") or "Lesson", text, date=when, course=slug,
+                            summary=summ.get("summary", ""), next_steps=summ.get("next_steps", ""))
+            if slug:
+                self._edge(sid, f"course:{slug}", "in")
+            for cid in practised.get(s["id"], ()):
+                self._edge(sid, cid, "practised")
+
+        # facts, sources, and their links
+        for n in self.brain.nodes.values():
+            fid = self._add(f"fact:{n['id']}", "fact", n["statement"][:90], n["statement"], kind=n["kind"], courses=n["courses"], brain_id=n["id"])
+            for con in n.get("concepts", []):
+                cid = f"concept:{slugify(con)}"
+                if cid not in self.nodes:  # a topic the brain knows but the learner model hasn't tested yet
+                    self._add(cid, "concept", con, con, per_course={})
+                self._edge(fid, cid, "about")
+            for c in n.get("courses", []):
+                if f"course:{c}" not in self.nodes:
+                    self._add(f"course:{c}", "course", c)
+            for src in n.get("sources", []):
+                t, ref = src.get("type"), src.get("ref")
+                if t == "session" and ref:
+                    self._edge(f"session:{ref}", fid, "taught")
+                elif t in ("file", "web") and ref:
+                    label = src.get("title") or (ref.rsplit("/", 1)[-1] if t == "file" else ref)
+                    sid = self._add(f"source:{t}:{ref}", "source", label[:80], f"{label} {ref}", kind=t, ref=ref)
+                    self._edge(fid, sid, "from")
+        for c in self.brain.chains.values():
+            for p in c["premises"]:
+                self._edge(f"fact:{p}", f"fact:{c['conclusion']}", "because")
+        for link in self.brain.concept_links.values():
+            a, b = f"concept:{slugify(link['from'])}", f"concept:{slugify(link['to'])}"
+            for x, name in ((a, link["from"]), (b, link["to"])):
+                if x not in self.nodes:
+                    self._add(x, "concept", name, name, per_course={})
+            self._edge(a, b, "needed_for")
+
+        # exams test the concepts their topics name (fuzzy: "sums of random variables" ~ "sum of random variables")
+        concepts = [(nid, n["label"]) for nid, n in self.nodes.items() if n["type"] == "concept"]
+        for xid, x in [(i, n) for i, n in self.nodes.items() if n["type"] == "exam"]:
+            for topic in [t.strip() for t in x.get("topics", "").replace(";", ",").split(",") if t.strip()]:
+                for cid, name in concepts:
+                    if name.lower() in topic.lower() or similarity(name, topic) >= 0.55:
+                        self._edge(xid, cid, "tests")
+
+        self.adj = defaultdict(list)
+        for a, b, k in self.edges:
+            self.adj[a].append((b, k, W[k]))
+            self.adj[b].append((a, k, W[k]))
+        self._ids = list(self.nodes)
+        self._bm25 = BM25([self.nodes[i]["text"] for i in self._ids]) if self._ids else None
+
+    # -------------------------------------------------------------- retrieval
+    def seeds(self, query: str, course: str | None = None, k: int = 12, types=None) -> dict[str, float]:
+        if not self._bm25 or not query.strip():
+            return {}
+        scores = {}
+        for nid, s in zip(self._ids, self._bm25.scores(query)):
+            n = self.nodes[nid]
+            if types and n["type"] not in types:
+                continue
+            if n["type"] in ("course",):
+                continue  # hubs are reached by walking, not by matching
+            if s <= 0:
+                s = max(0.0, similarity(query, n["text"][:300]) - 0.3) * 3
+            if s > 0:
+                if course and (course in (n.get("courses") or []) or n.get("course") == course or course in (n.get("per_course") or {})):
+                    s *= 1.25
+                scores[nid] = s
+        top = sorted(scores.items(), key=lambda x: -x[1])[:k]
+        mx = top[0][1] if top else 1
+        return {nid: s / mx for nid, s in top}
+
+    def spread(self, seeds: dict[str, float], steps: int = 3, decay: float = 0.85) -> dict[str, float]:
+        act = dict(seeds)
+        frontier = dict(seeds)
+        for _ in range(steps):
+            nxt: dict[str, float] = defaultdict(float)
+            for nid, a in frontier.items():
+                nbrs = self.adj.get(nid, [])
+                if not nbrs:
+                    continue
+                norm = math.sqrt(len(nbrs))
+                for m, _k, w in nbrs:
+                    nxt[m] += a * w * decay / norm
+            for m, a in nxt.items():
+                act[m] = act.get(m, 0) + a
+            frontier = nxt
+        return act
+
+    def retrieve(self, query: str, course: str | None = None, quotas: dict | None = None) -> dict[str, list[str]]:
+        self.ensure()
+        q = quotas or {"fact": 10, "concept": 6, "misconception": 4, "session": 3, "source": 4, "exam": 2}
+        seeds = self.seeds(query, course)
+        act = self.spread(seeds)
+        self._record_fire(seeds, act, query)
+        cut = 0.02 * max(act.values(), default=1)  # relative: keep what's meaningfully connected
+        by_type: dict[str, list[tuple[str, float]]] = defaultdict(list)
+        for nid, a in act.items():
+            n = self.nodes.get(nid)
+            if n and n["type"] in q and a > cut:
+                by_type[n["type"]].append((nid, a))
+        return {t: [nid for nid, _ in sorted(v, key=lambda x: -x[1])[: q[t]]] for t, v in by_type.items()}
+
+    def _record_fire(self, seeds: dict, act: dict, query: str, top: int = 40) -> None:
+        """Remember which memories lit up (seeds first, then by activation) and the links between them."""
+        if not act:
+            return
+        mx = max(act.values())
+        ranked = [n for n, _ in sorted(act.items(), key=lambda x: -x[1]) if self.nodes.get(n, {}).get("type") != "course"][:top]
+        keep = set(ranked)
+        self.fire_seq += 1
+        self.fired = {
+            "seq": self.fire_seq,
+            "query": query[:120],
+            "nodes": [{"id": n, "a": round(act[n] / mx, 3), "seed": n in seeds} for n in ranked],
+            "edges": [[a, b] for a, b, _ in self.edges if a in keep and b in keep],
+        }
+
+    # -------------------------------------------------------------- context
+    def context_for(self, query: str, course: str | None = None) -> str:
+        r = self.retrieve(query, course)
+        if not r:
+            return ""
+        out = []
+        facts = r.get("fact", [])
+        if facts:
+            ids = [self.nodes[f]["brain_id"] for f in facts]
+            nodes, chains = self.brain.expand(ids, limit=len(ids) + 8)
+            out.append("## Facts already in their memory\n" + self.brain.describe(nodes, chains, self.learner.mastery_map()))
+        cons = r.get("concept", [])
+        if cons:
+            lines = []
+            now = datetime.now().timestamp()
+            for cid in cons:
+                n = self.nodes[cid]
+                pc = n.get("per_course") or {}
+                if pc:
+                    state = "; ".join(
+                        f"{c}: {v.get('status')} ({v.get('mastery')})" + (" · due for review" if (v.get("next_review") or now + 1) <= now else "")
+                        for c, v in pc.items()
+                    )
+                else:
+                    state = "not tested yet"
+                needs = [self.nodes[m]["label"] for m, k, _ in self.adj.get(cid, []) if k == "needed_for" and (m, cid, "needed_for") in self._edge_set()]
+                lines.append(f"- {n['label']}: {state}" + (f" · builds on: {', '.join(needs[:4])}" if needs else ""))
+            out.append("## Their state on these concepts\n" + "\n".join(lines))
+        mis = r.get("misconception", [])
+        if mis:
+            out.append("## Misconceptions caught before (check they're gone)\n" + "\n".join(
+                f"- [{self.nodes[m]['concept']}] {self.nodes[m]['text']}" for m in mis))
+        ses = r.get("session", [])
+        if ses:
+            out.append("## Past lessons on this\n" + "\n".join(
+                f"- {self.nodes[s]['date']} · {self.nodes[s]['label']}" + (f": {self.nodes[s]['summary']}" if self.nodes[s].get("summary") else "")
+                for s in ses))
+        src = r.get("source", [])
+        if src:
+            out.append("## Sources it came from (cite these)\n" + "\n".join(
+                f"- {self.nodes[s]['label']} ({self.nodes[s]['ref']})" for s in src))
+        ex = r.get("exam", [])
+        if ex:
+            out.append("## Related deadlines\n" + "\n".join(f"- {self.nodes[x]['label']}: {self.nodes[x].get('topics', '')}" for x in ex))
+        return "\n\n".join(out)
+
+    def _edge_set(self):
+        if getattr(self, "_es_sig", None) != self._sig:
+            self._es = set(self.edges)
+            self._es_sig = self._sig
+        return self._es
+
+    # -------------------------------------------------------------- export (UI)
+    def export(self, course: str | None = None, session: str | None = None, query: str | None = None, types=None) -> dict:
+        self.ensure()
+        types = set(types or TYPES)
+        if query:
+            act = self.spread(self.seeds(query, course, k=20))
+            keep = {n for n, a in sorted(act.items(), key=lambda x: -x[1])[:150] if a > 0.01}
+        elif session:
+            sid = f"session:{session}"
+            keep = {sid} | {m for m, k, _ in self.adj.get(sid, []) if k in ("taught", "practised")}
+            keep |= {m for x in list(keep) for m, k, _ in self.adj.get(x, []) if k in ("about", "mistake", "from")}
+        elif course:
+            keep = {nid for nid, n in self.nodes.items() if course in (n.get("courses") or []) or n.get("course") == course
+                    or course in (n.get("per_course") or {}) or nid == f"course:{course}"}
+            keep |= {m for x in list(keep) if self.nodes[x]["type"] == "fact" for m, k, _ in self.adj.get(x, []) if k in ("about", "from")}
+        else:
+            keep = set(self.nodes)
+        keep = {n for n in keep if self.nodes[n]["type"] in types}
+        return {
+            "nodes": [self.nodes[n] for n in keep],
+            "edges": [{"from": a, "to": b, "kind": k} for a, b, k in self.edges if a in keep and b in keep],
+            "counts": {t: sum(1 for n in self.nodes.values() if n["type"] == t) for t in TYPES},
+        }
+
+    def detail(self, nid: str) -> dict | None:
+        self.ensure()
+        n = self.nodes.get(nid)
+        if not n:
+            return None
+        links = defaultdict(list)
+        for a, b, k in self.edges:
+            if a == nid:
+                links[f"{k}→"].append(self.nodes[b])
+            elif b == nid:
+                links[f"←{k}"].append(self.nodes[a])
+        return {**n, "links": {k: [{"id": x["id"], "type": x["type"], "label": x["label"]} for x in v[:30]] for k, v in links.items()}}
+
+
+_graphs: dict[str, MemoryGraph] = {}
+
+
+def memory_for(cfg, brain, learner, materials) -> MemoryGraph:
+    key = str(os.path.realpath(cfg.data_dir))
+    g = _graphs.get(key)
+    if g is None or g.brain is not brain or g.learner is not learner:
+        g = _graphs[key] = MemoryGraph(cfg, brain, learner, materials)
+    return g

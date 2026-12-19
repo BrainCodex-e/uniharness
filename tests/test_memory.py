@@ -1,0 +1,147 @@
+"""All memory as one graph: projection, graph-RAG retrieval, caching, tools and API."""
+import pytest
+
+from uniharness.agent import Agent
+from uniharness.config import Config
+from uniharness.llm import FakeLLM
+from uniharness.session import Session
+from uniharness.tools import ToolContext
+from uniharness.tools.brain_tools import t_node, t_search
+
+
+@pytest.fixture
+def cfg(tmp_path, monkeypatch):
+    monkeypatch.setenv("UNIHARNESS_DATA", str(tmp_path / "data"))
+    c = Config()
+    c.ensure_dirs()
+    return c
+
+
+def P(k, s, c, kind="fact"):
+    return {"key": k, "statement": s, "kind": kind, "concepts": c}
+
+
+@pytest.fixture
+def world(cfg):
+    """Two courses, a past lesson, a caught misconception, a lecture source, a plan-learned prerequisite, a midterm."""
+    a = Agent(cfg, FakeLLM([]))
+    a.materials.create("Signals and Systems")
+    a.materials.create("Probability")
+    old = Session(title="Convolution & LTI systems", course="signals-and-systems")
+    old.save(cfg.sessions_dir)
+    a.brain.merge({"propositions": [
+        P("a", "The output of an LTI system is the convolution of the input with the impulse response.", ["convolution"], "result"),
+        P("b", "Convolution in time corresponds to multiplication in frequency.", ["convolution theorem"], "result")],
+        "chains": [{"premises": ["a"], "conclusion": "b", "why": "exponentials are eigenfunctions"}]},
+        "signals-and-systems", {"type": "session", "ref": old.id})
+    a.brain.merge({"propositions": [P("c", "The PDF of a sum of independent random variables is the convolution of their PDFs.", ["sum of random variables"], "result")]},
+                  "probability", {"type": "file", "ref": "probability/materials/lecture4.pdf"})
+    a.brain.link_concepts("convolution", "sum of random variables", "probability")
+    a.brain.save()
+    a.learner.record("signals-and-systems", "convolution", "correct", session=old.id)
+    a.learner.record("probability", "sum of random variables", "wrong", "said PDFs add", confidence=5,
+                     misconception="thinks the PDF of a sum is the sum of the PDFs")
+    c = a.learner.course("probability")
+    c["exams"] = [{"date": "2026-12-21", "topics": "sums of random variables, characteristic functions", "kind": "midterm"}]
+    c["sessions"].append({"date": "2026-12-08", "session": old.id, "summary": "Built convolution from superposition.", "next_steps": ""})
+    a.learner.save()
+    return a, old
+
+
+def test_projection_has_every_kind_of_memory(world):
+    a, old = world
+    m = a.memory.ensure()
+    counts = m.export()["counts"]
+    assert counts == {"fact": 3, "concept": 3, "misconception": 1, "session": 1, "source": 1, "course": 2, "exam": 1}
+    kinds = {k for _, _, k in m.edges}
+    assert {"because", "about", "mistake", "needed_for", "taught", "practised", "from", "covers", "tests", "in"} <= kinds
+    assert ("concept:convolution", "concept:sum-of-random-variables", "needed_for") in set(m.edges)
+    assert (f"session:{old.id}", "concept:convolution", "practised") in set(m.edges)
+
+
+def test_graph_rag_crosses_courses_and_memory_types(world):
+    a, _ = world
+    ctx = a.memory.context_for("what's the distribution of X+Y for independent X and Y?", "probability")
+    # the lexical match alone is one probability fact; walking the graph brings in:
+    assert "LTI system is the convolution" in ctx                       # facts from another course, via a prerequisite link
+    assert "exponentials are eigenfunctions" in ctx                     # with their reasoning chains
+    assert "sum of random variables: probability: shaky" in ctx and "builds on: convolution" in ctx
+    assert "thinks the PDF of a sum is the sum of the PDFs" in ctx      # the old misconception, to re-check
+    assert "Convolution & LTI systems: Built convolution from superposition." in ctx  # the past lesson
+    assert "lecture4.pdf" in ctx and "midterm 2026-12-21" in ctx        # source to cite, deadline
+
+
+def test_cache_rebuilds_only_when_memory_changes(world):
+    a, _ = world
+    m = a.memory.ensure()
+    sig = m._sig
+    m.ensure()
+    assert m._sig == sig
+    a.brain.merge({"propositions": [P("d", "Characteristic functions are Fourier transforms of PDFs.", ["characteristic function"])]}, "probability", None)
+    m.ensure()
+    assert m._sig != sig and m.export()["counts"]["fact"] == 4
+
+
+def test_plan_maps_teach_memory_prerequisites(cfg):
+    nodes = [{"id": "a", "title": "Integrals", "concept": "integration"}, {"id": "g", "title": "Convolution", "kind": "goal", "concept": "convolution"}]
+    llm = FakeLLM([[{"type": "tool_use", "name": "plan_init", "input": {"goal": "g", "nodes": nodes, "edges": [{"from": "a", "to": "g"}]}}],
+                   [{"type": "text", "text": "ok"}]])
+    a = Agent(cfg, llm)
+    list(a.send("/course Signals"))
+    list(a.send("plan it"))
+    assert "integration>convolution" in a.brain.concept_links
+    assert ("concept:integration", "concept:convolution", "needed_for") in set(a.memory.ensure().edges)
+
+
+def test_tools_search_and_open_any_node(world):
+    a, old = world
+    a.session.course = "probability"
+    ctx = ToolContext(a.cfg, a.session, a.learner, a.materials, a.skills(), llm=a.llm, brain=a.brain)
+    r = t_search({"query": "sum of independent random variables"}, ctx)
+    assert "Misconceptions caught before" in r.content and r.summary.startswith("memory:")
+    r = t_node({"id": "concept:sum-of-random-variables"}, ctx)
+    assert "mistake" in r.content and "needed_for" in r.content
+    r = t_node({"id": f"session:{old.id}"}, ctx)
+    assert "taught" in r.content and "practised" in r.content
+
+
+def test_memory_api(world, cfg):
+    from fastapi.testclient import TestClient
+
+    from uniharness.server import create_app
+
+    a, old = world
+    c = TestClient(create_app(cfg, lambda: FakeLLM([])))
+    g = c.get("/api/memory").json()
+    assert g["counts"]["misconception"] == 1 and any(e["kind"] == "needed_for" for e in g["edges"])
+    only = c.get("/api/memory", params={"types": "concept,misconception"}).json()
+    assert {n["type"] for n in only["nodes"]} == {"concept", "misconception"}
+    q = c.get("/api/memory", params={"q": "independent random variables sum"}).json()
+    assert any(n["type"] == "session" for n in q["nodes"])
+    d = c.get("/api/memory/node/concept:sum-of-random-variables").json()
+    assert d["type"] == "concept" and "←mistake" in d["links"] and "probability" in d["per_course"]
+    f = c.get("/api/memory/node/fact:n1").json()
+    assert f["fact"]["leads_to"]
+    s = c.get("/api/memory", params={"session": old.id}).json()
+    assert {n["type"] for n in s["nodes"]} >= {"session", "fact", "concept"}
+
+
+def test_session_index(cfg):
+    s = Session(title="hello", course="x")
+    s.save(cfg.sessions_dir)
+    s.title = "renamed"
+    s.save(cfg.sessions_dir)
+    lst = Session.list(cfg.sessions_dir)
+    assert lst[0]["title"] == "renamed" and len(lst) == 1
+
+
+def test_recall_is_recorded_for_the_firing_animation(world):
+    a, _ = world
+    list(a.send("/course Probability"))
+    a.llm.script = [[{"type": "text", "text": "ok"}]]
+    evs = list(a.send("distribution of a sum of independent random variables"))
+    rec = [e for e in evs if e["type"] == "state"][-1]["state"]["recall"]
+    assert rec["seq"] >= 1 and rec["nodes"][0]["a"] == 1.0
+    assert any(n["seed"] for n in rec["nodes"]) and all(not n["id"].startswith("course:") for n in rec["nodes"])
+    ids = {n["id"] for n in rec["nodes"]}
+    assert "concept:convolution" in ids and all(a_ in ids and b_ in ids for a_, b_ in rec["edges"])
