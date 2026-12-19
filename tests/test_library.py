@@ -179,3 +179,42 @@ def test_agent_name_is_never_shown_as_the_model(lab, monkeypatch, reported, show
     sid = c.post("/api/sessions").json()["state"]["id"]
     c.post(f"/api/sessions/{sid}/chat", data={"text": "hello"})
     assert c.get(f"/api/sessions/{sid}").json()["transcript"][-1]["by"]["model"] == shown
+
+
+def test_files_attached_in_a_chat_are_listed_and_can_be_kept(lab):
+    cfg, *_ = lab
+    c = TestClient(create_app(cfg, lambda: FakeLLM([[{"type": "text", "text": "Got it."}]] * 3)))
+    slug = c.post("/api/library/subject", json={"action": "create", "name": "Tides"}).json()["slug"]
+    sid = c.post("/api/sessions", data={"course": slug}).json()["state"]["id"]
+    pdf = b"%PDF-1.4 one"
+    c.post(f"/api/sessions/{sid}/chat", data={"text": "learn from these"}, files=[
+        ("files", ("a.pdf", pdf, "application/pdf")), ("files", ("twin.pdf", pdf, "application/pdf")), ("files", ("n.txt", b"notes", "text/plain"))])
+    (cfg.sessions_dir / f"{sid}_files" / "plot.png").write_bytes(b"made by the tutor")
+
+    rows = c.get(f"/api/library/chat-files?subject={slug}").json()
+    assert {r["name"]: r["same_as"] for r in rows} == {"a.pdf": None, "twin.pdf": "a.pdf", "n.txt": None}  # no plots
+    assert next(s for s in c.get("/api/library").json()["subjects"] if s["slug"] == slug)["chat_files"] == 3
+    assert c.get("/api/library/file", params={"subject": slug, "path": rows[0]["path"]}).content == pdf
+    for bad in (f"chat/{sid}/plot.png", f"chat/{sid}/../{sid}.json", "chat/x"):
+        assert c.get("/api/library/file", params={"subject": slug, "path": bad}).status_code >= 400
+
+    r = c.post("/api/library/file", json={"action": "keep", "subject": slug, "paths": [x["path"] for x in rows]}).json()
+    assert r == {"added": ["a.pdf", "n.txt"], "skipped": 1}  # the identical copy is added once
+    assert sorted(f["name"] for f in c.get(f"/api/library/files?subject={slug}").json()) == ["a.pdf", "n.txt"]
+    assert all(x["kept"] for x in c.get(f"/api/library/chat-files?subject={slug}").json())
+
+
+def test_pdfs_attached_before_uploads_were_noted_are_found(lab):
+    cfg, c, *_ = lab
+    import json
+    s = Session(title="Old", messages=[{"role": "user", "content": [{"type": "document", "title": "old.pdf", "source": {}}]}])
+    s.save(cfg.sessions_dir)
+    d = cfg.sessions_dir / f"{s.id}_files"
+    d.mkdir(exist_ok=True)
+    (d / "old.pdf").write_bytes(b"%PDF")
+    assert c.get(f"/api/sessions/{s.id}").status_code == 200  # open in the app
+    idx = cfg.sessions_dir / "_index.json"
+    rows = json.loads(idx.read_text())
+    rows[s.id].pop("uploads")
+    idx.write_text(json.dumps(rows))
+    assert [f["name"] for f in c.get("/api/library/chat-files?subject=general").json()] == ["old.pdf"]

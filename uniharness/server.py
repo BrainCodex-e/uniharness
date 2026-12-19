@@ -213,6 +213,7 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
         if not lock.acquire(blocking=False):
             raise HTTPException(409, "Still answering the previous message")
 
+        a.session.uploads = list(dict.fromkeys([*a.session.uploads, *names]))
         ans = None
         if answer:
             try:

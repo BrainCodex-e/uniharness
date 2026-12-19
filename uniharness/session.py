@@ -38,6 +38,7 @@ class Session:
     branch_topic: str = ""
     branch_quote: str = ""
     branch_from: int = 0
+    uploads: list = field(default_factory=list)  # names of the files the learner attached in this chat (kept in <id>_files/)
     sdk_session_id: str | None = None  # Claude Code session this conversation continues (subscription backend)
     sdk_synced: int = 0  # how many of our messages that Claude Code session has seen (anything newer came from another agent)
     tool_groups: list = field(default_factory=list)  # tool groups loaded in this session (see tools/groups.py)
@@ -80,6 +81,12 @@ class Session:
             idx[self.id] = self.meta()
             write_json(idx_path, idx)
 
+    def attached(self) -> list[str]:
+        """Files the learner attached here. Sessions from before this was noted: the PDFs, which carry their name."""
+        pdfs = [b["title"] for m in self.messages[self.branch_from:] if isinstance(m["content"], list)
+                for b in m["content"] if b.get("type") == "document" and b.get("title")]
+        return list(dict.fromkeys([*pdfs, *self.uploads]))
+
     def reindex(self, sessions_dir: Path) -> dict:
         """Refresh only this session's line in the list (the session itself is left alone)."""
         with _index_lock:
@@ -117,7 +124,7 @@ class Session:
                 "last_active": self.last_active, "ended": self.ended, "started": self.started_at, "agents": self.agents_used(),
                 "turns": sum(m["role"] == "user" and isinstance(m["content"], list) and any(b.get("type") == "text" and not b["text"].startswith("[tutor-only]") for b in m["content"])
                              for m in self.messages[self.branch_from:]),  # a branch doesn't count the lesson copied into it
-                "parent": self.parent}
+                "parent": self.parent, "uploads": self.attached()}
 
     @classmethod
     def load(cls, sessions_dir: Path, session_id: str) -> "Session":

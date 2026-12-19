@@ -75,7 +75,7 @@ async function libSubjects(o){
   const total = Object.values(o.sizes).reduce((a, b) => a + b, 0);
   $("#libBody").innerHTML = `<div class="lib2">
     <div class="libnav">
-      ${subs.map(s => `<button data-s="${esc(s.slug)}" class="${s.slug === LIB.subject ? "on" : ""}"><b>${esc(s.name)}</b><span>${plural(s.files, "file")} · ${plural(s.facts, "fact")} · ${plural(s.sessions, "session")}</span></button>`).join("") || `<p class="muted">No subjects yet. You don't need one to study, but they keep files and memory together.</p>`}
+      ${subs.map(s => `<button data-s="${esc(s.slug)}" class="${s.slug === LIB.subject ? "on" : ""}"><b>${esc(s.name)}</b><span>${plural(s.files + s.chat_files, "file")} · ${plural(s.facts, "fact")} · ${plural(s.sessions, "session")}</span></button>`).join("") || `<p class="muted">No subjects yet. You don't need one to study, but they keep files and memory together.</p>`}
       <button id="libNew" class="add">＋ New subject</button>
       <details class="libsizes"><summary>Stored on this computer: ${fmtSize(total)}</summary>${Object.entries(o.sizes).map(([k, v]) => `<div><span>${esc(k)}</span><span>${fmtSize(v)}</span></div>`).join("")}<code>${esc(o.data_dir)}</code></details>
     </div><div id="libSub"></div></div>`;
@@ -83,7 +83,8 @@ async function libSubjects(o){
   $("#libNew").onclick = async () => { const name = await askText("New subject", "", "e.g. Guitar, Spanish, Optics"); if (!name) return;
     LIB.subject = (await libApi("/subject", { action:"create", name })).slug; libChanged(); };
   const s = subs.find(x => x.slug === LIB.subject); if (!s) return;
-  const [files, sess] = await Promise.all([libApi("/files?subject=" + encodeURIComponent(s.slug)), libApi("/sessions")]);
+  const [files, sess, chat] = await Promise.all([libApi("/files?subject=" + encodeURIComponent(s.slug)), libApi("/sessions"), libApi("/chat-files?subject=" + encodeURIComponent(s.slug))]);
+  const loose = chat.filter(f => !f.kept && !f.same_as);
   const mine = sess.filter(x => (x.course || "general") === s.slug);
   const readState = f => !f.readable ? `<span class="muted">not a text file</span>` : f.read === "yes" ? `<span style="color:var(--good)">✓ in memory</span> <span class="muted">${plural(f.facts, "fact")}</span>`
     : `<button class="lnkb" data-read="${esc(f.path)}">${f.read === "changed" ? "Changed: read again" : "Read into memory"}</button>`;
@@ -95,12 +96,21 @@ async function libSubjects(o){
       <td class="nm"><a href="/api/library/file?subject=${encodeURIComponent(s.slug)}&path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener" title="${esc(f.path)}">${f.note ? "📝" : "📄"} ${esc(f.name)}</a>${f.note ? ` <span class="tag">note by the tutor</span>` : ""}</td>
       <td>${fmtSize(f.size)}</td><td>${fmtDay(f.modified)}</td><td>${readState(f)}</td>
       <td class="act"><select data-mv="${esc(f.path)}" aria-label="Move ${esc(f.name)}">${subjOpts("Move…")}</select><button class="lnkb" data-del="${esc(f.path)}" data-facts="${f.facts}" aria-label="Delete ${esc(f.name)}">🗑</button></td></tr>`).join("")}</tbody></table>` : `<p class="muted">No files here. Add PDFs, notes or photos and the tutor can teach from them.</p>`}
+    ${chat.length ? `<div class="libh" style="margin-top:22px"><h4 style="margin:0;flex:1">Attached in chats <span class="n">${chat.length}</span></h4>${loose.length ? `<button class="btn" id="lsKeep">Add ${loose.length === 1 ? "it" : `all ${loose.length}`} to ${esc(s.open ? "my files" : s.name)}</button>` : ""}</div>
+    <p class="muted" style="margin:4px 0">Only the chat they were attached in can use these. Add them here and every session can.</p>
+    <table class="libt"><thead><tr><th>Name</th><th>Size</th><th>Attached</th><th>Chat</th><th></th></tr></thead><tbody>${chat.map(f => `<tr>
+      <td class="nm"><a href="/api/library/file?subject=${encodeURIComponent(s.slug)}&path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener">📎 <bdi>${esc(f.name)}</bdi></a>${f.same_as ? `<div class="muted" style="font-size:12px">same content as <bdi>${esc(f.same_as)}</bdi></div>` : ""}</td>
+      <td>${fmtSize(f.size)}</td><td>${fmtDay(f.modified)}</td><td><a data-open="${esc(f.session)}">${mathTitle(f.title)}</a></td>
+      <td class="act">${f.kept ? `<span class="muted">✓ added</span>` : `<button class="lnkb" data-keep="${esc(f.path)}">Add</button>`}</td></tr>`).join("")}</tbody></table>` : ""}
     <h4>Sessions <span class="n">${mine.length}</span></h4>
     ${mine.length ? `<ul class="libl">${mine.slice(0, 30).map(x => `<li><a data-open="${esc(x.id)}">${mathTitle(x.title)}</a><span class="muted">${fmtDay(x.last_active)}${(x.agents || []).length ? " · " + esc(x.agents.map(agentText).join(", ")) : ""}</span></li>`).join("")}</ul>` : `<p class="muted">None yet.</p>`}
     <h4>What you learned <span class="n">${s.facts}</span></h4>
     <button class="btn" id="lsMem">See and clean up these memories</button>`;
   const root = $("#libSub"), file = (action, path, more = {}) => libApi("/file", { action, subject:s.slug, path, ...more });
   root.querySelectorAll("[data-open]").forEach(a => a.onclick = () => { closeLibrary(); openSession(a.dataset.open); });
+  const keep = async paths => { const r = await libApi("/file", { action:"keep", subject:s.slug, paths }); toast(`Added ${plural(r.added.length, "file")} to ${s.name}`); libChanged(); };
+  root.querySelectorAll("[data-keep]").forEach(b => b.onclick = () => keep([b.dataset.keep]));
+  if ($("#lsKeep")) $("#lsKeep").onclick = () => keep(loose.map(f => f.path));
   root.querySelectorAll("[data-read]").forEach(b => b.onclick = async () => { const j = await file("read", b.dataset.read); b.disabled = true;
     const poll = async () => { const x = (await (await fetch("/api/brain/jobs")).json()).find(y => y.id === j.job); if (!x) return;
       if (x.status === "running"){ if (b.isConnected) b.textContent = "Reading…"; return setTimeout(poll, 1200); } toast(`${x.label}: ${x.message}`); libChanged(); }; poll(); });

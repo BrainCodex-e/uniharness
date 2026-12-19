@@ -7,6 +7,7 @@ files), which can be restored until you empty the trash.
 from __future__ import annotations
 
 import secrets
+import filecmp
 import shutil
 import threading
 import time
@@ -52,7 +53,7 @@ class Library:
         return by_file, by_session
 
     def overview(self) -> dict:
-        sess = Session.list(self.cfg.sessions_dir, limit=100_000)
+        sess = self._index()
         with self.brain.lock:
             per = self.brain.stats()["per_course"]
             nodes = len(self.brain.nodes)
@@ -63,7 +64,7 @@ class Library:
             L = prog.get(slug) or {}
             subjects.append({**c, "facts": per.get(slug, 0), "sessions": len(mine), "size": _size(self.mats.root / slug),
                              "concepts": sum(L.get(k, 0) for k in ("solid", "learning", "shaky")), "due": L.get("due", 0),
-                             "last": max((s.get("last_active") or 0 for s in mine), default=0), "open": slug == OPEN})
+                             "last": max((s.get("last_active") or 0 for s in mine), default=0), "open": slug == OPEN, "chat_files": len(self.chat_files(slug))})
         d = Path(self.cfg.data_dir)
         return {"subjects": subjects, "unfiled_facts": per.get("(none)", 0), "facts": nodes, "sessions": len(sess),
                 "trash": len(self.trash_list()), "data_dir": str(d),
@@ -84,21 +85,70 @@ class Library:
                         "read": "yes" if got == st.st_mtime else "changed" if got else "no"})
         return out
 
+    def chat_files(self, slug: str) -> list[dict]:
+        """Files attached in this subject's chats. They belong to the chat (only its tutor sees them) until kept in the subject."""
+        own = [(rel, self.mats.root / slug / rel) for rel in (self.mats.files(slug) if self.mats.exists(slug) else [])]
+        out, seen = [], []
+        for s in self._index():
+            if (s.get("course") or OPEN) != slug:
+                continue
+            for name in s.get("uploads") or []:
+                p = self.cfg.sessions_dir / f"{s['id']}_files" / Path(name).name
+                if not p.is_file():
+                    continue
+                st = p.stat()
+                same = lambda rows: next((r for r, q in rows if q.stat().st_size == st.st_size and filecmp.cmp(p, q, shallow=True)), None)
+                kept, twin = same(own), same(seen)
+                seen.append((p.name, p))
+                out.append({"path": f"chat/{s['id']}/{p.name}", "name": p.name, "size": st.st_size, "modified": st.st_mtime,
+                            "session": s["id"], "title": s.get("title", ""), "kept": Path(kept).name if kept else None, "same_as": twin})
+        return out
+
+    def chat_file_path(self, slug: str, rel: str) -> Path:
+        if not any(f["path"] == rel for f in self.chat_files(slug)):
+            raise LibraryError("No such file.")
+        _, sid, name = rel.split("/", 2)
+        return safe_join(self.cfg.sessions_dir / f"{sid}_files", name)
+
+    def keep_files(self, slug: str, rels: list[str]) -> dict:
+        """Copy files attached in a chat into the subject, so every session can use them. Identical files are added once."""
+        if not self.mats.exists(slug):
+            raise LibraryError("No such subject.")
+        added = []
+        with _lock:
+            for rel in rels:
+                p = self.chat_file_path(slug, rel)
+                if next(f for f in self.chat_files(slug) if f["path"] == rel)["kept"]:
+                    continue
+                dst = self._free(self.mats.root / slug / "materials" / p.name)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, dst)
+                added.append(dst.name)
+        return {"added": added, "skipped": len(rels) - len(added)}
+
     def file_path(self, slug: str, rel: str) -> Path:
         """Only files the library lists can be opened or changed (never the subject's own settings)."""
         if not self.mats.exists(slug) or rel not in self.mats.files(slug):
             raise LibraryError("No such file.")
         return safe_join(self.mats.root / slug, rel)
 
+    def _index(self) -> list[dict]:
+        """The session list, with details filled in (once) for sessions written by an older version."""
+        rows = []
+        for s in Session.list(self.cfg.sessions_dir, limit=100_000):
+            if "uploads" not in s:  # written by an older version: fill in the details once
+                try:
+                    live = self.agents.get(s["id"])
+                    s = (live.session if live else Session.load(self.cfg.sessions_dir, s["id"])).reindex(self.cfg.sessions_dir)
+                except (FileNotFoundError, KeyError, TypeError):
+                    pass
+            rows.append(s)
+        return rows
+
     def sessions(self) -> list[dict]:
         _, by_session = self._origin_counts()
         out = []
-        for s in Session.list(self.cfg.sessions_dir, limit=100_000):
-            if "turns" not in s and s["id"] not in self.agents:  # written by an older version: fill in the details once
-                try:
-                    s = Session.load(self.cfg.sessions_dir, s["id"]).reindex(self.cfg.sessions_dir)
-                except (FileNotFoundError, KeyError, TypeError):
-                    pass
+        for s in self._index():
             p = self.cfg.sessions_dir / f"{s['id']}.json"
             out.append({**s, "facts": by_session.get(s["id"], 0), "size": _size(p) + _size(self.cfg.sessions_dir / f"{s['id']}_files")})
         return out
@@ -456,9 +506,13 @@ def register(app, cfg, *, agents: dict, locks: dict, brain, learner, materials, 
     def library_files(subject: str):
         return guard(lib().files, subject)
 
+    @app.get("/api/library/chat-files")
+    def library_chat_files(subject: str):
+        return guard(lib().chat_files, subject)
+
     @app.get("/api/library/file")
     def library_open(subject: str, path: str):
-        p = guard(lib().file_path, subject, path)
+        p = guard(lib().chat_file_path if path.startswith("chat/") else lib().file_path, subject, path)
         web = p.suffix.lower() in (".html", ".htm", ".svg", ".xml", ".xhtml")  # never run a stored page inside the app
         return FileResponse(p, media_type="text/plain; charset=utf-8" if web or p.suffix.lower() in (".md", ".tex", ".py", ".m") else None,
                             filename=p.name, content_disposition_type="inline", headers={"X-Content-Type-Options": "nosniff"})
@@ -467,6 +521,8 @@ def register(app, cfg, *, agents: dict, locks: dict, brain, learner, materials, 
     async def library_file_action(request: Request):
         b = await request.json()
         L, act, slug, path = lib(), b.get("action"), str(b.get("subject") or ""), str(b.get("path") or "")
+        if act == "keep":
+            return guard(L.keep_files, slug, [str(x) for x in b.get("paths") or []])
         if act == "delete":
             return guard(L.delete_file, slug, path, bool(b.get("forget")))
         if act == "move":
