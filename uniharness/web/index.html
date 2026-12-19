@@ -388,6 +388,20 @@ body.sideopen #sidePanel{display:flex}
 #sidePanel .sin{display:flex;gap:6px;padding:9px;border-top:1px solid var(--line)}
 #sidePanel .sin input{flex:1;border:1px solid var(--line);border-radius:9px;padding:7px 9px;font:inherit;background:var(--bg);color:var(--ink)}
 #askAside{position:absolute;z-index:31;display:none}
+#branchHere{position:absolute;z-index:31;display:none}
+#branchBar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13.5px}
+#branchBar[hidden]{display:none}
+#branchBar .bt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#branchPanel{position:fixed;right:18px;top:64px;width:min(400px,92vw);display:none;flex-direction:column;gap:8px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);z-index:30}
+body.branchopen #branchPanel{display:flex}
+#branchPanel input{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;background:var(--bg);color:var(--ink)}
+#branchPanel .quote{font-size:12.5px;color:var(--muted);border-left:3px solid var(--line);padding-left:8px;max-height:4.5em;overflow:hidden}
+.brdiv{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--muted);font-size:12.5px}
+.brdiv::before,.brdiv::after{content:"";flex:1;border-top:1px dashed var(--line)}
+.brdiv button{background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:inherit;font:inherit;cursor:pointer;max-width:70%;text-align:start}
+.brdiv button:hover{border-color:var(--accent,#16a34a);color:var(--ink)}
+.qdock[hidden]{display:none}
+body.exam #branchBtn,body.exam #branchHere{display:none!important}
 #drawDlg{width:min(860px,96vw)}
 #drawCanvas{width:100%;height:min(60vh,520px);border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none;cursor:crosshair;display:block}
 .drawbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
@@ -623,6 +637,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
       <button class="btn" id="phoneBtn" title="Phone buddy: reviews, deadlines and questions in Telegram">📱</button>
       <button class="btn" id="fcBtn" title="Flashcards due for review">🃏 <span id="fcCount">0</span></button>
       <button class="btn" id="sideBtn" title="Ask a quick side question without derailing the lesson">💬 Aside</button>
+      <button class="btn" id="branchBtn" title="Branch: dig into a topic in its own conversation; the lesson waits where you left it">🌿 Branch</button>
       <button class="btn" id="planBtn" hidden title="Your learning plan map">🗺 <span id="planCount"></span></button>
       <button class="btn" id="agentBtn" title="Which agent runs your tutor">🤖 <span id="agentName">agent</span></button>
       <button class="btn" id="libBtn" title="Library: your files, sessions, memory and agents">📚 Library</button>
@@ -632,6 +647,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
     </div>
     <div class="mainwrap">
     <div class="chatcol">
+    <div id="branchBar" hidden><span class="bt" id="branchText"></span><button class="btn primary" id="branchBack" title="Go back to the lesson; the tutor gets a short summary of this branch">↩ Back to lesson</button></div>
     <div id="scroll"><div class="thread" id="thread"></div></div>
     <div class="composer">
       <div class="cbox">
@@ -723,6 +739,12 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
   <div id="sideList"></div>
   <div class="sin"><input id="sideInput" placeholder="Quick question… (doesn't derail the lesson)"><button class="btn primary" id="sideSend">Ask</button></div></div>
 <button class="btn" id="askAside">💬 Ask aside</button>
+<button class="btn" id="branchHere">🌿 Branch</button>
+<div id="branchPanel"><b>🌿 Dig into something new</b>
+  <div class="muted" style="font-size:12.5px">Opens its own conversation that knows the whole lesson. The lesson stays exactly where you left it; come back any time with ↩.</div>
+  <div class="quote" id="branchQuote" hidden></div>
+  <input id="branchInput" placeholder="What do you want to dig into?">
+  <div style="display:flex;gap:6px;justify-content:flex-end"><button class="btn" id="branchCancel">Cancel</button><button class="btn primary" id="branchGo">🌿 Branch</button></div></div>
 
 <dialog id="eqDlg">
   <div style="display:flex;justify-content:space-between;align-items:center"><b>∑ Equation</b><span class="muted" style="font-size:12.5px">type naturally: <b>/</b> fraction · <b>^</b> power · <b>_</b> subscript · <b>sqrt</b> · <b>pi</b>, <b>omega</b>… · <b>&lt;=</b> ≤ · <b>-&gt;</b> →</span></div>
@@ -923,15 +945,16 @@ function renderTranscript(tr){
   const th = $("#thread"); th.innerHTML = "";
   if (!tr.length){ th.appendChild(emptyState()); return; }
   for (const m of tr){
-    if (m.role === "note"){ th.appendChild(agentDivider(m.text)); continue; }
+    if (m.role === "note"){ th.appendChild(m.kind ? branchDivider(m) : agentDivider(m.text)); continue; }
     if (m.role === "user") userBubble(m.text, m.attachments);
     else {
-      const b = aiBubble();
+      const b = aiBubble(), qs = [];
       for (const p of m.parts){
         if (p.kind === "thinking"){ if (p.text) b.appendChild(thinkChip(p.text, p.secs)); }
         else if (p.kind === "text"){ const t = document.createElement("div"); t.className = "md"; t.innerHTML = renderMd(p.text); dirFix(t); b.appendChild(t); }
-        else placeTool(b, null, p);
+        else { const el = placeTool(b, null, p); if (p.question && el) qs.push(el); }
       }
+      qs.forEach(el => b.appendChild(el));  // as it was shown live: the explanation first, then the question
       if (m.by) b.appendChild(byLine(m.by));
     }
   }
@@ -961,6 +984,7 @@ function applyState(st){
   const course = (st.courses || []).find(c => c.slug === st.course);
   $("#courseBadge").hidden = !course || st.course === "general"; if (course) $("#courseBadge").textContent = course.name;
   $("#modeBadge").hidden = !st.skill; if (st.skill) $("#modeBadge").textContent = st.skill + " ✕";
+  $("#branchBar").hidden = !st.branch; if (st.branch) $("#branchText").textContent = `🌿 Branch: ${st.branch.topic} · the lesson is waiting where you left it`;
   $("#probeBadge").hidden = st.phase !== "probe";
   $("#brainCount").textContent = (st.brain && st.brain.nodes) || 0;
   if (st.agent) renderAgentLabel(st);
@@ -1140,6 +1164,8 @@ async function send(textOverride, opts = {}){
   const fd = new FormData(); fd.append("text", text); files.forEach(f => fd.append("files", f));
   if (opts.answer) fd.append("answer", JSON.stringify(opts.answer));
   let cur = null, buf = "", raf = 0; const chips = {};
+  let dock = null;  // new question cards wait here, below the reply, until it's finished: explanation first, then the question
+  const toDock = el => { if (!dock){ dock = document.createElement("div"); dock.className = "qdock"; dock.hidden = true; bubble.appendChild(dock); } dock.appendChild(el); };
   const flush = () => { raf = 0; if (cur){ cur.innerHTML = renderMd(buf); dirFix(cur); } scrollDown(); };
   const textEl = () => { if (!cur){ cur = document.createElement("div"); cur.className = "md"; buf = ""; bubble.insertBefore(cur, typing); } return cur; };
   let think = null;  // the open live reasoning block of the current step: { el, body, text }
@@ -1171,7 +1197,9 @@ async function send(textOverride, opts = {}){
           const c = placeTool(bubble, typing, { ...ev, pending:true }); chips[ev.id] = { el:c, ev }; scrollDown();
         } else if (ev.type === "tool_end"){
           const c = chips[ev.id];
-          if (c){ const p = { ...c.ev, ...ev, pending:false }; const n = (p.question && p.ok) ? questionCard(p.question) : (p.demo && p.ok) ? demoCard(p.demo) : (p.circuit && p.ok) ? circuitCard(p.circuit) : (p.name === "plan_init" && p.ok) ? planCardEl(p) : p.card ? cardEl(p.card) : QUIET.has(p.name) ? quietTag(p) : toolChip(p); c.el.replaceWith(n); c.el = n; }
+          const q = c && { ...c.ev, ...ev };
+          if (q && q.question && q.ok){ const n = questionCard(q.question); c.el.remove(); c.el = n; toDock(n); }
+          else if (c){ const p = { ...c.ev, ...ev, pending:false }; const n = (p.question && p.ok) ? questionCard(p.question) : (p.demo && p.ok) ? demoCard(p.demo) : (p.circuit && p.ok) ? circuitCard(p.circuit) : (p.name === "plan_init" && p.ok) ? planCardEl(p) : p.card ? cardEl(p.card) : QUIET.has(p.name) ? quietTag(p) : toolChip(p); c.el.replaceWith(n); c.el = n; }
           scrollDown();
         } else if (ev.type === "answered"){ const qc = document.querySelector(`.qcard[data-qid="${ev.qid}"]`);
           if (ev.exam){ if (qc){ const f = qc.querySelector(".qfoot"); f && f.insertAdjacentHTML("afterbegin", `<span class="examsaved">✓ saved, graded when you submit</span>`); } }
@@ -1184,7 +1212,9 @@ async function send(textOverride, opts = {}){
   } catch(e){
     const er = document.createElement("div"); er.className = "errbox"; er.textContent = "⚠ " + e.message; bubble.insertBefore(er, typing);
   } finally {
-    if (raf){ cancelAnimationFrame(raf); } flush(); endThink(); typing.remove(); scrollDown();
+    if (raf){ cancelAnimationFrame(raf); } flush(); endThink(); typing.remove();
+    if (dock){ bubble.appendChild(dock); dock.hidden = false; }
+    scrollDown();
     if (!bubble.children.length) bubble.remove();
     state.busy = false; $("#sendBtn").disabled = false; $("#input").focus();
   }
@@ -2618,13 +2648,54 @@ $("#sideClose").onclick = () => document.body.classList.remove("sideopen");
 $("#sideSend").onclick = () => { const v = $("#sideInput").value.trim(); $("#sideInput").value = ""; askSide(v); };
 $("#sideInput").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("#sideSend").click(); } });
 document.addEventListener("mouseup", e => {   // select text in the lesson -> ask aside about it
-  const b = $("#askAside"); if (e.target === b) return;
+  const b = $("#askAside"), bh = $("#branchHere"); if (e.target === b || e.target === bh || $("#branchPanel").contains(e.target)) return;
   const sel = window.getSelection(), t = sel && sel.toString().trim();
   if (t && t.length > 2 && t.length < 400 && $("#thread").contains(sel.anchorNode)){
     const r = sel.getRangeAt(0).getBoundingClientRect(); b.style.display = "block"; b.style.left = (r.left + window.scrollX) + "px"; b.style.top = (r.bottom + window.scrollY + 6) + "px";
-    b.onclick = () => { b.style.display = "none"; askSide(`About "${t}": explain briefly.`); };
-  } else b.style.display = "none";
+    b.onclick = () => { b.style.display = "none"; bh.style.display = "none"; askSide(`About "${t}": explain briefly.`); };
+    bh.style.display = "block"; bh.style.left = (r.left + window.scrollX + b.offsetWidth + 6) + "px"; bh.style.top = b.style.top;
+    bh.onclick = () => { b.style.display = "none"; bh.style.display = "none"; openBranchPanel(t); };
+  } else { b.style.display = "none"; bh.style.display = "none"; }
 });
+
+/* ---------------- branches ---------------- */
+function branchDivider(m){
+  const d = document.createElement("div"); d.className = "brdiv"; const b = document.createElement("button");
+  if (m.kind === "branch_of"){ b.textContent = `🌿 Branch of “${m.parent_title}”: ${m.topic} · the tutor knows the lesson so far`; b.title = "Open the lesson"; }
+  else { b.textContent = m.status === "back" ? `🌿 Branched into “${m.topic}” and came back${m.summary ? ": " + m.summary : ""}` : `🌿 Branched into “${m.topic}” (open)`;
+         b.title = "Open this branch"; }
+  b.onclick = () => openSession(m.sid); d.appendChild(b); return d;
+}
+let branchQuote = "";
+function openBranchPanel(quote = ""){
+  if (!state.sid) return;
+  branchQuote = quote; $("#branchQuote").hidden = !quote; $("#branchQuote").textContent = quote ? `“${quote}”` : "";
+  $("#branchInput").value = quote && quote.length < 80 ? quote : ""; document.body.classList.add("branchopen"); $("#branchInput").focus(); $("#branchInput").select();
+}
+async function startBranch(){
+  const topic = $("#branchInput").value.trim() || branchQuote; if (!topic || state.busy) return;
+  const r = await fetch(`/api/sessions/${state.sid}/branch`, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ topic, quote: branchQuote }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok){ alertBox(d.detail || "Couldn't branch"); return; }
+  document.body.classList.remove("branchopen"); closeBrain();
+  state.sid = d.state.id; localStorage.setItem("uh_sid", state.sid); applyState(d.state); renderTranscript(d.transcript); loadHistory();
+  send(d.first);
+}
+async function branchBack(){
+  if (state.busy) return;
+  const btn = $("#branchBack"); btn.disabled = true; btn.textContent = "↩ Summarising…";
+  try{
+    const r = await fetch(`/api/sessions/${state.sid}/back`, { method:"POST" }); const d = await r.json().catch(() => ({}));
+    if (!r.ok){ alertBox(d.detail || "Couldn't go back"); return; }
+    state.sid = d.state.id; localStorage.setItem("uh_sid", state.sid); applyState(d.state); renderTranscript(d.transcript); loadHistory();
+  } finally { btn.disabled = false; btn.textContent = "↩ Back to lesson"; }
+}
+function alertBox(msg){ const e = document.createElement("div"); e.className = "errbox"; e.textContent = "⚠ " + msg; $("#thread").appendChild(e); scrollDown(true); }
+$("#branchBtn").onclick = () => document.body.classList.contains("branchopen") ? document.body.classList.remove("branchopen") : openBranchPanel();
+$("#branchCancel").onclick = () => document.body.classList.remove("branchopen");
+$("#branchGo").onclick = startBranch;
+$("#branchInput").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); startBranch(); } else if (e.key === "Escape") document.body.classList.remove("branchopen"); });
+$("#branchBack").onclick = branchBack;
 
 /* ---------------- drawing pad (pen + optics stamps) ---------------- */
 const DRAW = { color:"#111827", size:3, tool:"pen", strokes:[], cur:null };

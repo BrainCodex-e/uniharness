@@ -354,6 +354,57 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
             raise HTTPException(500, f"Couldn't answer: {e}")
         return {"answer": ans, "side": a.session.side[-20:]}
 
+    # ------------------------------------------------------------ branches (dig into a topic, the lesson stays as it is)
+    @app.post("/api/sessions/{sid}/branch")
+    async def branch(sid: str, request: Request):
+        from .branches import first_message, make_branch
+
+        a = get_agent(sid)
+        if a.exam_active():
+            raise HTTPException(403, "Branches are off during the exam.")
+        body = await request.json()
+        topic = (body.get("topic") or "").strip()
+        if not topic:
+            raise HTTPException(400, "What do you want to dig into?")
+        lock = locks[sid]
+        if not lock.acquire(blocking=False):
+            raise HTTPException(409, "Still answering in the lesson: branch once it's done")
+        try:
+            child = make_branch(a.session, topic, body.get("quote") or "")
+            a.session.save(cfg.sessions_dir)
+            child.save(cfg.sessions_dir)
+        finally:
+            lock.release()
+        b = Agent(cfg, a.llm, child, brain_llm())  # same agent as the lesson
+        agents[child.id], locks[child.id] = b, threading.Lock()
+        return {**payload(b), "first": first_message(child)}
+
+    @app.post("/api/sessions/{sid}/back")
+    async def branch_back(sid: str):
+        import asyncio
+
+        from .branches import close_branch
+
+        b = get_agent(sid)
+        if not b.session.parent:
+            raise HTTPException(400, "This conversation isn't a branch.")
+        try:
+            a = get_agent(b.session.parent)
+        except HTTPException:
+            raise HTTPException(404, "The lesson this branch came from was deleted. Restore it from the trash in the Library, or just carry on here.")
+        summary = await asyncio.to_thread(b.branch_summary)
+        lock = locks[a.session.id]
+        if not lock.acquire(blocking=False):
+            raise HTTPException(409, "The lesson is busy: try again in a moment")
+        try:
+            close_branch(a.session, b.session, summary)
+            a.session.save(cfg.sessions_dir)
+            b.session.save(cfg.sessions_dir)
+        finally:
+            lock.release()
+        wrap_async(sid)  # the branch's own teaching goes into memory in the background
+        return payload(a)
+
     # ------------------------------------------------------------ flashcards
     from .flashcards import Flashcards
 

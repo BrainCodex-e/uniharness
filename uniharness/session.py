@@ -31,6 +31,13 @@ class Session:
     brain_upto: int = 0  # messages before this index have been extracted into the brain
     questions: dict = field(default_factory=dict)  # question cards: public part + hidden answer + learner's answer
     side: list = field(default_factory=list)  # side questions asked outside the lesson: [{q, a, t}]
+    # Branches (see branches.py). On a lesson: the branches opened from it. On a branch: where it came from, and how many
+    # leading messages are the lesson's, copied in as context (hidden in its transcript, never extracted again).
+    branches: list = field(default_factory=list)  # [{"id", "topic", "at", "status": "open|back", "summary"?, "back_at"?}]
+    parent: str | None = None
+    branch_topic: str = ""
+    branch_quote: str = ""
+    branch_from: int = 0
     sdk_session_id: str | None = None  # Claude Code session this conversation continues (subscription backend)
     sdk_synced: int = 0  # how many of our messages that Claude Code session has seen (anything newer came from another agent)
     tool_groups: list = field(default_factory=list)  # tool groups loaded in this session (see tools/groups.py)
@@ -109,7 +116,8 @@ class Session:
         return {"id": self.id, "title": self.title, "course": self.course, "skill": self.skill,
                 "last_active": self.last_active, "ended": self.ended, "started": self.started_at, "agents": self.agents_used(),
                 "turns": sum(m["role"] == "user" and isinstance(m["content"], list) and any(b.get("type") == "text" and not b["text"].startswith("[tutor-only]") for b in m["content"])
-                             for m in self.messages)}
+                             for m in self.messages[self.branch_from:]),  # a branch doesn't count the lesson copied into it
+                "parent": self.parent}
 
     @classmethod
     def load(cls, sessions_dir: Path, session_id: str) -> "Session":
@@ -165,6 +173,8 @@ class Session:
             "assessment": self.assessment,
             "plan": self.plan,
             "parked": self.parked,
+            "branch": {"parent": self.parent, "topic": self.branch_topic} if self.parent else None,
+            "branches": [{k: b.get(k) for k in ("id", "topic", "status", "summary")} for b in self.branches],
             "open_problems": [
                 {"id": k, "summary": v.get("summary", "")}
                 for k, v in self.problems.items()

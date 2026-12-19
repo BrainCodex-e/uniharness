@@ -240,7 +240,7 @@ class Agent:
             )
         if s.plan:
             dyn.append("# The plan map (the learner sees it live)\n" + describe_plan(s.plan))
-        elif s.course:
+        elif s.course and not s.parent:  # a branch never picks the lesson's plan back up
             ap = self.learner.course(s.course).get("active_plan")
             if ap and not ap.get("completed"):
                 p = plan_progress(ap)
@@ -257,6 +257,12 @@ class Agent:
                 "# Open problems (committed answers — never reveal before the learner has tried)\n"
                 + "\n".join(f"- {k}: {v['summary']} → answer: {v['answer']}" for k, v in open_p.items())
             )
+        from .branches import branch_prompt, returned_prompt
+
+        if s.parent:
+            dyn.append(branch_prompt(s, self.parent_title()))
+        if note := returned_prompt(s):
+            dyn.append(note)
         from .turns import handover_note
 
         if note := handover_note(s):
@@ -784,6 +790,35 @@ class Agent:
         st["break_every"] = a.get("break_every_minutes") if a.get("enabled") else None
         return {"type": "state", "state": st}
 
+    def parent_title(self) -> str:
+        """Title of the lesson this branch came from (from the session index, so the lesson isn't loaded)."""
+        from .store import read_json
+
+        meta = read_json(self.cfg.sessions_dir / "_index.json", {}).get(self.session.parent or "", {})
+        return meta.get("title") or "the lesson"
+
+    BRANCH_SCHEMA = {"type": "object", "properties": {
+        "summary": {"type": "string", "description": "one or two sentences: what the branch explored and what the learner now "
+                                                     "understands (or still doesn't), concrete enough for the tutor to build on"}},
+        "required": ["summary"]}
+
+    def branch_summary(self) -> str:
+        """What this branch covered, for the lesson it came from. Falls back to the end of the tutor's last reply."""
+        s = self.session
+        text = self._transcript_text(s.messages[s.branch_from:])
+        if len(text) > 40 and hasattr(self.brain_llm, "structured"):
+            try:
+                w = self.brain_llm.structured(
+                    "Summarise a side branch of a tutoring session, for the tutor of the main lesson. Be brief and concrete.",
+                    f"Branch topic: {s.branch_topic}\n\n{text[-16000:]}", self.BRANCH_SCHEMA)
+                if (w or {}).get("summary"):
+                    return w["summary"]
+            except Exception:
+                traceback.print_exc()
+        last = next((b["text"] for m in reversed(s.messages[s.branch_from:]) if m["role"] == "assistant"
+                     for b in m["content"] if b.get("type") == "text" and b.get("text", "").strip()), "")
+        return f"Explored {s.branch_topic}." + (f" Last point: {' '.join(last.split())[:300]}" if last else "")
+
     def side_answer(self, question: str) -> str:
         """Answer a side question without touching the lesson: own context, no tools, kept in session.side."""
         from .turns import render_history
@@ -834,7 +869,17 @@ class Agent:
         switches = {}
         for x in self.session.agent_log:
             switches.setdefault(x["at"], x["agent"])
-        for idx, m in enumerate(self.session.messages):
+        s = self.session
+        forks: dict[int, list[dict]] = {}  # branches opened (and come back from) at each point of this lesson
+        for b in s.branches:
+            forks.setdefault(b["at"], []).append({"role": "note", "kind": "branch", "sid": b["id"], "topic": b["topic"],
+                                                  "status": b.get("status"), "summary": b.get("summary", "")})
+        if s.parent:
+            out.append({"role": "note", "kind": "branch_of", "sid": s.parent, "topic": s.branch_topic, "parent_title": self.parent_title()})
+        for idx, m in enumerate(s.messages):
+            out.extend(forks.get(idx, []))
+            if idx < s.branch_from:
+                continue  # the lesson, copied in as context: not part of this branch's chat
             if idx in switches:
                 out.append({"role": "note", "text": f"Switched to {switches[idx]}"})
             if m["role"] == "user":
@@ -880,6 +925,7 @@ class Agent:
                     out[-1]["by"] = item["by"] or out[-1]["by"]
                 else:
                     out.append(item)
+        out.extend(forks.get(len(s.messages), []))
         return out
 
 
