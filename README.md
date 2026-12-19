@@ -24,7 +24,7 @@ It runs on your **Claude subscription** through Claude Code. **No API key needed
 ```bash
 cd uniharness
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -e .                                        # or: uv pip install -e .
+pip install -e .                                        # or: uv pip install -e .   (add search by meaning: ".[semantic]")
 claude                                                  # one time: sign in with /login, then exit
 uniharness                                              # opens http://localhost:8765
 ```
@@ -46,11 +46,19 @@ Prefer the terminal? `uniharness cli` (math shows as raw LaTeX there).
 
 ## 📚 Library: see and control your data
 
-- **Subjects & files:** every subject with its files, sessions and facts. Open, add, move or delete files; see which ones have been read into memory, and read them in one at a time. Files you attached in a chat are listed too, and one click adds them to the subject so every session can use them.
+- **Subjects & files:** every subject with its files, sessions and facts. Open, add, move or delete files; see which ones have been read into memory, and read them in one at a time. Files you attached in a chat are listed too; every session in that subject can search them, whichever agent you use.
 - **Sessions:** which agent and model answered, how much each session taught you, and its size. Rename, move or delete them.
 - **Memory:** everything in the brain as one list. Search, filter (not tested, shaky, not linked to anything…), then delete or move many at once.
 - **Agents:** each agent's type, account, models and status, and where it was used. Every reply in the chat also shows the agent and model that wrote it.
 - **Trash:** deleted things stay restorable until you empty it.
+
+### How the tutor uses your files
+
+It doesn't read everything. For each question it searches page by page and opens only the pages it needs. PDFs over 20 pages that you attach in a chat aren't pasted into the conversation either; they're looked up the same way.
+
+- **By words:** always on. Finds exact terms, names and symbols.
+- **By meaning:** finds the right page when you use other words or another language (ask in Hebrew, find the English slide). Install with `pip install -e '.[semantic]'`, then press the button in 📚 Library to download the model once (135 MB). It runs on your computer.
+- **Picture pages:** slides whose equations are images have almost no text to search. **Describe picture pages** in the Library has your background agent look at each one once and write down what it shows. This uses your plan, so it only runs when you ask.
 
 In 🧠, the **Light size** and **Glow** sliders control how the 3D view looks.
 
@@ -347,7 +355,8 @@ your message
 | `turns.py` | Shared turn recording: same history format whatever agent ran it |
 | `llm.py` | Optional API-key backend (streaming, prompt caching) and a scripted fake for tests |
 | `tools/python_exec.py` | Sandboxed-ish Python runner; plots go to both you and the model |
-| `tools/materials.py` | Courses, PDF text extraction, BM25 search (no vector DB needed) |
+| `tools/materials.py` | Subjects, their files, text extraction, reading pages |
+| `docindex.py` | Search index: words (BM25) + meaning (local embeddings), picture pages described in words |
 | `plan.py`, `tools/plan_tools.py` | The plan map: validation (one goal, no cycles, nothing off-path), statuses, carry-over |
 | `memory.py` | One graph of all memory: typed nodes/edges from every store, graph-RAG retrieval, export for the UI |
 | `brain.py` | Knowledge graph: storage, dedupe/merge, graph-RAG retrieval, LLM extraction, imports |

@@ -69,7 +69,7 @@ class Library:
         return {"subjects": subjects, "unfiled_facts": per.get("(none)", 0), "facts": nodes, "sessions": len(sess),
                 "trash": len(self.trash_list()), "data_dir": str(d),
                 "sizes": {"files": _size(d / "courses"), "sessions": _size(d / "sessions"), "memory": _size(d / "brain") + _size(d / "learner.json"),
-                          "presentations": _size(d / "decks"), "agent work folders": _size(d / "agent_work"), "trash": _size(self.trash)}}
+                          "presentations": _size(d / "decks"), "agent work folders": _size(d / "agent_work"), "search index": _size(d / "index"), "trash": _size(self.trash)}}
 
     def files(self, slug: str) -> list[dict]:
         if not self.mats.exists(slug):
@@ -86,7 +86,7 @@ class Library:
         return out
 
     def chat_files(self, slug: str) -> list[dict]:
-        """Files attached in this subject's chats. They belong to the chat (only its tutor sees them) until kept in the subject."""
+        """Files attached in this subject's chats. They go when the chat is deleted, unless kept in the subject."""
         own = [(rel, self.mats.root / slug / rel) for rel in (self.mats.files(slug) if self.mats.exists(slug) else [])]
         out, seen = [], []
         for s in self._index():
@@ -111,7 +111,7 @@ class Library:
         return safe_join(self.cfg.sessions_dir / f"{sid}_files", name)
 
     def keep_files(self, slug: str, rels: list[str]) -> dict:
-        """Copy files attached in a chat into the subject, so every session can use them. Identical files are added once."""
+        """Copy files attached in a chat into the subject, so they stay when the chat is deleted. Identical files are added once."""
         if not self.mats.exists(slug):
             raise LibraryError("No such subject.")
         added = []
@@ -506,6 +506,45 @@ def register(app, cfg, *, agents: dict, locks: dict, brain, learner, materials, 
     def library_files(subject: str):
         return guard(lib().files, subject)
 
+    @app.get("/api/library/index")
+    def library_index(subject: str):
+        """How well this subject can be searched, and what would improve it."""
+        m = materials()
+        files = m.all_files(subject)
+        st = m.index.status(files)
+        if st["meaning"] < st["pages"]:
+            m.index.embed_soon(m.index.chunks(files))
+        return st
+
+    @app.post("/api/library/index")
+    async def library_index_action(request: Request):
+        b = await request.json()
+        m, act, slug = materials(), b.get("action"), str(b.get("subject") or "")
+        files = m.all_files(slug) if slug else []
+        if act == "download":
+            e = m.index.embedder
+            if not e.installed():
+                raise HTTPException(400, "First run: pip install 'uniharness[semantic]'")
+            jid = jobs.start("Search by meaning", e.MB)
+
+            def get():
+                try:
+                    e.download(lambda mb: jobs.update(jid, done=mb, message=f"{mb} of {e.MB} MB"))
+                    jobs.update(jid, message="Reading your files")
+                    m.index.embed(m.index.chunks(files))
+                    jobs.update(jid, status="done", message="ready")
+                except Exception as x:
+                    jobs.update(jid, status="done", message=f"failed: {x}")
+
+            threading.Thread(target=get, daemon=True).start()
+            return {"job": jid}
+        if act == "describe":  # uses the background agent, so only when asked
+            n = sum(len(p) for _, p in m.index.to_describe(files))
+            jid, model = jobs.start("Picture pages", n), brain_llm()
+            threading.Thread(target=m.index.describe, args=(model, files, jobs, jid), daemon=True).start()
+            return {"job": jid, "pages": n}
+        raise HTTPException(400, "unknown action")
+
     @app.get("/api/library/chat-files")
     def library_chat_files(subject: str):
         return guard(lib().chat_files, subject)
@@ -522,7 +561,9 @@ def register(app, cfg, *, agents: dict, locks: dict, brain, learner, materials, 
         b = await request.json()
         L, act, slug, path = lib(), b.get("action"), str(b.get("subject") or ""), str(b.get("path") or "")
         if act == "keep":
-            return guard(L.keep_files, slug, [str(x) for x in b.get("paths") or []])
+            r = guard(L.keep_files, slug, [str(x) for x in b.get("paths") or []])
+            materials().prepare(slug)
+            return r
         if act == "delete":
             return guard(L.delete_file, slug, path, bool(b.get("forget")))
         if act == "move":

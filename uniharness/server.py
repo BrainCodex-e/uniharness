@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import json
 import mimetypes
 import re
@@ -185,7 +184,7 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     @app.post("/api/sessions/{sid}/chat")
     async def chat(sid: str, text: str = Form(""), answer: str = Form(""), files: list[UploadFile] = File(default=[])):
         a = get_agent(sid)
-        attachments, names = [], []
+        attachments, names, pdfs = [], [], []
         work = cfg.sessions_dir / f"{sid}_files"
         work.mkdir(parents=True, exist_ok=True)
         for f in files:
@@ -196,14 +195,13 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
             (work / name).write_bytes(data)
             names.append(name)
             mime = f.content_type or mimetypes.guess_type(name)[0] or ""
-            b64 = base64.b64encode(data).decode()
             if mime in IMAGE_TYPES:
                 from .images import for_model
 
                 small, small_mime = for_model(data, mime)  # the model gets a right-sized copy; the original stays on disk
                 attachments.append({"type": "image", "source": {"type": "base64", "media_type": small_mime, "data": small}})
             elif mime == "application/pdf" or name.lower().endswith(".pdf"):
-                attachments.append({"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": b64}, "title": name})
+                pdfs.append((name, data))
             else:
                 try:
                     attachments.append({"type": "text", "text": f"[Attached file {name}]\n{data.decode('utf-8')[:60000]}"})
@@ -213,6 +211,10 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
         if not lock.acquire(blocking=False):
             raise HTTPException(409, "Still answering the previous message")
 
+        if pdfs:
+            from .docindex import attachment_blocks
+
+            attachments += attachment_blocks(pdfs)
         a.session.uploads = list(dict.fromkeys([*a.session.uploads, *names]))
         ans = None
         if answer:
@@ -221,6 +223,8 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
             except json.JSONDecodeError:
                 lock.release()
                 raise HTTPException(400, "bad answer")
+        if names:
+            a.materials.prepare(a.session.course, a.session)
 
         def stream():
             try:
@@ -494,6 +498,7 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
             p = safe_join(d / "materials", Path(f.filename or "upload").name)
             p.write_bytes(data)
             saved.append(p.name)
+        Materials(cfg.courses_dir).prepare(d.name)
         return {"saved": saved}
 
     # ------------------------------------------------------------------ brain
@@ -502,6 +507,8 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     from .tools.materials import Materials
 
     jobs = Jobs()
+    if managed:
+        Materials(cfg.courses_dir).prepare_all()
 
     def brain() -> Brain:
         return Brain.shared(cfg.brain_path)

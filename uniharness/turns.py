@@ -444,7 +444,8 @@ def render_history(session, max_chars: int = HISTORY_CHARS) -> str:
                 continue
             t = " ".join(b.get("text", "") for b in blocks if b.get("type") == "text").strip()
             att = sum(b.get("type") in ("image", "document") for b in blocks)
-            lines.append(f"LEARNER: {t}" + (f" [+{att} attachment(s)]" if att else ""))
+            names = [b["title"] for b in blocks if b.get("type") == "document" and b.get("title")]
+            lines.append(f"LEARNER: {t}" + (f" [+{att} attachment(s)" + (f": {', '.join(names)}; open them with search_materials / read_material" if names else "") + "]" if att else ""))
         else:
             parts = []
             for b in blocks:

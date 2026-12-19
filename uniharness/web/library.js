@@ -83,7 +83,7 @@ async function libSubjects(o){
   $("#libNew").onclick = async () => { const name = await askText("New subject", "", "e.g. Guitar, Spanish, Optics"); if (!name) return;
     LIB.subject = (await libApi("/subject", { action:"create", name })).slug; libChanged(); };
   const s = subs.find(x => x.slug === LIB.subject); if (!s) return;
-  const [files, sess, chat] = await Promise.all([libApi("/files?subject=" + encodeURIComponent(s.slug)), libApi("/sessions"), libApi("/chat-files?subject=" + encodeURIComponent(s.slug))]);
+  const [files, sess, chat, ix] = await Promise.all([libApi("/files?subject=" + encodeURIComponent(s.slug)), libApi("/sessions"), libApi("/chat-files?subject=" + encodeURIComponent(s.slug)), libApi("/index?subject=" + encodeURIComponent(s.slug))]);
   const loose = chat.filter(f => !f.kept && !f.same_as);
   const mine = sess.filter(x => (x.course || "general") === s.slug);
   const readState = f => !f.readable ? `<span class="muted">not a text file</span>` : f.read === "yes" ? `<span style="color:var(--good)">✓ in memory</span> <span class="muted">${plural(f.facts, "fact")}</span>`
@@ -91,13 +91,16 @@ async function libSubjects(o){
   $("#libSub").innerHTML = `<div class="libh"><h3>${esc(s.name)}</h3>
       <button class="btn" id="lsStart">＋ New session here</button><button class="btn" id="lsUp">📎 Add files</button>${s.open ? "" : `<button class="btn" id="lsRen">Rename</button><button class="btn" id="lsDel">🗑 Delete</button>`}</div>
     <p class="muted">${s.open ? "Sessions you started without picking a subject, and anything saved from them." : `${plural(s.concepts, "concept")} tracked${s.due ? ` · ${s.due} due for review` : ""}${s.last ? ` · last studied ${fmtDay(s.last)}` : ""}`}</p>
+    ${ix.pages || ix.pictures ? `<div class="libix"><span>🔎 ${ix.model === "ready" ? (ix.meaning < ix.pages ? `Preparing search: ${ix.meaning} of ${plural(ix.pages, "page")}` : `${plural(ix.pages, "page")} searchable by words and by meaning, in any language`) : `${plural(ix.pages, "page")} searchable by exact words`}${ix.described ? ` · ${ix.described} picture pages described` : ""}</span>
+      ${ix.model === "download" ? `<button class="btn" id="ixGet" title="Runs on this computer; your files aren't sent anywhere">Search by meaning too (${ix.model_mb} MB download)</button>` : ix.model === "install" ? `<span class="muted">For search by meaning: <code>pip install 'uniharness[semantic]'</code></span>` : ""}
+      ${ix.pictures ? `<button class="btn" id="ixDesc" title="Your background agent looks at each page once and writes down what it shows. Uses your plan.">Describe ${plural(ix.pictures, "picture page")}</button>` : ""}</div>` : ""}
     <h4>Files <span class="n">${files.length}</span></h4>
     ${files.length ? `<table class="libt"><thead><tr><th>Name</th><th>Size</th><th>Changed</th><th>Memory</th><th></th></tr></thead><tbody>${files.map(f => `<tr>
       <td class="nm"><a href="/api/library/file?subject=${encodeURIComponent(s.slug)}&path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener" title="${esc(f.path)}">${f.note ? "📝" : "📄"} ${esc(f.name)}</a>${f.note ? ` <span class="tag">note by the tutor</span>` : ""}</td>
       <td>${fmtSize(f.size)}</td><td>${fmtDay(f.modified)}</td><td>${readState(f)}</td>
       <td class="act"><select data-mv="${esc(f.path)}" aria-label="Move ${esc(f.name)}">${subjOpts("Move…")}</select><button class="lnkb" data-del="${esc(f.path)}" data-facts="${f.facts}" aria-label="Delete ${esc(f.name)}">🗑</button></td></tr>`).join("")}</tbody></table>` : `<p class="muted">No files here. Add PDFs, notes or photos and the tutor can teach from them.</p>`}
     ${chat.length ? `<div class="libh" style="margin-top:22px"><h4 style="margin:0;flex:1">Attached in chats <span class="n">${chat.length}</span></h4>${loose.length ? `<button class="btn" id="lsKeep">Add ${loose.length === 1 ? "it" : `all ${loose.length}`} to ${esc(s.open ? "my files" : s.name)}</button>` : ""}</div>
-    <p class="muted" style="margin:4px 0">Only the chat they were attached in can use these. Add them here and every session can.</p>
+    <p class="muted" style="margin:4px 0">${s.open ? "Only the chat they were attached in can use these." : "Every session in this subject can search these."} Add them to keep them if you delete the chat.</p>
     <table class="libt"><thead><tr><th>Name</th><th>Size</th><th>Attached</th><th>Chat</th><th></th></tr></thead><tbody>${chat.map(f => `<tr>
       <td class="nm"><a href="/api/library/file?subject=${encodeURIComponent(s.slug)}&path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener">📎 <bdi>${esc(f.name)}</bdi></a>${f.same_as ? `<div class="muted" style="font-size:12px">same content as <bdi>${esc(f.same_as)}</bdi></div>` : ""}</td>
       <td>${fmtSize(f.size)}</td><td>${fmtDay(f.modified)}</td><td><a data-open="${esc(f.session)}">${mathTitle(f.title)}</a></td>
@@ -111,9 +114,11 @@ async function libSubjects(o){
   const keep = async paths => { const r = await libApi("/file", { action:"keep", subject:s.slug, paths }); toast(`Added ${plural(r.added.length, "file")} to ${s.name}`); libChanged(); };
   root.querySelectorAll("[data-keep]").forEach(b => b.onclick = () => keep([b.dataset.keep]));
   if ($("#lsKeep")) $("#lsKeep").onclick = () => keep(loose.map(f => f.path));
-  root.querySelectorAll("[data-read]").forEach(b => b.onclick = async () => { const j = await file("read", b.dataset.read); b.disabled = true;
-    const poll = async () => { const x = (await (await fetch("/api/brain/jobs")).json()).find(y => y.id === j.job); if (!x) return;
-      if (x.status === "running"){ if (b.isConnected) b.textContent = "Reading…"; return setTimeout(poll, 1200); } toast(`${x.label}: ${x.message}`); libChanged(); }; poll(); });
+  if (ix.model === "ready" && ix.meaning < ix.pages) setTimeout(() => { if ($("#libSub") === root && document.body.classList.contains("lib")) renderLib(); }, 2500);
+  const follow = (b, job) => { b.disabled = true; const poll = async () => { const x = (await (await fetch("/api/brain/jobs")).json()).find(y => y.id === job); if (!x) return;
+    if (x.status === "running"){ if (b.isConnected) b.textContent = x.message || "Working…"; return setTimeout(poll, 1200); } toast(`${x.label}: ${x.message}`); libChanged(); }; poll(); };
+  root.querySelectorAll("[data-read]").forEach(b => b.onclick = async () => follow(b, (await file("read", b.dataset.read)).job));
+  for (const [id, action] of [["ixGet", "download"], ["ixDesc", "describe"]]) if ($("#" + id)) $("#" + id).onclick = async e => follow(e.target, (await libApi("/index", { action, subject:s.slug })).job);
   root.querySelectorAll("[data-mv]").forEach(sl => sl.onchange = async () => { const to = sl.value; if (!to || to === s.slug){ sl.value = ""; return; }
     if (to === "general" && !o.subjects.some(x => x.open)){ toast("Start a session without a subject first"); sl.value = ""; return; }
     const r = await file("move", sl.dataset.mv, { to }); toast(`Moved${r.facts ? `, with ${plural(r.facts, "fact")}` : ""}`); libChanged(); });

@@ -206,6 +206,10 @@ class Agent:
             files = self.materials.files(s.course)
             if files:
                 dyn.append("## Files\n" + "\n".join(f"- {f}" for f in files[:80]))
+            chat = self.materials.chat_files(s.course, s)
+            if chat:
+                dyn.append("## Files attached in chats (search_materials finds them, read_material opens them)\n"
+                           + "\n".join(f"- {f['file']}" for f in chat[:60]))
             dyn.append("## Learner model\n" + self.learner.snapshot(s.course))
         else:
             due = self.learner.due()
@@ -887,8 +891,8 @@ class Agent:
                 blocks = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]
                 if all(b.get("type") == "tool_result" for b in blocks):
                     continue
-                text = "\n".join(b["text"] for b in blocks if b.get("type") == "text" and not b["text"].startswith("[tutor-only]"))
-                n_att = sum(b.get("type") in ("image", "document") for b in blocks)
+                text = "\n".join(b["text"] for b in blocks if b.get("type") == "text" and not b["text"].startswith(("[tutor-only]", "[Attached file ")))
+                n_att = sum(b.get("type") in ("image", "document") or b.get("text", "").startswith("[Attached file ") for b in blocks)
                 if not text.strip() and not n_att:
                     continue  # a note only the tutor sees
                 out.append({"role": "user", "text": text, "attachments": n_att})

@@ -31,6 +31,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest", "httpx"]
+semantic = ["onnxruntime", "tokenizers>=0.20,<1"]  # search by meaning; tokenizers 1.0 changed its API
 
 [project.scripts]
 uniharness = "uniharness.__main__:main"

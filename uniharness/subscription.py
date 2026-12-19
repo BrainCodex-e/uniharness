@@ -159,7 +159,7 @@ class SubscriptionBackend:
             sess.sdk_synced = len(sess.messages)
 
     # -- background jobs (brain extraction) ----------------------------------
-    def structured(self, system: str, prompt: str, schema: dict) -> dict:
+    def structured(self, system: str, prompt: str | list[dict], schema: dict) -> dict:
         import claude_agent_sdk as sdk
 
         result: dict = {}
@@ -172,7 +172,10 @@ class SubscriptionBackend:
         )
 
         async def main():
-            async for msg in sdk.query(prompt=prompt, options=options):
+            async def blocks():
+                yield {"type": "user", "message": {"role": "user", "content": prompt}, "parent_tool_use_id": None}
+
+            async for msg in sdk.query(prompt=prompt if isinstance(prompt, str) else blocks(), options=options):
                 if isinstance(msg, sdk.ResultMessage):
                     if msg.structured_output:
                         result.update(msg.structured_output)

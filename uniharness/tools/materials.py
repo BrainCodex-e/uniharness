@@ -6,14 +6,12 @@
         materials/         lecture PDFs, slides, homework, photos of the board, .md/.txt notes
         notes/             notes and cheat sheets the agent writes for you
 
-Search is plain BM25 over page-sized chunks: no embeddings, no vector DB, nothing to set up.
+Search works per page, by words and (once its model is downloaded) by meaning: see docindex.py.
 """
 
 from __future__ import annotations
 
-import math
 import re
-from collections import Counter
 from pathlib import Path
 
 import yaml
@@ -24,12 +22,6 @@ from . import Tool, ToolContext, ToolResult, obj
 TEXT_EXT = {".md", ".txt", ".tex", ".py", ".m", ".csv"}
 IMAGE_EXT = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}
 CHUNK_CHARS = 1500
-TOKEN = re.compile(r"\w+", re.UNICODE)
-
-
-def tokenize(text: str) -> list[str]:
-    return [t for t in TOKEN.findall(text.lower()) if len(t) > 1]
-
 
 HEB = re.compile(r"[\u0590-\u05FF]")
 FINALS, NONFINAL = set("ךםןףץ"), set("כמנפצ")
@@ -191,62 +183,72 @@ class Materials:
                 out += [str(p.relative_to(d)) for p in sorted(base.rglob("*")) if p.is_file() and not p.name.startswith(".")]
         return out
 
-    # --- index & search --------------------------------------------------
-    def _index(self, slug: str) -> list[dict]:
-        d = self.root / slug
-        idx_path = d / ".index.json"
-        idx = read_json(idx_path, {})
-        changed = False
-        live = set()
-        for rel in self.files(slug):
-            p = d / rel
-            live.add(rel)
-            mtime = p.stat().st_mtime
-            if rel in idx and idx[rel]["mtime"] == mtime:
-                continue
-            idx[rel] = {"mtime": mtime, "pages": extract_pages(p)}
-            changed = True
-        for rel in list(idx):
-            if rel not in live:
-                del idx[rel]
-                changed = True
-        if changed:
-            write_json(idx_path, idx)
-        chunks = []
-        for rel, entry in idx.items():
-            for i, text in enumerate(entry["pages"]):
-                if text.strip():
-                    chunks.append({"course": slug, "file": rel, "page": i + 1, "text": text})
-        return chunks
+    # --- index & search (see docindex.py) ---------------------------------
+    @property
+    def index(self):
+        from ..docindex import DocIndex
 
-    def search(self, query: str, slug: str | None = None, k: int = 5) -> list[dict]:
+        return DocIndex.of(self.root.parent)
+
+    def chat_files(self, slug: str | None, session=None) -> list[dict]:
+        """Files attached in chats that this subject's sessions may use: this conversation's own (and those of the lesson it
+        branched from), then the ones from the subject's other chats."""
+        base = self.root.parent / "sessions"
+        rows = read_json(base / "_index.json", {})
+        ids = []
+        if session is not None:
+            rows[session.id] = {**rows.get(session.id, {}), "uploads": session.attached(), "parent": session.parent}
+            sid = session.id
+            while sid and sid not in ids:
+                ids.append(sid)
+                sid = rows.get(sid, {}).get("parent")
+        if slug and slug != "general":
+            ids += [k for k, r in rows.items() if r.get("course") == slug and k not in ids]
+        out = []
+        for sid in ids:
+            for name in rows.get(sid, {}).get("uploads") or []:
+                p = base / f"{sid}_files" / Path(name).name
+                if p.is_file():
+                    out.append({"path": p, "file": f"chat/{sid}/{p.name}", "course": slug})
+        return out
+
+    def all_files(self, slug: str | None, session=None) -> list[dict]:
+        """Everything searchable from a session: the subject's files first, then files attached in chats."""
         slugs = [slug] if slug else [c["slug"] for c in self.courses()]
-        chunks = [c for s in slugs for c in self._index(s)]
-        q = tokenize(query)
-        if not chunks or not q:
-            return []
-        docs = [Counter(tokenize(c["text"])) for c in chunks]
-        n = len(docs)
-        avg = sum(sum(d.values()) for d in docs) / n or 1
-        df = Counter(t for d in docs for t in set(d))
-        scored = []
-        for c, d in zip(chunks, docs):
-            L = sum(d.values()) or 1
-            s = 0.0
-            for t in q:
-                if t in d:
-                    idf = math.log(1 + (n - df[t] + 0.5) / (df[t] + 0.5))
-                    tf = d[t]
-                    s += idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * L / avg))
-            if s > 0:
-                scored.append((s, c))
-        scored.sort(key=lambda x: -x[0])
-        return [dict(c, score=round(s, 2)) for s, c in scored[:k]]
+        own = [{"path": self.root / s / rel, "file": rel, "course": s} for s in slugs if self.exists(s) for rel in self.files(s)]
+        return own + self.chat_files(slug, session)
 
-    def read(self, slug: str, rel: str, pages: str | None = None) -> tuple[str, list]:
-        """Return (text, image_blocks)."""
-        p = safe_join(self.root / slug, rel)
-        if not p.exists():
+    def search(self, query: str, slug: str | None = None, k: int = 5, session=None) -> list[dict]:
+        return self.index.search(self.index.chunks(self.all_files(slug, session)), query, k)
+
+    def prepare_all(self) -> None:
+        """At startup: get every subject's files ready for search, in the background. Only new files take any time."""
+        import threading
+
+        def run():
+            for c in self.courses():
+                try:
+                    chunks = self.index.chunks(self.all_files(c["slug"]))
+                    if self.index.missing(chunks) and self.index.embedder.ready():
+                        self.index.embed(chunks)
+                except Exception as e:  # never in the way of the app
+                    print(f"Search index ({c['slug']}): {e}")
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def prepare(self, slug: str | None, session=None) -> None:
+        """Get new files ready for search in the background, so the first question doesn't wait for them."""
+        import threading
+
+        threading.Thread(target=lambda: self.index.embed_soon(self.index.chunks(self.all_files(slug, session))), daemon=True).start()
+
+    def read(self, slug: str | None, rel: str, pages: str | None = None, look: bool = False, session=None) -> tuple[str, list]:
+        """Return (text, image_blocks). look: also the pages themselves as pictures (at most 4)."""
+        if rel.startswith("chat/"):
+            p = next((f["path"] for f in self.chat_files(slug, session) if f["file"] == rel), None)
+        else:
+            p = safe_join(self.root / slug, rel) if slug else None
+        if not p or not p.exists():
             raise FileNotFoundError(rel)
         suf = p.suffix.lower()
         if suf in IMAGE_EXT:
@@ -254,13 +256,20 @@ class Materials:
 
             data, mime = for_model(p.read_bytes(), IMAGE_EXT[suf])
             return f"Image {rel}:", [{"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}}]
-        all_pages = extract_pages(p)
+        e = self.index.entry(p)
+        all_pages, shown = e["pages"], self.index.described(e["sha"])
         sel = parse_pages(pages, len(all_pages))
-        parts = [f"--- {rel} p.{i} ---\n{all_pages[i - 1]}" for i in sel]
+        parts = [f"--- {rel} p.{i} ---\n{all_pages[i - 1]}" + (f"\n[What the page shows] {shown[str(i)]}" if str(i) in shown else "") for i in sel]
         text = "\n\n".join(parts)
         if len(text) > 30000:
             text = text[:30000] + "\n[truncated — request fewer pages]"
-        return f"{rel}: {len(all_pages)} page(s)/chunk(s), showing {pages or 'first 8'}\n\n{text}", []
+        images = []
+        if look and suf == ".pdf":
+            from ..docindex import page_images
+
+            images = page_images(p, sel[:4])
+            text += f"\n\n(Pictures of p.{', '.join(map(str, sel[:4]))} follow.)"
+        return f"{rel}: {len(all_pages)} page(s)/chunk(s), showing {pages or 'first 8'}\n\n{text}", images
 
 
 def parse_pages(spec: str | None, total: int) -> list[int]:
@@ -315,7 +324,7 @@ def t_create_course(args, ctx: ToolContext) -> ToolResult:
 
 def t_search(args, ctx: ToolContext) -> ToolResult:
     course = _course_or_active(args, ctx)
-    hits = ctx.materials.search(args["query"], course, int(args.get("k", 5)))
+    hits = ctx.materials.search(args["query"], course, int(args.get("k", 5)), session=ctx.session)
     if not hits:
         return ToolResult("No matches in course materials.", summary="no matches")
     out = []
@@ -327,10 +336,10 @@ def t_search(args, ctx: ToolContext) -> ToolResult:
 
 def t_read(args, ctx: ToolContext) -> ToolResult:
     course = _course_or_active(args, ctx)
-    if not course:
+    if not course and not str(args["file"]).startswith("chat/"):
         return ToolResult("Which course? Pass `course`.", is_error=True)
     try:
-        text, images = ctx.materials.read(course, args["file"], args.get("pages"))
+        text, images = ctx.materials.read(course, args["file"], args.get("pages"), bool(args.get("look")), ctx.session)
     except (FileNotFoundError, ValueError) as e:
         return ToolResult(f"Can't read: {e}. Use list_courses to see files.", is_error=True)
     return ToolResult([{"type": "text", "text": text}, *images] if images else text, summary=args["file"])
@@ -395,9 +404,9 @@ TOOLS = [
     ),
     Tool(
         "search_materials",
-        "Keyword search across the course's lecture notes, slides, homework and saved notes. Returns file + page. "
-        "Search before explaining a topic so you teach it the way this course does. Use the course's own terms; "
-        "try a second phrasing (or Hebrew terms) if the first finds nothing.",
+        "Search the subject's files, saved notes and files attached in chats. Returns the best pages (file + page). "
+        "Search before explaining a topic so you teach it the way their material does, and read only the pages you need: "
+        "never go through whole files. Any language works; if the results look off, try again in the files' own language or terms.",
         obj(
             {
                 "query": {"type": "string"},
@@ -411,11 +420,13 @@ TOOLS = [
     ),
     Tool(
         "read_material",
-        "Read a course file. PDFs by page ('3-5', '1,4'); images (photos of homework, board, slides) are shown to you.",
+        "Read pages of a file. PDFs by page ('3-5', '1,4'); images (photos of homework, board, slides) are shown to you. "
+        "look: true also shows you the PDF pages as pictures (up to 4), for figures and equations the text misses.",
         obj(
             {
-                "file": {"type": "string", "description": "Path as listed by list_courses, e.g. materials/lecture3.pdf"},
+                "file": {"type": "string", "description": "Path as listed by list_courses or search_materials, e.g. materials/lecture3.pdf or chat/<id>/notes.pdf"},
                 "pages": {"type": "string"},
+                "look": {"type": "boolean"},
                 "course": {"type": "string"},
             },
             ["file"],

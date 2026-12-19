@@ -92,7 +92,7 @@ def _pdf_text(block: dict, limit: int = 20000) -> str:
 
         r = PdfReader(io.BytesIO(base64.b64decode(block["source"]["data"])))
         t = "\n".join((p.extract_text() or "") for p in r.pages)
-        return t[:limit] + ("\n[…truncated]" if len(t) > limit else "")
+        return t[:limit] + ("\n[…the rest is not shown: find it with search_materials / read_material]" if len(t) > limit else "")
     except Exception as e:
         return f"(could not read PDF text: {e})"
 
@@ -397,18 +397,19 @@ class CLIAgentBackend:
             rec._flush_results()
 
     # -- background jobs --------------------------------------------------------------
-    def structured(self, system: str, prompt: str, schema: dict) -> dict:
-        """Ask the agent for JSON matching `schema` (no tools)."""
+    def structured(self, system: str, prompt: str | list[dict], schema: dict) -> dict:
+        """Ask the agent for JSON matching `schema` (no tools). prompt: text, or content blocks with images."""
         from .subscription import _json_from_text
 
         ask = (f"<instructions>\n{system}\n\nReply with ONLY a JSON object matching this JSON schema, nothing else:\n"
-               f"{json.dumps(schema)}\n</instructions>\n\n{prompt}")
+               f"{json.dumps(schema)}\n</instructions>\n\n")
+        ask = ask + prompt if isinstance(prompt, str) else [{"type": "text", "text": ask}, *prompt]
         return _json_from_text(self._oneshot(ask))
 
     def complete(self, prompt: str, max_tokens: int = 400) -> str:
         return self._oneshot(prompt).strip()
 
-    def _oneshot(self, prompt: str) -> str:
+    def _oneshot(self, prompt: str | list[dict]) -> str:
         from .session import Session
 
         class _Dummy:  # minimal agent stand-in: no tools, no history
@@ -427,9 +428,10 @@ class CLIAgentBackend:
 
         cfg = Config()
         dummy = _Dummy(cfg)
-        dummy.session.messages.append({"role": "user", "content": [{"type": "text", "text": prompt}]})
+        content = [{"type": "text", "text": prompt}] if isinstance(prompt, str) else prompt
+        dummy.session.messages.append({"role": "user", "content": content})
         out = []
-        for ev in self.run_turn(dummy, [{"type": "text", "text": prompt}]):
+        for ev in self.run_turn(dummy, content):
             if ev["type"] == "text":
                 out.append(ev["text"])
             elif ev["type"] == "error":

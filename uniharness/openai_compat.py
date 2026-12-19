@@ -183,8 +183,11 @@ class OpenAICompatLLM:
     def structured(self, system: str, prompt: str, schema: dict) -> dict:
         from .subscription import _json_from_text
 
+        content = prompt if isinstance(prompt, str) else [
+            {"type": "text", "text": b["text"]} if b["type"] == "text" else
+            {"type": "image_url", "image_url": {"url": f"data:{b['source']['media_type']};base64,{b['source']['data']}"}} for b in prompt]
         sys = system + "\n\nReply with ONLY a JSON object matching this JSON schema:\n" + json.dumps(schema)
-        return _json_from_text(self._chat([{"role": "system", "content": sys}, {"role": "user", "content": prompt}], 8000))
+        return _json_from_text(self._chat([{"role": "system", "content": sys}, {"role": "user", "content": content}], 8000))
 
     def complete(self, prompt: str, max_tokens: int = 400) -> str:
         return self._chat([{"role": "user", "content": prompt}], max_tokens)
