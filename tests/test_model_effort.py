@@ -149,7 +149,8 @@ def test_model_endpoint_refuses_while_a_reply_streams(cfg):
 
 
 # ---------------------------------------------------------------- settings + capabilities
-def test_settings_effort_round_trips_and_capabilities(cfg):
+def test_settings_effort_round_trips_and_capabilities(cfg, tmp_path, monkeypatch):
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "no-codex"))  # not this machine's real Codex sign-in
     c = _app(cfg)
     info = c.get("/api/agents").json()
     assert info["settings"]["effort"] == ""
@@ -428,3 +429,26 @@ def test_effort_refusal_is_remembered(tmp_path, monkeypatch):
     second = list(a.send("two"))
     assert sum(e["type"] == "error" for e in first) == 1
     assert not any(e["type"] == "error" for e in second)
+
+
+# ---------------------------------------------------------------- Codex's own model list
+def test_codex_models_come_from_its_cache(cfg, tmp_path, monkeypatch):
+    home = tmp_path / "codex"
+    home.mkdir()
+    monkeypatch.setenv("CODEX_HOME", str(home))
+    (home / "models_cache.json").write_text(json.dumps({"models": [
+        {"slug": "gpt-b", "display_name": "GPT-B", "description": "Fast.", "visibility": "list", "priority": 2, "context_window": 500000},
+        {"slug": "gpt-a", "display_name": "GPT-A", "description": "Smart.", "visibility": "list", "priority": 1, "context_window": 272000},
+        {"slug": "internal", "display_name": "Internal", "visibility": "hide", "priority": 0},
+    ]}))
+    (home / "config.toml").write_text('model = "gpt-b"\n')
+    from uniharness.cli_agents import codex_context_window
+
+    by = {x["key"]: x for x in _app(cfg).get("/api/agents").json()["agents"]}
+    assert by["codex"]["models"] == ["gpt-a", "gpt-b"]  # Codex's order, hidden ones left out
+    assert by["codex"]["model_labels"]["gpt-a"] == "GPT-A · Smart."
+    assert by["codex"]["default_model"] == "gpt-b"
+    assert codex_context_window(None) == 500000 and codex_context_window("gpt-a") == 272000
+    (home / "models_cache.json").write_text("not json")
+    by = {x["key"]: x for x in _app(cfg).get("/api/agents").json()["agents"]}
+    assert by["codex"]["models"] == []

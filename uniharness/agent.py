@@ -26,7 +26,7 @@ from .plan import progress as plan_progress
 from .config import Config
 from .llm import LLM, TurnResult
 from .profile import attention_settings, load_profile, render_profile
-from .session import Session
+from .session import DELETED, Session
 from .skills import find_by_command, load_skills, skills_index
 from .tools import Tool, ToolContext, ToolResult, all_tools
 from .tools.learner import LearnerModel
@@ -168,9 +168,9 @@ class Agent:
             dyn.append(more)
         courses = self.materials.courses()
         if courses:
-            dyn.append("Courses: " + ", ".join(f"{c['name']} ({c['slug']}, {c['files']} files)" for c in courses))
-        else:
-            dyn.append("The learner has no courses set up yet. If they mention one, offer to create it.")
+            dyn.append("Their subjects: " + ", ".join(f"{c['name']} ({c['slug']}, {c['files']} files)" for c in courses if c["slug"] != self.GENERAL) + ".")
+        dyn.append("Subjects are optional folders (tools and files call them courses). Studying without one is normal: never ask the "
+                   "learner to pick or create one.")
         if s.channel == "phone":
             dyn.append("# On their phone (Telegram)\nReply in short plain text (≤120 words), math in Unicode (ω, ², √, ≤), not LaTeX. "
                        "Cards, panels, demos and figures can't be shown there: don't use ask_* or show_* tools. For anything big, "
@@ -189,14 +189,13 @@ class Agent:
                 + ". Mention one only if it's relevant or close; never nag.")
         if s.course:
             meta = self.materials.meta(s.course)
-            dyn.append(f"\n# Active course: {meta.get('name', s.course)}" + (f" — lecturer: {meta['lecturer']}" if meta.get("lecturer") else ""))
+            dyn.append("\n# Open session (no subject)" if s.course == self.GENERAL else f"\n# Subject: {meta.get('name', s.course)}" + (f" — lecturer: {meta['lecturer']}" if meta.get("lecturer") else ""))
             if self.cfg.course_locked():
-                dyn.append(("This session is filed under General (no course picked). " if s.course == self.GENERAL else "")
-                           + "The learner controls which course this session is in (course lock on): never call set_course or "
-                           "create a course on your own. If the topic clearly belongs elsewhere, mention it in one line and let them move it.")
+                dyn.append("The learner controls which subject this session is in (lock on): never call set_course or create a subject on your own."
+                           + ("" if s.course == self.GENERAL else " If the topic clearly belongs elsewhere, mention it in one line and let them move it."))
             elif s.course == self.GENERAL:
-                dyn.append("This session is filed under General (no course picked). If the topic clearly belongs to one of their "
-                           "courses, call set_course: the session's progress moves with it.")
+                dyn.append("If the topic clearly belongs to one of their existing "
+                           "subjects, you may call set_course: the session's progress moves with it.")
             conv = self.materials.conventions(s.course).strip()
             if conv:
                 dyn.append("## Lecturer's conventions (these override textbook defaults)\n" + conv)
@@ -258,6 +257,10 @@ class Agent:
                 "# Open problems (committed answers — never reveal before the learner has tried)\n"
                 + "\n".join(f"- {k}: {v['summary']} → answer: {v['answer']}" for k, v in open_p.items())
             )
+        from .turns import handover_note
+
+        if note := handover_note(s):
+            dyn.append(note)
         if s.skill and s.skill in skills:
             dyn.append(f"# ACTIVE MODE: {s.skill}\nFollow these instructions for this mode:\n\n{skills[s.skill].body}")
 
@@ -308,23 +311,23 @@ class Agent:
             return None, say(HELP)
         if cmd == "modes":
             return None, say("**Modes**\n" + skills_index(skills))
-        if cmd == "courses":
+        if cmd in ("courses", "subjects"):
             cs = self.materials.courses()
-            return None, say("\n".join(f"- **{c['name']}** (`{c['slug']}`, {c['files']} files)" for c in cs) or "No courses yet: `/course <name>` creates one.")
-        if cmd == "course":
+            return None, say("\n".join(f"- **{c['name']}** (`{c['slug']}`, {c['files']} files)" for c in cs) or "No subjects yet, and you don't need one. `/subject <name>` creates one.")
+        if cmd in ("course", "subject"):
             if not rest:
-                return None, say(f"Active course: `{s.course or 'none'}`")
+                return None, say("This session has no subject." if s.course in (None, self.GENERAL) else f"Subject: `{s.course}`")
             slug = self.materials.resolve(rest)
             if not slug:
                 slug = self.materials.create(rest)
                 self.switch_course(slug)
                 return None, say(
-                    f"Created **{rest}** and made it active.\n\nDrop lecture PDFs, homework and photos into "
-                    f"`data/courses/{slug}/materials/` (or use the upload button), and jot your lecturer's notation in "
+                    f"Created the subject **{rest}** and filed this session under it.\n\nAdd files with the upload button or drop them into "
+                    f"`data/courses/{slug}/materials/`. If your source uses its own notation, note it in "
                     f"`conventions.md`."
                 )
             moved = self.switch_course(slug)
-            return None, say(f"Switched to **{self.materials.meta(slug).get('name', slug)}**." + (f" Moved this session's progress there from General ({moved} concepts)." if moved else ""))
+            return None, say(f"Switched to **{self.materials.meta(slug).get('name', slug)}**." + (f" This session's progress moved along ({moved} concepts)." if moved else ""))
         if cmd == "normal":
             s.skill = None
             s.phase = None
@@ -413,7 +416,7 @@ class Agent:
 
     def ensure_general(self) -> str:
         if not self.materials.exists(self.GENERAL):
-            self.materials.create("General")
+            self.materials.create("General")  # shown as "No subject" (Materials.meta)
         return self.GENERAL
 
     def switch_course(self, slug: str) -> int:
@@ -471,7 +474,7 @@ class Agent:
                 w = self.brain_llm.structured("Summarise a tutoring session for the learner's own records, briefly and concretely.",
                                               text[-24000:], self.WRAP_SCHEMA)
                 out.update(w)
-                if s.course:
+                if s.course and s.id not in DELETED:
                     c = self.learner.course(s.course)
                     entry = {"date": datetime.now().strftime("%Y-%m-%d"), "session": s.id, "summary": w.get("summary", ""),
                              "next_steps": w.get("next_steps", "")}
@@ -545,7 +548,7 @@ class Agent:
         if not text and not attachments:
             return
 
-        if not s.course:  # nothing is lost: course-less study is filed under General until it's moved
+        if not s.course:  # no subject: progress is still kept, under "general"
             s.course = self.ensure_general()
         content: list[dict] = [*attachments]
         if text:
@@ -559,6 +562,24 @@ class Agent:
         yield from self._respond()
 
     def _respond(self) -> Iterator[Event]:
+        """One reply, plus a note of which agent and model wrote it."""
+        from . import backends as B
+
+        s, n, t0 = self.session, len(self.session.messages), time.time()
+        kind = B.backend_kind(self.llm)
+        who = {"agent": getattr(self.llm, "agent_label", None) or (B.AGENTS.get(kind) or {}).get("label") or type(self.llm).__name__, "kind": kind}
+        try:
+            yield from self._reply()
+        finally:
+            seen = s.context.get("model") if s.context.get("at", 0) >= t0 else None  # what the agent reported for this reply
+            who["model"] = seen or s.model or B.configured_model(self.llm) or ""
+            for i in range(n, len(s.messages)):
+                if s.messages[i]["role"] == "assistant":
+                    s.by[str(i)] = who
+        if len(s.messages) > n:
+            yield {"type": "by", **who}
+
+    def _reply(self) -> Iterator[Event]:
         s = self.session
         content = s.messages[-1]["content"]
         self._loaded_mid = []
@@ -826,7 +847,7 @@ class Agent:
                     continue  # a note only the tutor sees
                 out.append({"role": "user", "text": text, "attachments": n_att})
             else:
-                item = {"role": "assistant", "parts": []}
+                item = {"role": "assistant", "parts": [], "by": self.session.by.get(str(idx))}
                 th = thinking.get(str(idx))
                 if th and th.get("text"):
                     item["parts"].append({"kind": "thinking", "text": th["text"], "secs": th.get("secs") or 0})
@@ -856,6 +877,7 @@ class Agent:
                 # merge consecutive assistant messages (tool loops) into one bubble
                 if out and out[-1]["role"] == "assistant":
                     out[-1]["parts"] += item["parts"]
+                    out[-1]["by"] = item["by"] or out[-1]["by"]
                 else:
                     out.append(item)
         return out

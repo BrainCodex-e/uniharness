@@ -1,6 +1,6 @@
 # UniHarness
 
-A personal teaching agent for **any** university course: engineering, sciences, medicine, law, humanities, languages. It first **measures what you already know**, then teaches from exactly there, and stores everything you learn in a **brain**: a knowledge graph shared across all your courses.
+A personal teaching agent for **anything you want to learn**: a language, an instrument, a tool for work, a university course, or one question that's bugging you. It first **measures what you already know**, then teaches from exactly there, and stores everything you learn in a **brain**: a knowledge graph shared across everything you study.
 
 - **Harness any agent:** the tutor can run on **Claude Code** (your Claude plan, the default), **Codex** (your ChatGPT plan), **Gemini CLI** (your Google account), **any MCP-capable command-line agent**, **any OpenAI-compatible endpoint** (local models via Ollama / LM Studio, or OpenRouter, OpenAI, Gemini API…), or an Anthropic API key. Switch with the 🤖 button, even mid-course: the brain, learner model, skills and tools stay the same.
 - **Probe first:** before teaching a new goal, it asks a few sharp questions to find your floor (what you reliably reason from) and your ceiling (where your reasoning runs out). You get an assessment card, then a plan from that point to the goal.
@@ -38,14 +38,21 @@ export CLAUDE_CODE_OAUTH_TOKEN=...       # Windows: setx CLAUDE_CODE_OAUTH_TOKEN
 
 Make sure `ANTHROPIC_API_KEY` is **not** set, because Claude Code would bill that key instead of your plan. UniHarness drops it automatically when it starts.
 
-Then:
+Then just type what you want to learn. **+ New** always starts a fresh session with no subject.
 
-1. Pick **+ New course…** in the sidebar (e.g. "Control Systems").
-2. Click **+ files** and add lecture PDFs, homework, past exams, and photos of the board.
-3. Open `data/courses/<course>/conventions.md` and write down your lecturer's quirks (contour direction, sign conventions, DFT definition…). The agent also adds to this file when you correct it.
-4. Click a mode, or just type. `/` opens the command menu.
+**Subjects are optional.** Make one (the sidebar, or 📚 Library) when you want to keep files, notes and progress together. Add files with **+ files**. If your source uses its own notation, write it in `data/courses/<subject>/conventions.md` (on disk, subjects live in `courses/`). `/` opens the command menu.
 
 Prefer the terminal? `uniharness cli` (math shows as raw LaTeX there).
+
+## 📚 Library: see and control your data
+
+- **Subjects & files:** every subject with its files, sessions and facts. Open, add, move or delete files; see which ones have been read into memory, and read them in one at a time.
+- **Sessions:** which agent and model answered, how much each session taught you, and its size. Rename, move or delete them.
+- **Memory:** everything in the brain as one list. Search, filter (not tested, shaky, not linked to anything…), then delete or move many at once.
+- **Agents:** each agent's type, account, models and status, and where it was used. Every reply in the chat also shows the agent and model that wrote it.
+- **Trash:** deleted things stay restorable until you empty it.
+
+In 🧠, the **Light size** and **Glow** sliders control how the 3D view looks.
 
 ## Modes
 
@@ -64,7 +71,7 @@ Prefer the terminal? `uniharness cli` (math shows as raw LaTeX there).
 | `/intuition <topic>` | Plots and physical pictures for things you can compute but don't *feel* |
 | `/cheatsheet <topic>` | A verified formula sheet in your course's notation |
 
-Other commands: `/course <name>`, `/park <thought>`, `/break`, `/normal`, `/done` (saves a summary so next session picks up where you stopped), `/help`.
+Other commands: `/subject <name>`, `/park <thought>`, `/break`, `/normal`, `/done` (saves a summary so next session picks up where you stopped), `/help`.
 
 You don't have to use commands; asking "quiz me on root locus" switches modes by itself.
 
@@ -176,7 +183,7 @@ The bot runs from this computer (no server anywhere), and only answers the one c
 
 ### Nothing gets lost
 - **Automatic wrap-up.** Starting a new session, switching sessions, closing the tab, or 20 quiet minutes wraps the old session up in the background: the rest of what you learned goes into memory, and a two-line summary is saved for next time. `/done` still works too.
-- **General course.** If you study with no course picked, the session is filed under **General**, so mastery, reviews and plans still count. Switch to the real course later (`/course Signals`, or the tutor does it) and that session's progress moves with it.
+- **No subject needed.** Sessions without a subject still count towards mastery, reviews and plans. File one under a subject later (`/subject Signals`) and its progress moves along.
 
 ## Hebrew (RTL)
 
@@ -186,11 +193,11 @@ The bot runs from this computer (no server anywhere), and only answers the one c
 - **Reply language** is set by `language:` in your profile: `auto` (the tutor answers in whatever language you write in; this is the default), `Hebrew` or `English`. In Hebrew, the first time a technical term comes up, the tutor writes its English name next to it: התנגדות (resistance).
 - **🔤 terms** under the course picker is a Hebrew ↔ English glossary for each course, so the lecturer's Hebrew and the textbook's English line up. The tutor adds terms as you go (`glossary_add`) and uses them from then on. You can also add or remove terms yourself.
 
-## Courses: you decide
+## Subjects: you decide
 
-- **🔒 Course lock** (under the course menu, on by default): the tutor never switches or creates a course by itself. It only mentions it in one line when a topic seems to belong elsewhere. Click it to let the tutor switch.
-- **Picking another course mid-session** asks what you mean: *start a new session there* (this one stays put), *move this whole session there* (it was filed wrong; its memories and progress move too), or *continue here in the new course from now on*.
-- **Moving old sessions:** in History, hover a session and click ⇄, or click the course badge at the top of a session. The History filter shows all courses, this course, or one course.
+- **🔒 Subject lock** (under the subject menu, on by default): the tutor never switches or creates a subject by itself. It only mentions it in one line when a topic seems to belong elsewhere. Click it to let the tutor switch.
+- **Picking another subject mid-session** asks what you mean: *start a new session there* (this one stays put), *move this whole session there* (it was filed wrong; its memories and progress move too), or *continue here in the new course from now on*.
+- **Moving old sessions:** in History, hover a session and click ⋯, or click the subject badge at the top of a session. The History filter shows all courses, this course, or one course.
 
 ## Switching agents mid-conversation
 
@@ -198,13 +205,15 @@ Click 🤖 at the top to pick which agent answers **in this conversation**: Clau
 
 Claude Code keeps its own copy of a conversation. If another agent answered in between, UniHarness starts it a fresh session with the full history instead of resuming its outdated copy.
 
+What the new agent gets: every message, each tool call with the start of its result (e.g. what `run_python` printed), a line where each switch happened, and a note that it is the same tutor continuing, so it keeps the plan and the level instead of starting over. The plan map, probe assessment, open problems and memory are part of every agent's instructions anyway. Very long conversations (over ~40k tokens of text) keep their opening and their most recent part, and the middle is dropped. API agents get the conversation as real messages.
+
 ### Tools load when needed
 
 Every message carries a small core of tools (question cards, Python, memory, materials, modes). The rest come in groups (plan map, practice panels, circuits, optics, slides, homework/exams, web), each with its own instructions. A group loads when the mode needs it, when your message is clearly about it ("RC circuit", "עדשה"), or when the tutor asks for it (`more_tools`). Once loaded, a group stays for the rest of the session. In a fresh session this roughly halves the fixed per-message overhead (tool descriptions plus system prompt, measured in characters).
 
 ## Model, effort and context
 
-- In the 🤖 menu, **Model & effort** sets these for this conversation only. Use a faster model or lower effort for quick questions, and raise it for proofs and debugging. Claude Code and the Anthropic API support Low to Max; Codex Low to XHigh; OpenAI-style endpoints Low to High; Gemini CLI has no effort setting. The default effort for new conversations is in *Default agent & settings…*.
+- In the 🤖 menu, **Model & effort** sets these for this conversation only. Use a faster model or lower effort for quick questions, and raise it for proofs and debugging. Claude Code and the Anthropic API support Low to Max; Codex Low to XHigh; OpenAI-style endpoints Low to High; Gemini CLI has no effort setting. For **Codex** the model list is the one your ChatGPT plan offers, read from Codex's own cache (`~/.codex/models_cache.json`, refreshed whenever Codex runs); *Default* shows the model in `~/.codex/config.toml`, and the context meter uses that model's real window. The default effort for new conversations is in *Default agent & settings…*.
 - If a model refuses an effort level, the reply uses the model's default, you're told once, and that level isn't sent again for that model.
 - The **context meter** next to Send shows how full the context was on the last reply: an exact count of the window for Claude Code and the API; an estimate of what was sent for Codex and Gemini. From 80% a **Fresh chat** button appears; the old chat is wrapped up into memory first.
 
@@ -305,6 +314,7 @@ data/
     notes/                      summaries, cheat sheets, exam plans the agent saved
   skills/                       your own modes
   sessions/                     every conversation, plus generated plots
+  trash/                        what you deleted, until you empty it
 ```
 
 Change the location with `UNIHARNESS_DATA=/path/to/folder`. Point it at a synced folder (Drive, Dropbox) to use the same data on two computers.

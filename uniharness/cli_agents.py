@@ -110,6 +110,49 @@ def save_images(content: list[dict], workdir: Path) -> list[str]:
     return paths
 
 
+# ---------------------------------------------------------------------------- Codex's own model list
+
+def _codex_home() -> Path:
+    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+
+
+def codex_models() -> list[dict]:
+    """The models Codex offers on this account, from the list it caches after signing in (~/.codex/models_cache.json):
+    [{id, label, description, context_window}], Codex's own order, hidden/internal ones left out. [] if unknown."""
+    try:
+        data = json.loads((_codex_home() / "models_cache.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    rows = data.get("models") if isinstance(data, dict) else data
+    out = []
+    for m in rows if isinstance(rows, list) else []:
+        if not isinstance(m, dict) or not isinstance(m.get("slug"), str) or m.get("visibility", "list") != "list":
+            continue
+        win = m.get("context_window")
+        out.append({"id": m["slug"], "label": m.get("display_name") or m["slug"], "description": m.get("description") or "",
+                    "context_window": win if isinstance(win, int) and win > 0 else None, "priority": m.get("priority", 999)})
+    out.sort(key=lambda m: m["priority"] if isinstance(m["priority"], (int, float)) else 999)
+    for m in out:
+        del m["priority"]
+    return out
+
+
+def codex_default_model() -> str | None:
+    """The model Codex runs when none is passed: `model` in ~/.codex/config.toml."""
+    import tomllib
+
+    try:
+        m = tomllib.loads((_codex_home() / "config.toml").read_text(encoding="utf-8")).get("model")
+    except (OSError, ValueError):
+        return None
+    return m if isinstance(m, str) and m else None
+
+
+def codex_context_window(model: str | None) -> int | None:
+    model = model or codex_default_model()
+    return next((m["context_window"] for m in codex_models() if m["id"] == model), None)
+
+
 # ---------------------------------------------------------------------------- output parsers
 
 def _codex_reasoning(t: str, item: dict, rec: TurnRecorder, state: dict) -> None:
@@ -338,7 +381,8 @@ class CLIAgentBackend:
                     rec.add_text(raw + "\n")
             proc.wait()
             rec.finish_thinking()
-            rec.session.set_context(sent_tokens, state.get("context_window"), model or self._model_arg or self.model, True)
+            win = state.get("context_window") or (codex_context_window(model or self._model_arg) if self.kind == "codex" else None)
+            rec.session.set_context(sent_tokens, win, model or self._model_arg or self.model, True)
             if state.get("error") or (proc.returncode != 0 and not rec.session.messages[-1]["role"] == "assistant"):
                 detail = state.get("error") or state.get("last_warning") or "\n".join(stderr_tail[-8:]) or f"exit code {proc.returncode}"
                 events.put({"type": "error", "message": explain_error(detail, self.preset.label, self.preset.login_hint)})

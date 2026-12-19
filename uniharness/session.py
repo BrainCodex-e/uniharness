@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -10,6 +11,10 @@ from pathlib import Path
 
 from .llm import Usage
 from .store import read_json, write_json
+
+
+DELETED: set[str] = set()  # sessions deleted while the app runs: late background work must not save them again
+_index_lock = threading.Lock()
 
 
 @dataclass
@@ -44,6 +49,8 @@ class Session:
     last_active: float = field(default_factory=time.time)
     focus_started_at: float = field(default_factory=time.time)  # for break reminders
     usage: dict = field(default_factory=lambda: Usage().to_dict())
+    # Who wrote each reply: str(assistant message index) -> {"agent": label, "kind": backend key, "model": name}
+    by: dict = field(default_factory=dict)
     ended: bool = False
     wrapped_upto: int = 0  # messages before this index have been wrapped up (memory + summary)
     channel: str | None = None  # "phone" for the Telegram buddy's session
@@ -53,18 +60,56 @@ class Session:
     def path(self, sessions_dir: Path) -> Path:
         return sessions_dir / f"{self.id}.json"
 
-    def save(self, sessions_dir: Path) -> None:
-        self.last_active = time.time()
+    def save(self, sessions_dir: Path, touch: bool = True) -> None:
+        if self.id in DELETED:
+            return
+        if touch:
+            self.last_active = time.time()
         write_json(self.path(sessions_dir), asdict(self))
         # small index of all sessions, so listing and the memory graph never read full transcripts
         idx_path = sessions_dir / "_index.json"
-        idx = read_json(idx_path, {})
-        idx[self.id] = self.meta()
-        write_json(idx_path, idx)
+        with _index_lock:
+            idx = read_json(idx_path, {})
+            idx[self.id] = self.meta()
+            write_json(idx_path, idx)
+
+    def reindex(self, sessions_dir: Path) -> dict:
+        """Refresh only this session's line in the list (the session itself is left alone)."""
+        with _index_lock:
+            idx = read_json(sessions_dir / "_index.json", {})
+            idx[self.id] = {**self.meta(), "ended": self.ended}
+            write_json(sessions_dir / "_index.json", idx)
+        return idx[self.id]
+
+    @staticmethod
+    def forget(sessions_dir: Path, session_id: str) -> None:
+        """Drop a deleted session from the list."""
+        with _index_lock:
+            idx = read_json(sessions_dir / "_index.json", {})
+            if idx.pop(session_id, None):
+                write_json(sessions_dir / "_index.json", idx)
+
+    def agents_used(self) -> list[dict]:
+        """The distinct agent + model pairs that replied here, in order."""
+        if self.by:
+            return list({(x.get("agent"), x.get("model")): x for x in self.by.values()}.values())
+        # older sessions didn't note this per reply: use what they did save
+        from .backends import AGENTS
+
+        kinds = {a["label"]: k for k, a in AGENTS.items()}
+        names = [x for e in self.agent_log for x in (e.get("from"), e.get("agent")) if x]
+        if not names and (self.agent or self.sdk_session_id):
+            names = [AGENTS.get(self.agent or "claude-code", {}).get("label", self.agent)]
+        out = [{"agent": n, "kind": kinds.get(n), "model": ""} for n in dict.fromkeys(names)]
+        if len(out) == 1 and self.context.get("model"):  # with several agents we can't tell whose model it was
+            out[0]["model"] = self.context["model"]
+        return out
 
     def meta(self) -> dict:
         return {"id": self.id, "title": self.title, "course": self.course, "skill": self.skill,
-                "last_active": self.last_active, "ended": self.ended}
+                "last_active": self.last_active, "ended": self.ended, "started": self.started_at, "agents": self.agents_used(),
+                "turns": sum(m["role"] == "user" and isinstance(m["content"], list) and any(b.get("type") == "text" and not b["text"].startswith("[tutor-only]") for b in m["content"])
+                             for m in self.messages)}
 
     @classmethod
     def load(cls, sessions_dir: Path, session_id: str) -> "Session":

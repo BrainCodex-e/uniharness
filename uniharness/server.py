@@ -71,7 +71,7 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
             except Exception:
                 own = llm()  # that agent isn't usable any more: fall back to the default
             agents[sid] = Agent(cfg, own, sess, brain_llm())
-            locks[sid] = threading.Lock()
+            locks.setdefault(sid, threading.Lock())
         return agents[sid]
 
     def payload(a: Agent) -> dict:
@@ -165,6 +165,7 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
 
     @app.post("/api/sessions")
     def new_session(course: str | None = Form(None), prev: str | None = Form(None)):
+        """A fresh session. It has no subject unless one was asked for."""
         wrap_async(prev)
         try:
             a = Agent(cfg, llm(), brain_llm=brain_llm())
@@ -428,7 +429,9 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
 
     @app.post("/api/courses/{slug}/upload")
     async def upload(slug: str, files: list[UploadFile] = File(...)):
-        d = cfg.courses_dir / slug
+        d = cfg.courses_dir / slugify(slug)
+        if slug == Agent.GENERAL and not d.is_dir():  # files for sessions without a subject
+            Materials(cfg.courses_dir).create("General")
         if not d.is_dir():
             raise HTTPException(404, "no such course")
         saved = []
@@ -610,9 +613,11 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
         body = await request.json()
         new = body.get("course")
         m = Materials(cfg.courses_dir)
-        if not new or not m.exists(new):
-            raise HTTPException(404, "no such course")
         a = get_agent(sid)
+        if new == a.GENERAL:  # "no subject"
+            a.ensure_general()
+        if not new or not m.exists(new):
+            raise HTTPException(404, "no such subject")
         old = a.session.course
         if old == new:
             return {"moved": 0}
@@ -979,6 +984,15 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
         finally:
             lk.release()
         return payload(a)
+
+    from .library import register as register_library
+
+    register_library(app, cfg, agents=agents, locks=locks, brain=brain, learner=lambda: LearnerModel.shared(cfg.learner_path),
+                     materials=lambda: Materials(cfg.courses_dir), memory=memory, jobs=jobs, brain_llm=brain_llm, backends_status=get_agents)
+
+    @app.get("/library.js")
+    def library_js():
+        return FileResponse(WEB / "library.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/skills")
     def skills():

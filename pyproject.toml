@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "uniharness"
 version = "0.1.0"
-description = "A personal teaching agent for university courses: teach, grill, practice, verify, plan exams."
+description = "A personal teaching agent for anything you want to learn: teach, grill, practice, verify, remember."
 requires-python = ">=3.10"
 dependencies = [
   "anthropic>=0.40",
@@ -39,6 +39,6 @@ uniharness = "uniharness.__main__:main"
 packages = ["uniharness", "uniharness.tools"]
 
 [tool.setuptools.package-data]
-uniharness = ["skills/*.md", "prompts/*.md", "web/*.html", "web/vendor/*", "web/vendor/fonts/*", "web/vendor/mathlive/*", "web/vendor/mathlive/fonts/*", "web/circuit/*", "web/deck/*"]
+uniharness = ["skills/*.md", "prompts/*.md", "web/*.html", "web/*.js", "web/vendor/*", "web/vendor/fonts/*", "web/vendor/mathlive/*", "web/vendor/mathlive/fonts/*", "web/circuit/*", "web/deck/*"]
 [tool.pytest.ini_options]
 pythonpath = ["tests"]

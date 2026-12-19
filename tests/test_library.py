@@ -1,0 +1,169 @@
+"""The library: seeing, moving, deleting and restoring everything that's stored."""
+import copy
+
+import pytest
+from fastapi.testclient import TestClient
+
+from uniharness.brain import Brain
+from uniharness.config import Config
+from uniharness.llm import FakeLLM
+from uniharness.server import create_app
+from uniharness.session import DELETED, Session
+from uniharness.tools.learner import LearnerModel
+from uniharness.tools.materials import Materials
+
+
+@pytest.fixture
+def lab(tmp_path, monkeypatch):
+    monkeypatch.setenv("UNIHARNESS_DATA", str(tmp_path / "data"))
+    cfg = Config()
+    cfg.ensure_dirs()
+    m = Materials(cfg.courses_dir)
+    m.create("Guitar")
+    m.create("Optics")
+    (cfg.courses_dir / "guitar/materials/chords.md").write_text("# Chords\nA major chord has three notes.")
+    c = TestClient(create_app(cfg, lambda: FakeLLM([[{"type": "text", "text": "A short reply."}]] * 9), managed=False))
+    sid = c.post("/api/sessions", data={"course": "guitar"}).json()["state"]["id"]
+    c.post(f"/api/sessions/{sid}/chat", data={"text": "hello"})
+    b, lm = Brain.shared(cfg.brain_path), LearnerModel.shared(cfg.learner_path)
+    src = {"type": "file", "ref": "guitar/materials/chords.md"}
+    b.merge({"propositions": [{"key": "a", "statement": "A major chord has three notes.", "kind": "fact", "concepts": ["chords"]},
+                              {"key": "b", "statement": "The third decides whether it sounds major or minor.", "kind": "fact", "concepts": ["chords", "intervals"]}],
+             "chains": [{"premises": ["a"], "conclusion": "b", "why": "the middle note"}]}, "guitar", src)
+    b.merge({"propositions": [{"key": "s", "statement": "Tuning forks ring at 440 Hz.", "kind": "fact", "concepts": ["tuning"]}], "chains": []}, "guitar", {"type": "session", "ref": sid})
+    b.link_concepts("intervals", "chords", "guitar")
+    lm.record("guitar", "chords", "wrong", "said two notes", misconception="a chord is two notes", session=sid)
+    lm.course("guitar")["exams"].append({"date": "2030-01-01", "kind": "recital", "topics": "chords"})
+    b.save()
+    lm.save()
+    return cfg, c, sid, b, lm
+
+
+def snap(b, lm):
+    return copy.deepcopy((sorted(b.nodes.items()), sorted(b.chains.items()), sorted(b.concept_links.items()), lm.data["courses"].get("guitar")))
+
+
+def test_new_session_has_no_subject_and_still_works(lab):
+    cfg, c, *_ = lab
+    st = c.post("/api/sessions").json()["state"]
+    assert st["course"] is None
+    c.post(f"/api/sessions/{st['id']}/chat", data={"text": "why is the sky blue?"})
+    d = c.get(f"/api/sessions/{st['id']}").json()
+    assert next(x["name"] for x in d["state"]["courses"] if x["slug"] == "general") == "No subject"
+    by = d["transcript"][-1]["by"]
+    assert by["agent"] and "model" in by
+    row = next(s for s in c.get("/api/library/sessions").json() if s["id"] == st["id"])
+    assert row["turns"] == 1 and row["agents"][0]["agent"] == by["agent"]
+    r = c.post(f"/api/sessions/{st['id']}/course", json={"course": "optics"})
+    assert r.status_code == 200 and c.post(f"/api/sessions/{st['id']}/course", json={"course": "general"}).status_code == 200
+
+
+def test_overview_and_files_say_what_belongs_where(lab):
+    _, c, sid, *_ = lab
+    o = c.get("/api/library").json()
+    g = next(s for s in o["subjects"] if s["slug"] == "guitar")
+    assert (g["facts"], g["sessions"], g["files"], g["concepts"]) == (3, 1, 1, 1)
+    f = c.get("/api/library/files", params={"subject": "guitar"}).json()
+    assert f[0]["path"] == "materials/chords.md" and f[0]["facts"] == 2 and f[0]["read"] == "no"
+    assert "three notes" in c.get("/api/library/file", params={"subject": "guitar", "path": f[0]["path"]}).text
+    for bad in ("course.yaml", "../optics/course.yaml", "../../learner.json"):
+        assert c.get("/api/library/file", params={"subject": "guitar", "path": bad}).status_code == 400
+        assert c.post("/api/library/file", json={"action": "delete", "subject": "guitar", "path": bad}).status_code == 400
+
+
+def test_stored_web_pages_are_never_run_in_the_app(lab):
+    cfg, c, *_ = lab
+    (cfg.courses_dir / "guitar/materials/x.html").write_text("<script>alert(1)</script>")
+    r = c.get("/api/library/file", params={"subject": "guitar", "path": "materials/x.html"})
+    assert r.headers["content-type"].startswith("text/plain")
+
+
+@pytest.mark.parametrize("kinds", [["fact"], ["concept"], ["misconception"], ["exam"], ["source"], ["fact", "concept", "misconception", "exam", "source"]])
+def test_any_memory_can_be_deleted_and_comes_back_exactly(lab, kinds):
+    _, c, _, b, lm = lab
+    before, items = snap(b, lm), c.get("/api/library/memory").json()
+    ids = [i["id"] for i in items if i["type"] in kinds]
+    assert ids
+    r = c.post("/api/library/memory/delete", json={"ids": ids}).json()
+    left = {i["id"] for i in c.get("/api/library/memory").json()}
+    assert not left & set(ids)
+    assert all(p in b.nodes for ch in b.chains.values() for p in [*ch["premises"], ch["conclusion"]])
+    assert c.post("/api/library/trash", json={"action": "restore", "id": r["trash"]}).status_code == 200
+    assert snap(b, lm) == before and c.get("/api/library/trash").json() == []
+
+
+def test_forgetting_a_source_keeps_facts_known_from_elsewhere(lab):
+    _, c, sid, b, _ = lab
+    b.merge({"propositions": [{"key": "a", "statement": "A major chord has three notes.", "kind": "fact", "concepts": []}], "chains": []}, "guitar", {"type": "session", "ref": sid})
+    c.post("/api/library/memory/delete", json={"ids": ["source:file:guitar/materials/chords.md"]})
+    assert [n["statement"] for n in b.nodes.values() if "chord" in n["statement"]] == ["A major chord has three notes."]
+
+
+def test_file_moves_with_its_facts_and_deletes_to_trash(lab):
+    cfg, c, _, b, _ = lab
+    (cfg.courses_dir / "optics/materials/chords.md").write_text("another file with the same name")
+    r = c.post("/api/library/file", json={"action": "move", "subject": "guitar", "path": "materials/chords.md", "to": "optics"}).json()
+    assert r == {"path": "materials/chords (2).md", "facts": 2}
+    assert sum("optics" in n["courses"] for n in b.nodes.values()) == 2
+    r = c.post("/api/library/file", json={"action": "delete", "subject": "optics", "path": r["path"], "forget": True}).json()
+    assert r["facts"] == 2 and len(b.nodes) == 1
+    c.post("/api/library/trash", json={"action": "restore", "id": r["trash"]})
+    assert len(b.nodes) == 3 and "three notes" in (cfg.courses_dir / "optics/materials/chords (2).md").read_text()
+
+
+def test_deleted_session_stays_deleted_and_restores(lab):
+    cfg, c, sid, b, _ = lab
+    late = Session.load(cfg.sessions_dir, sid)
+    r = c.post("/api/library/sessions", json={"action": "delete", "ids": [sid], "forget": True}).json()
+    assert r["facts"] == 1 and c.get(f"/api/sessions/{sid}").status_code == 404
+    late.save(cfg.sessions_dir)  # background work finishing late
+    assert c.get(f"/api/sessions/{sid}").status_code == 404 and sid in DELETED
+    c.post("/api/library/trash", json={"action": "restore", "id": r["trash"][0]})
+    assert c.get(f"/api/sessions/{sid}").json()["state"]["course"] == "guitar" and len(b.nodes) == 3
+    assert c.post("/api/library/sessions", json={"action": "delete", "ids": ["../learner"]}).status_code == 400
+
+
+@pytest.mark.parametrize("forget", [False, True])
+def test_subject_delete_and_restore(lab, forget):
+    cfg, c, sid, b, lm = lab
+    before = snap(b, lm)
+    r = c.post("/api/library/subject", json={"action": "delete", "subject": "guitar", "forget": forget}).json()
+    assert len(b.nodes) == (0 if forget else 3) and not (cfg.courses_dir / "guitar").exists()
+    assert c.get(f"/api/sessions/{sid}").json()["state"]["course"] is None
+    c.post("/api/library/trash", json={"action": "restore", "id": r["trash"]})
+    assert snap(b, lm) == before and c.get(f"/api/sessions/{sid}").json()["state"]["course"] == "guitar"
+    assert c.post("/api/library/subject", json={"action": "delete", "subject": "general"}).status_code == 400
+
+
+def test_rename_and_empty_trash(lab):
+    cfg, c, sid, *_ = lab
+    c.post("/api/library/subject", json={"action": "rename", "subject": "guitar", "name": "Music"})
+    c.post("/api/library/sessions", json={"action": "rename", "ids": [sid], "title": "First chords"})
+    assert next(s["name"] for s in c.get("/api/library").json()["subjects"] if s["slug"] == "guitar") == "Music"
+    assert c.get(f"/api/sessions/{sid}").json()["state"]["title"] == "First chords"
+    c.post("/api/library/file", json={"action": "delete", "subject": "guitar", "path": "materials/chords.md"})
+    assert c.post("/api/library/trash", json={"action": "empty", "ids": [".."]}).status_code in (400, 404)
+    assert c.post("/api/library/trash", json={"action": "empty", "ids": ["."]}).status_code == 400
+    assert c.post("/api/library/trash", json={"action": "empty"}).json() == {"deleted": 1}
+    assert (cfg.courses_dir / "guitar").exists() and not list((cfg.data_dir / "trash").iterdir())
+
+
+def test_sessions_from_older_versions_show_their_agent(lab):
+    cfg, c, *_ = lab
+    s = Session(title="Old one", sdk_session_id="x", context={"model": "some-model"}, messages=[{"role": "user", "content": [{"type": "text", "text": "hi"}]}])
+    s.save(cfg.sessions_dir)
+    idx = cfg.sessions_dir / "_index.json"
+    import json
+    d = json.loads(idx.read_text())
+    d[s.id] = {k: d[s.id][k] for k in ("id", "title", "course", "skill", "last_active", "ended")}
+    idx.write_text(json.dumps(d))
+    row = next(x for x in c.get("/api/library/sessions").json() if x["id"] == s.id)
+    assert row["agents"] == [{"agent": "Claude Code", "kind": "claude-code", "model": "some-model"}] and row["turns"] == 1
+    s.agent_log = [{"at": 1, "from": "Claude Code", "agent": "Codex"}]
+    assert [(x["agent"], x["model"]) for x in s.agents_used()] == [("Claude Code", ""), ("Codex", "")]
+
+
+def test_agents_page_names_types_and_use(lab):
+    _, c, *_ = lab
+    d = c.get("/api/library/agents").json()
+    assert {a["label"] for a in d["agents"]} >= {"Claude Code", "Codex", "Gemini CLI"} and all(a["type"] and "used_in" in a for a in d["agents"])

@@ -386,6 +386,15 @@ def explain_error(detail: str, agent_name: str = "Claude Code", login_hint: str 
     return detail[:800]
 
 
+def handover_note(session) -> str:
+    """A line for an agent that picks up a conversation others started, or '' if there was no switch."""
+    if not getattr(session, "agent_log", None):
+        return ""
+    return ("# Taking over\nSome earlier TUTOR replies were written by other AI agents; the learner switched agents mid-conversation. "
+            "You are the same tutor continuing: keep the plan, the level and what was agreed, don't greet or "
+            "re-introduce yourself, and pick up exactly where the conversation left off.")
+
+
 def claude_handover(session, content: list[dict]) -> tuple[str | None, list[dict]]:
     """Claude Code keeps its own copy of the conversation. Resume it only if it has seen every message so far; otherwise
     (another agent answered in between, or the conversation started elsewhere) start fresh with the whole history."""
@@ -400,12 +409,35 @@ def claude_handover(session, content: list[dict]) -> tuple[str | None, list[dict
     return None, [lead] + list(content)
 
 
-def render_history(session, max_chars: int = 24000) -> str:
-    """Earlier conversation as plain text, for stateless agents that get the whole context each turn.
-    Text and tool calls only: reasoning (thinking / redacted_thinking blocks, session.thinking) is never passed on."""
-    lines = []
+HISTORY_CHARS = 160_000  # ~40k tokens: small next to any agent's window, so a handover rarely trims anything
+HISTORY_HEAD = 0.2  # when trimming, this share of the budget keeps the start (the goal, what was agreed)
+RESULT_CHARS = 400  # how much of each tool result an agent taking over sees
+
+
+def _result_text(block: dict) -> str:
+    c = block.get("content")
+    if isinstance(c, list):
+        c = " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text")
+    c = " ".join(str(c or "").split())
+    return c[:RESULT_CHARS] + ("…" if len(c) > RESULT_CHARS else "")
+
+
+def render_history(session, max_chars: int = HISTORY_CHARS) -> str:
+    """Earlier conversation as plain text, for stateless agents that get the whole context each turn, and for an
+    agent taking over from another one. Text, tool calls with the start of their results, and a line where the agent
+    changed. Reasoning (thinking / redacted_thinking blocks, session.thinking) is never passed on.
+    Over budget, whole messages are dropped from the middle: the start and the most recent part are kept."""
     msgs = session.messages[:-1]  # the newest user message is sent separately
-    for m in msgs:
+    results = {b.get("tool_use_id"): b for m in msgs if m["role"] == "user" and isinstance(m["content"], list)
+               for b in m["content"] if b.get("type") == "tool_result"}
+    changes: dict[int, list[str]] = {}
+    for c in getattr(session, "agent_log", None) or []:
+        if isinstance(c, dict) and isinstance(c.get("at"), int):
+            changes.setdefault(c["at"], []).append(f"[— the learner switched the tutor from {c.get('from') or 'another agent'} "
+                                                   f"to {c.get('agent') or 'another agent'} here —]")
+    lines = []
+    for i, m in enumerate(msgs):
+        lines.extend(changes.get(i, []))
         blocks = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]
         if m["role"] == "user":
             if all(b.get("type") == "tool_result" for b in blocks):
@@ -420,10 +452,30 @@ def render_history(session, max_chars: int = 24000) -> str:
                     parts.append(b["text"].strip())
                 elif b.get("type") == "tool_use":
                     meta = session.tool_meta.get(b["id"], {})
-                    parts.append(f"[used {b['name']}{': ' + meta['summary'] if meta.get('summary') else ''}]")
+                    line = f"[used {b['name']}{': ' + meta['summary'] if meta.get('summary') else ''}"
+                    r = results.get(b["id"])
+                    out = _result_text(r) if r else ""
+                    parts.append(line + (f" → {out}]" if out else "]"))
             if parts:
                 lines.append("TUTOR: " + "\n".join(parts))
+    for at in sorted(k for k in changes if k >= len(msgs)):  # switched just before the newest message
+        lines.extend(changes[at])
     text = "\n\n".join(lines)
-    if len(text) > max_chars:
-        text = "[…earlier conversation trimmed…]\n" + text[-max_chars:]
-    return text
+    if len(text) <= max_chars:
+        return text
+    marker = "[…part of the conversation trimmed…]"
+    head, used = [], 0
+    for ln in lines:  # the opening, up to its share of the budget
+        if used + len(ln) + 2 > max_chars * HISTORY_HEAD:
+            break
+        head.append(ln)
+        used += len(ln) + 2
+    tail, room = [], max_chars - used - len(marker) - 4
+    for ln in reversed(lines[len(head):]):  # then as much of the recent part as fits
+        if len(ln) + 2 > room:
+            if not tail:  # a single huge message: keep its end
+                tail.append("…" + ln[-max(room - 1, 0):])
+            break
+        tail.append(ln)
+        room -= len(ln) + 2
+    return "\n\n".join(head + [marker] + tail[::-1])

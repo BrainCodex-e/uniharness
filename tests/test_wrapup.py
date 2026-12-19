@@ -40,7 +40,7 @@ def test_courseless_session_goes_to_general_and_moves_with_progress(cfg):
     chat(a, "what's the cutoff of an RC filter?")
     assert a.session.course == "general" and a.materials.exists("general")
     assert "rc-filter" in a.learner.course("general")["concepts"]
-    assert "filed under General" in llm.calls[0]["system"][1]["text"]
+    assert "Open session (no subject)" in llm.calls[0]["system"][1]["text"]
     a.materials.create("Signals")
     moved = a.switch_course("signals")
     assert moved == 1 and "rc-filter" in a.learner.course("signals")["concepts"]

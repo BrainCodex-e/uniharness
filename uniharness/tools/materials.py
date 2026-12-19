@@ -135,7 +135,8 @@ class Materials:
     def meta(self, slug: str) -> dict:
         p = self.root / slug / "course.yaml"
         try:
-            return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            m = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            return {**m, "name": "No subject"} if slug == "general" else m
         except Exception:
             return {}
 

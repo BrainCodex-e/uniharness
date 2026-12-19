@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 
 from uniharness.agent import well_formed
 from uniharness.session import Session
-from uniharness.turns import claude_handover
+from uniharness.turns import claude_handover, handover_note, render_history
 
 
 def _conv():
@@ -111,3 +111,30 @@ def test_new_agent_receives_the_conversation(tmp_path, monkeypatch):
     roles = [m["role"] for m in tr]
     assert roles == ["user", "assistant", "note", "user", "assistant"]
     assert tr[2]["text"] == "Switched to Codex"
+
+
+def test_handover_history_marks_the_switch_and_keeps_tool_results():
+    s = _conv()
+    s.messages[1:2] = [
+        {"role": "assistant", "content": [{"type": "text", "text": "Let me compute."}, {"type": "tool_use", "id": "t1", "name": "run_python", "input": {}}]},
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "poles at -2 and -5"}]},
+        {"role": "assistant", "content": [{"type": "text", "text": "A root of the denominator of H(s)."}]},
+    ]
+    assert handover_note(s) == ""
+    s.agent_log = [{"at": 4, "agent": "Codex", "from": "Claude Code"}]
+    h = render_history(s)
+    assert "[used run_python → poles at -2 and -5]" in h
+    assert h.index("A root of the denominator") < h.index("from Claude Code to Codex")
+    assert "same tutor" in handover_note(s)
+
+
+def test_long_history_keeps_its_start_and_its_end():
+    s = Session()
+    for i in range(400):
+        s.messages += [{"role": "user", "content": [{"type": "text", "text": f"question {i} " + "x" * 200}]},
+                       {"role": "assistant", "content": [{"type": "text", "text": f"answer {i} " + "y" * 200}]}]
+    s.messages.append({"role": "user", "content": [{"type": "text", "text": "newest"}]})
+    h = render_history(s, max_chars=20_000)
+    assert len(h) <= 20_000
+    assert "question 0 " in h and "answer 399 " in h and "part of the conversation trimmed" in h
+    assert "question 200 " not in h and "newest" not in h

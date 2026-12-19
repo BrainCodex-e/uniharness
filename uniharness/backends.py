@@ -21,12 +21,12 @@ from pathlib import Path
 import yaml
 
 AGENTS = {
-    "claude-code": {"label": "Claude Code", "plan": "your Claude plan", "login": "run `claude`, then /login"},
-    "codex": {"label": "Codex", "plan": "your ChatGPT plan", "login": "run `codex login`"},
-    "gemini": {"label": "Gemini CLI", "plan": "your Google account", "login": "run `gemini` once and sign in"},
-    "custom": {"label": "Custom agent", "plan": "the agent's own account", "login": "depends on the agent"},
-    "openai-compatible": {"label": "OpenAI-compatible endpoint", "plan": "local model or API key", "login": "set the endpoint below"},
-    "anthropic-api": {"label": "Anthropic API key", "plan": "pay as you go", "login": "set ANTHROPIC_API_KEY"},
+    "claude-code": {"label": "Claude Code", "type": "Coding agent (CLI) · subscription", "plan": "your Claude plan", "login": "run `claude`, then /login"},
+    "codex": {"label": "Codex", "type": "Coding agent (CLI) · subscription", "plan": "your ChatGPT plan", "login": "run `codex login`"},
+    "gemini": {"label": "Gemini CLI", "type": "Coding agent (CLI) · Google account", "plan": "your Google account", "login": "run `gemini` once and sign in"},
+    "custom": {"label": "Custom agent", "type": "Coding agent (CLI) · your own command", "plan": "the agent's own account", "login": "depends on the agent"},
+    "openai-compatible": {"label": "OpenAI-compatible endpoint", "type": "Model server · local or API key", "plan": "local model or API key", "login": "set the endpoint below"},
+    "anthropic-api": {"label": "Anthropic API key", "type": "Model API · pay as you go", "plan": "pay as you go", "login": "set ANTHROPIC_API_KEY"},
 }
 
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
@@ -146,9 +146,23 @@ def agent_models(kind: str, s: dict) -> list[str]:
         out = [own or ANTHROPIC_DEFAULT_MODEL, "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
     elif kind == "openai-compatible":
         out = [own or (s.get("openai_compatible") or {}).get("model") or ""]
-    else:  # codex, gemini, custom
+    elif kind == "codex":  # what this ChatGPT account offers, as Codex itself lists it
+        from .cli_agents import codex_models
+
+        out = [own or "", *(m["id"] for m in codex_models())]
+    else:  # gemini, custom
         out = [own or ""]
     return list(dict.fromkeys(m for m in out if m))
+
+
+def agent_model_info(kind: str) -> tuple[dict, str | None]:
+    """({model: "Label · description"} for the UI, the model the agent runs by default if we know it)."""
+    if kind == "codex":
+        from .cli_agents import codex_default_model, codex_models
+
+        return ({m["id"]: m["label"] + (f" · {m['description']}" if m["description"] else "") for m in codex_models()},
+                codex_default_model())
+    return {}, None
 
 
 def save_settings(cfg, s: dict) -> None:
@@ -217,6 +231,7 @@ def agent_status(cfg, kind: str, s: dict | None = None) -> dict:
     s = s or load_settings(cfg)
     info = {"key": kind, **AGENTS[kind], "ready": False, "detail": "",
             "efforts": list(AGENT_EFFORTS[kind]), "models": agent_models(kind, s)}
+    info["model_labels"], info["default_model"] = agent_model_info(kind)
     if kind == "claude-code":
         try:
             import claude_agent_sdk  # noqa: F401
