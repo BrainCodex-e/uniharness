@@ -24,7 +24,7 @@ The files stay the source of truth (brain/graph.json, learner.json, sessions/, c
 joins them into one graph, cached until any of them changes.
 
 Retrieval = seeds + spreading activation:
-  1. lexical search (BM25 + fuzzy trigrams) over every node's text finds seed nodes of any type
+  1. lexical search and, when installed, multilingual embeddings find seed nodes of any type
   2. activation spreads three steps along typed, weighted edges (normalised by degree so hubs don't flood)
   3. the best nodes per type become a structured context: facts with their reasoning, your state on the
      concepts involved (mastery, misconceptions, due reviews), past sessions on it, and the sources
@@ -32,9 +32,11 @@ Retrieval = seeds + spreading activation:
 
 from __future__ import annotations
 
+import hashlib
 import math
 import os
 import threading
+import zipfile
 from collections import defaultdict
 from datetime import datetime
 
@@ -68,6 +70,15 @@ class MemoryGraph:
         self.adj: dict[str, list[tuple[str, str, float]]] = {}
         self._bm25 = None
         self._ids: list[str] = []
+        from .docindex import DocIndex
+
+        self.embedder = DocIndex.of(cfg.data_dir).embedder
+        self._vectors: dict[str, object] = {}
+        self._vector_path = DocIndex.of(cfg.data_dir).dir / "memory_vectors.npz"
+        self._vectors_loaded = False
+        self._vector_lock = threading.Lock()
+        self._embedding = False
+        self._vector_generation = 0
         self.fired: dict | None = None  # the last recall, for the UI to replay as neurons firing
         self.fire_seq = 0
 
@@ -98,6 +109,8 @@ class MemoryGraph:
             self.edges.append((a, b, kind))
 
     def _build(self) -> None:
+        with self._vector_lock:
+            self._vector_generation += 1
         self.nodes, self.edges = {}, []
         learner = self.learner.data.get("courses", {})
         course_names = {c["slug"]: c["name"] for c in self.materials.courses()}
@@ -194,6 +207,77 @@ class MemoryGraph:
             self.adj[b].append((a, k, W[k]))
         self._ids = list(self.nodes)
         self._bm25 = BM25([self.nodes[i]["text"] for i in self._ids]) if self._ids else None
+        with self._vector_lock:
+            texts = {n["text"] for n in self.nodes.values() if n["type"] != "course"}
+            self._vectors = {t: v for t, v in self._vectors.items() if t in texts}
+
+    def _vector_key(self, text: str) -> str:
+        return hashlib.sha1(f"{self.embedder.ID}\n{text}".encode()).hexdigest()
+
+    def _load_vectors(self) -> None:
+        """Once per run: take the saved vectors, so a restart only embeds what is new. Call with the lock held."""
+        if self._vectors_loaded:
+            return
+        self._vectors_loaded = True
+        import numpy as np
+
+        try:
+            with np.load(self._vector_path) as z:
+                saved = dict(zip(z["keys"].tolist(), z["vectors"].astype("float32")))
+        except (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile):
+            return  # none yet, or unreadable: made again
+        for n in self.nodes.values():
+            if n["type"] != "course" and (v := saved.get(self._vector_key(n["text"]))) is not None:
+                self._vectors.setdefault(n["text"], v)
+
+    def _save_vectors(self) -> None:
+        """Only vectors of memories that still exist are kept, and no text. Call with the lock held."""
+        import numpy as np
+
+        self._vector_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self._vector_path.with_name(".memory_vectors.tmp.npz")
+        np.savez(tmp, keys=np.array([self._vector_key(t) for t in self._vectors]),
+                 vectors=np.array(list(self._vectors.values()), dtype="float16"))
+        os.replace(tmp, self._vector_path)
+
+    def _embed(self, texts: list[str], generation: int) -> None:
+        try:
+            vectors = self.embedder.passages([" ".join(t.split()) for t in texts])
+            with self._vector_lock:
+                if generation == self._vector_generation:
+                    self._vectors.update(zip(texts, vectors))
+                    self._save_vectors()
+        except Exception as e:
+            print(f"Memory semantic index: {e}")
+        finally:
+            with self._vector_lock:
+                self._embedding = False
+
+    def _semantic(self, query: str, ids: list[str]) -> list[str]:
+        if not self.embedder.ready() or not ids:
+            return []
+        with self._vector_lock:
+            self._load_vectors()
+            missing = list(dict.fromkeys(self.nodes[n]["text"] for n in ids if self.nodes[n]["text"] not in self._vectors))
+            start = bool(missing) and not self._embedding
+            if start:
+                self._embedding = True
+            generation = self._vector_generation
+        if start:
+            if len(missing) > 24:
+                threading.Thread(target=self._embed, args=(missing, generation), daemon=True).start()
+            else:
+                self._embed(missing, generation)
+        with self._vector_lock:
+            available = [(n, self._vectors[self.nodes[n]["text"]]) for n in ids if self.nodes[n]["text"] in self._vectors]
+        if not available:
+            return []
+        try:
+            q = self.embedder.queries([query])[0]
+            return [n for n, _ in sorted(available, key=lambda item: -float(item[1] @ q))[:50]]
+        except Exception as e:
+            print(f"Memory semantic search: {e}")
+            return []
 
     # -------------------------------------------------------------- retrieval
     def seeds(self, query: str, course: str | None = None, k: int = 12, types=None) -> dict[str, float]:
@@ -212,6 +296,19 @@ class MemoryGraph:
                 if course and (course in (n.get("courses") or []) or n.get("course") == course or course in (n.get("per_course") or {})):
                     s *= 1.25
                 scores[nid] = s
+        ids = [nid for nid in self._ids if self.nodes[nid]["type"] != "course" and
+               (not types or self.nodes[nid]["type"] in types)]
+        meaning = self._semantic(query, ids)
+        if meaning:
+            combined: dict[str, float] = defaultdict(float)
+            for ranking in (sorted(scores, key=scores.get, reverse=True)[:50], meaning):
+                for rank, nid in enumerate(ranking):
+                    combined[nid] += 1 / (61 + rank)
+            for nid in combined:
+                n = self.nodes[nid]
+                if course and (course in (n.get("courses") or []) or n.get("course") == course or course in (n.get("per_course") or {})):
+                    combined[nid] *= 1.25
+            scores = combined
         top = sorted(scores.items(), key=lambda x: -x[1])[:k]
         mx = top[0][1] if top else 1
         return {nid: s / mx for nid, s in top}

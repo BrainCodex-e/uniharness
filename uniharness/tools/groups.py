@@ -36,7 +36,7 @@ GROUPS: dict[str, dict] = {
         "about": "traced ray diagrams for lenses, mirrors and refraction (draw_optics)",
         "tools": ["draw_optics"],
         "skills": [],
-        "triggers": r"\b(lens|lenses|mirror|ray diagram|refract\w*|focal|optic\w*|snell|magnification|aperture|telescope|microscope)\b|עדשה|עדשות|מראה קעורה|מראה קמורה|מראה מישורית|אופטיקה|שבירת אור|מקדם שבירה|מוקד",
+        "triggers": r"\b(lens|lenses|mirror|rays?|ray diagram|refract\w*|focal|optic\w*|snell|magnification|aperture|telescope|microscope)\b|עדשה|עדשות|מראה קעורה|מראה קמורה|מראה מישורית|אופטיקה|שבירת אור|מקדם שבירה|מוקד|קרני אור|קרן אור",
         "prompt": '# Ray diagrams\n- **Ray diagrams** (`draw_optics`): for any geometric-optics question (lenses, mirrors, refraction at surfaces, stops, multi-element systems), draw the real traced diagram instead of describing one. It returns the computed image positions and magnifications, so check them against your own calculation. To make the learner predict, draw with `show_image: false` and ask a question card first. The learner can sketch setups too: the drawing pad has optics stamps (lens, mirror, axis, rays, F).',
     },
     "slides": {

@@ -52,6 +52,7 @@ def pdf(*pages: str) -> bytes:
 @pytest.fixture
 def cfg(tmp_path, monkeypatch):
     monkeypatch.setenv("UNIHARNESS_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("UNIHARNESS_MODELS", str(tmp_path / "models"))
     c = Config()
     c.ensure_dirs()
     return c
@@ -151,6 +152,11 @@ def test_picture_pages_are_described_once_and_then_found(mats, cfg):
     hit = mats.search("lensmaker", "optics")[0]
     assert hit["page"] == 1 and "lensmaker" in mats.read("optics", hit["file"], "1")[0]
     assert ix.status(files)["pictures"] == 1  # only what's missing is left to do
+    mats.index.describe(FakeLLM([], structured_script=[{"pages": [{"page": 2, "text": "A telescope."}]}]), files)
+    after = DocIndex(ix.data)  # a restart: nothing is left, so the model is never called again
+    nobody = FakeLLM([])
+    assert after.describe(nobody, files)["described"] == 0 and nobody.structured_calls == []
+    assert "telescope" in after.search(after.chunks(files), "telescope")[0]["text"]
 
 
 def test_library_index_endpoints(cfg, monkeypatch):

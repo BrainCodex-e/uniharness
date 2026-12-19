@@ -6,3 +6,7 @@ __pycache__/
 data/
 # Obsidian vault settings (created when a folder is opened in Obsidian)
 .obsidian/
+# personal notes, and local secrets
+UniHarness Vault/
+.env
+.env.*

@@ -89,6 +89,20 @@ def test_draw_optics_tool(tmp_path):
     assert bad.is_error
 
 
+def test_distance_labels_and_hidden_image():
+    import matplotlib.pyplot as plt
+
+    spec = {"elements": [{"type": "lens", "x": 0, "f": 10}], "object": {"x": -30, "h": 3}, "units": "cm"}
+    fig, _ = o.draw(spec)
+    labels = [t.get_text() for t in fig.axes[0].texts]
+    assert "u = 30 cm" in labels and "v = 15 cm" in labels
+    plt.close(fig)
+    fig, _ = o.draw({**spec, "show_image": False})
+    labels = [t.get_text() for t in fig.axes[0].texts]
+    assert "u = 30 cm" in labels and not any(t.startswith("v =") for t in labels)
+    plt.close(fig)
+
+
 def test_optics_importable_in_run_python(tmp_path):
     from types import SimpleNamespace
 

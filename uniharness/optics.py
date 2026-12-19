@@ -387,6 +387,18 @@ def draw(spec: dict, path: str | None = None):
                 ax.text(im["x"], im["y"] + ymax * 0.06, name, ha="center", fontsize=9.5, color=col)
             else:
                 arrow(im["x"], im["y"], col, ls="-" if im["real"] else "--", txt=name)
+    # Distances are geometric lengths; signed conventions differ between courses.
+    if len(elems) == 1 and elems[0]["type"] in ("lens", "mirror") and not obj.get("at_infinity"):
+        x = elems[0]["x"]
+        distances = [("u", obj["x"], -0.72)]
+        if spec.get("show_image", True) and imaging.final and imaging.final not in far:
+            distances.append(("v", imaging.final["x"], -0.87))
+        for label, end, level in distances:
+            y = ymax * level
+            ax.annotate("", xy=(x, y), xytext=(end, y),
+                        arrowprops=dict(arrowstyle="<->", color="#475569", lw=1))
+            ax.text((x + end) / 2, y, f"{label} = {abs(x - end):.3g}{units}",
+                    ha="center", va="bottom", fontsize=9, color="#334155")
     for nt in spec.get("notes") or []:
         ax.text(float(nt["x"]), float(nt["y"]), nt["text"], fontsize=9.5, color="#b91c1c",
                 bbox=dict(boxstyle="round,pad=0.25", fc="#fff7ed", ec="#fdba74"))
@@ -403,7 +415,7 @@ def draw(spec: dict, path: str | None = None):
     if names:
         from matplotlib.lines import Line2D
 
-        ax.legend([Line2D([0], [0], color=c, lw=2) for c in names.values()], list(names), loc="lower left", fontsize=8.5, framealpha=0.85)
+        ax.legend([Line2D([0], [0], color=c, lw=2) for c in names.values()], list(names), loc="upper right", fontsize=8.5, framealpha=0.85)
     ax.set_xlim(xmin, xmax)
     ax.set_ylim(-ymax, ymax)
     ax.set_xlabel(f"x{f' ({units.strip()})' if units else ''}  →  light travels left to right", fontsize=9, color="#475569")

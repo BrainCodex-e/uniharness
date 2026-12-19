@@ -87,6 +87,7 @@ def test_triggered_is_quiet_on_small_talk():
     assert G.triggered("hi, how are you?") == set()
     assert G.triggered("") == set()
     assert "optics" in G.triggered("Where is the image for a converging lens?")
+    assert "optics" in G.triggered("draw the rays")
     assert "web" in G.triggered("look at https://example.org/notes")
 
 

@@ -58,7 +58,8 @@ It doesn't read everything. For each question it searches page by page and opens
 
 - **By words:** always on. Finds exact terms, names and symbols.
 - **By meaning:** finds the right page when you use other words or another language (ask in Hebrew, find the English slide). Install with `pip install -e '.[semantic]'`, then press the button in 📚 Library to download the model once (135 MB). It runs on your computer.
-- **Picture pages:** slides whose equations are images have almost no text to search. **Describe picture pages** in the Library has your background agent look at each one once and write down what it shows. This uses your plan, so it only runs when you ask.
+- **Memory by meaning:** the same optional model also helps find relevant memories across subjects. It combines word and semantic matches, favors the current subject, then follows existing memory links. New memories may be indexed in the background; word search remains available while indexing or if the model is unavailable. Each memory is embedded once and kept in `data/index/memory_vectors.npz`.
+- **Picture pages:** slides whose equations are images have almost no text to search. **Describe picture pages** in the Library has your background agent look at each one once and write down what it shows. This uses your plan, so it only runs when you ask, and a page is never read twice: the text is kept in `data/index/described.json`.
 
 In 🧠, the **Light size** and **Glow** sliders control how the 3D view looks.
 

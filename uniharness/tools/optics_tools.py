@@ -55,7 +55,7 @@ TOOLS = [
         "surface 'interface' (n1 left, n2 right, R), 'aperture' (stop of half-height h), 'screen'. Object: {x, h} (an arrow), or "
         "{at_infinity: true, angle_deg} (a beam). rays: 'principal' (parallel, chief, focal: the textbook three), 'fan', "
         "'marginal', 'all' or 'none'. Images (intermediate and final, real solid / virtual dashed with back-extended rays) and "
-        "F, F′, C are marked. Set show_image false to ask the learner to predict where the image forms first; you still get "
+        "F, F′, C are marked. Single lenses and mirrors also show u and v as unsigned distances; explain the course's sign convention. Set show_image false to ask the learner to predict where the image forms first; you still get "
         "the numbers. notes: [{x, y, text}] for callouts. Use it whenever you would otherwise describe a ray diagram in words.",
         obj(
             {

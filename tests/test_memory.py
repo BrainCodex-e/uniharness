@@ -12,6 +12,7 @@ from uniharness.tools.brain_tools import t_node, t_search
 @pytest.fixture
 def cfg(tmp_path, monkeypatch):
     monkeypatch.setenv("UNIHARNESS_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("UNIHARNESS_MODELS", str(tmp_path / "models"))
     c = Config()
     c.ensure_dirs()
     return c
@@ -80,6 +81,62 @@ def test_cache_rebuilds_only_when_memory_changes(world):
     a.brain.merge({"propositions": [P("d", "Characteristic functions are Fourier transforms of PDFs.", ["characteristic function"])]}, "probability", None)
     m.ensure()
     assert m._sig != sig and m.export()["counts"]["fact"] == 4
+
+
+def test_hybrid_memory_finds_another_language_and_refreshes(world):
+    from test_docindex import Meaning
+
+    a, _ = world
+    a.brain.merge({"propositions": [P("lens", "A lens focuses rays of light.", ["lens"])]}, "optics", None)
+    m = a.memory.ensure()
+    m.embedder = Meaning()
+    result = m.retrieve("עדשה", "optics")
+    assert any("lens focuses" in m.nodes[n]["text"] for n in result["fact"])
+    old = "A lens focuses rays of light."
+    assert old in m._vectors
+    nid = next(n for n, v in a.brain.nodes.items() if v["statement"] == old)
+    a.brain.delete_node(nid)
+    m.ensure()
+    assert old not in m._vectors
+
+
+def test_memory_vectors_are_kept_in_a_local_file(world, cfg):
+    from test_docindex import Meaning
+
+    from uniharness.memory import MemoryGraph
+
+    a, _ = world
+
+    def restart():
+        m = MemoryGraph(cfg, a.brain, a.learner, a.materials)
+        m.embedder = Meaning()
+        m.ensure()
+        m.seeds("עדשה")
+        return m
+
+    first = restart()
+    path = cfg.data_dir / "index" / "memory_vectors.npz"
+    assert len(first.embedder.seen) > 1 and path.is_file()
+    again = restart()
+    assert again.embedder.seen == ["עדשה"] and again._vectors.keys() == first._vectors.keys()  # only the question
+    a.brain.merge({"propositions": [P("tide", "The Moon raises tides.", ["tide"])]}, "optics", None)
+    assert "The Moon raises tides." in restart().embedder.seen and len(restart().embedder.seen) == 1
+    path.write_bytes(b"damaged")
+    assert len(restart().embedder.seen) > 1  # made again, no crash
+
+
+def test_hybrid_memory_falls_back_when_embedding_fails(world):
+    from test_docindex import Meaning
+
+    class Broken(Meaning):
+        def passages(self, texts):
+            raise RuntimeError("embedding failed")
+
+    a, _ = world
+    m = a.memory.ensure()
+    m.embedder = Broken()
+    assert m.seeds("convolution", "probability")
+    assert not m._vectors
 
 
 def test_plan_maps_teach_memory_prerequisites(cfg):
