@@ -578,7 +578,8 @@ class Agent:
             yield from self._reply()
         finally:
             seen = s.context.get("model") if s.context.get("at", 0) >= t0 else None  # what the agent reported for this reply
-            who["model"] = seen or s.model or B.configured_model(self.llm) or ""
+            model = seen or s.model or B.configured_model(self.llm) or ""
+            who["model"] = "" if model == kind else model  # an agent that doesn't say which model it ran: don't pass its name off as one
             for i in range(n, len(s.messages)):
                 if s.messages[i]["role"] == "assistant":
                     s.by[str(i)] = who

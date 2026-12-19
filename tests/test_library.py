@@ -167,3 +167,15 @@ def test_agents_page_names_types_and_use(lab):
     _, c, *_ = lab
     d = c.get("/api/library/agents").json()
     assert {a["label"] for a in d["agents"]} >= {"Claude Code", "Codex", "Gemini CLI"} and all(a["type"] and "used_in" in a for a in d["agents"])
+
+
+@pytest.mark.parametrize("reported,shown", [("codex", ""), ("gpt-x", "gpt-x")])
+def test_agent_name_is_never_shown_as_the_model(lab, monkeypatch, reported, shown):
+    """Agents that don't report a model fall back to their own name internally; the learner should not see that as a model."""
+    from uniharness import backends as B
+    cfg, *_ = lab
+    monkeypatch.setattr(B, "backend_kind", lambda llm: "codex")
+    c = TestClient(create_app(cfg, lambda: FakeLLM([[{"type": "text", "text": "Hi."}]], model=reported)))
+    sid = c.post("/api/sessions").json()["state"]["id"]
+    c.post(f"/api/sessions/{sid}/chat", data={"text": "hello"})
+    assert c.get(f"/api/sessions/{sid}").json()["transcript"][-1]["by"]["model"] == shown

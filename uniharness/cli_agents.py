@@ -382,7 +382,7 @@ class CLIAgentBackend:
             proc.wait()
             rec.finish_thinking()
             win = state.get("context_window") or (codex_context_window(model or self._model_arg) if self.kind == "codex" else None)
-            rec.session.set_context(sent_tokens, win, model or self._model_arg or self.model, True)
+            rec.session.set_context(sent_tokens, win, model or self._model_arg or (codex_default_model() if self.kind == "codex" else None) or self.model, True)
             if state.get("error") or (proc.returncode != 0 and not rec.session.messages[-1]["role"] == "assistant"):
                 detail = state.get("error") or state.get("last_warning") or "\n".join(stderr_tail[-8:]) or f"exit code {proc.returncode}"
                 events.put({"type": "error", "message": explain_error(detail, self.preset.label, self.preset.login_hint)})
