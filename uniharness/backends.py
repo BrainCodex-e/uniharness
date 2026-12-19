@@ -185,8 +185,10 @@ def make_backend(cfg, s: dict | None = None, kind: str | None = None, model: str
 
         brain_model = s.get("brain_model") or "sonnet"
         w = s.get("web") or {}
-        return SubscriptionBackend(model, brain_model, os.environ.get("UNIHARNESS_CLAUDE_CLI"),
+        b = SubscriptionBackend(model, brain_model, os.environ.get("UNIHARNESS_CLAUDE_CLI"),
                                    native_web=bool(w.get("enabled", True) and w.get("native", True)))
+        b.small_model = cfg.small_model  # for easy background work, e.g. describing slides
+        return b
     if kind in ("codex", "gemini", "custom"):
         from .cli_agents import CLIAgentBackend
 

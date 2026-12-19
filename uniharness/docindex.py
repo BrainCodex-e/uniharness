@@ -13,6 +13,7 @@ or while it is still working through new files, search uses words alone.
 from __future__ import annotations
 
 import base64
+import copy
 import hashlib
 import io
 import os
@@ -232,7 +233,10 @@ class DocIndex:
                 if text.strip() or d:
                     full = text + (f"\n[What the page shows] {d}" if d else "")
                     out.append({"course": f.get("course"), "file": f["file"], "page": i + 1, "text": full,
-                                "find": f"{Path(f['file']).stem}\n{d}\n{text}"})
+                                "find": f"{Path(f['file']).stem}\n{d}\n{text}",  # for the word search
+                                # for meaning: the text and the description apart, so neither waters down the other. No file name:
+                                # the model would favour pages whose title is merely in the question's language.
+                                "mean": [x for x in (text.strip(), d) if x]})
         return out
 
     # --- meaning
@@ -256,7 +260,7 @@ class DocIndex:
 
         with self._vec_lock:
             have = self._load_vectors()
-            todo = list({self._key(c["find"]): c["find"] for c in chunks if self._key(c["find"]) not in have}.items())
+            todo = list({self._key(x): x for c in chunks for x in c["mean"] if self._key(x) not in have}.items())
             for a in range(0, len(todo), 64):
                 part = todo[a:a + 64]
                 have.update(zip([k for k, _ in part], self.embedder.passages([" ".join(t.split()) for _, t in part])))
@@ -270,7 +274,7 @@ class DocIndex:
         if not self.embedder.ready():
             return len(chunks)
         have = self._load_vectors()
-        return sum(self._key(c["find"]) not in have for c in chunks)
+        return sum(any(self._key(x) not in have for x in c["mean"]) for c in chunks)
 
     def embed_soon(self, chunks: list[dict]) -> None:
         """Embed in the background; one run at a time."""
@@ -301,7 +305,7 @@ class DocIndex:
                 else:
                     self.embed(chunks)
                     q, have = self.embedder.queries([query])[0], self._load_vectors()
-                    near = [float(have[self._key(c["find"])] @ q) for c in chunks]
+                    near = [max(float(have[self._key(x)] @ q) for x in c["mean"]) for c in chunks]
                     ranks.append(sorted(range(len(chunks)), key=lambda i: -near[i]))
             except Exception as e:
                 print(f"Search by meaning failed, using words: {e}")
@@ -310,7 +314,7 @@ class DocIndex:
             for place, i in enumerate(r[:50]):
                 score[i] = score.get(i, 0) + 1 / (60 + place + 1)
         best = sorted(score, key=lambda i: -score[i])[:k]
-        return [{**{x: v for x, v in chunks[i].items() if x != "find"}, "score": round(100 * score[i], 2)} for i in best]
+        return [{**{x: v for x, v in chunks[i].items() if x not in ("find", "mean")}, "score": round(100 * score[i], 2)} for i in best]
 
     # --- describing picture-heavy pages
     def sparse_pages(self, path: Path) -> list[int]:
@@ -337,6 +341,10 @@ class DocIndex:
         return out
 
     def describe(self, llm, files: list[dict], jobs=None, jid: str | None = None) -> dict:
+        small = getattr(llm, "small_model", None)
+        if small and hasattr(llm, "brain_model"):  # reading slides is easy: the small model does it well for much less
+            llm = copy.copy(llm)
+            llm.brain_model = small
         work, done, failed, error = self.to_describe(files), 0, 0, ""
         total = sum(len(p) for _, p in work)
 

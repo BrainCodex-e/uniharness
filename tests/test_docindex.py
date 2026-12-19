@@ -192,3 +192,28 @@ def test_opening_the_library_and_starting_the_app_prepare_search(cfg, mats, monk
     (cfg.courses_dir / "optics" / "materials" / "c.md").write_text("The tide follows the Moon.")
     mats.prepare_all()
     assert wait(lambda: ix.missing(ix.chunks(mats.all_files("optics"))) == 0)
+
+
+def test_hebrew_titles_do_not_pull_in_hebrew_questions(mats, cfg):
+    """Titles count in the word search only; a description gets its own vector."""
+    ix = mats.index
+    ix.embedder = Meaning()
+    (cfg.courses_dir / "optics" / "materials" / "עדשה.md").write_text("Iron and wet air.")
+    mats.search("x", "optics")
+    assert ix.embedder.seen and not any("עדשה" in s for s in ix.embedder.seen)
+
+
+def test_describing_uses_the_small_model(mats, cfg):
+    (cfg.courses_dir / "optics" / "materials" / "s.pdf").write_bytes(pdf("Example"))
+    used = []
+
+    class L:
+        brain_model, small_model = "big", "small"
+
+        def structured(self, *a):
+            used.append(self.brain_model)
+            return {"pages": [{"page": 1, "text": "A lens."}]}
+
+    llm = L()
+    mats.index.describe(llm, mats.all_files("optics"))
+    assert used == ["small"] and llm.brain_model == "big"
