@@ -333,7 +333,7 @@ Change the location with `UNIHARNESS_DATA=/path/to/folder`. Point it at a synced
 
 ### Back up to Google Drive
 
-Your data is never committed to git, so turn on backups:
+Your data is never committed to git, so turn on backups (what's stored and sent where: [PRIVACY.md](PRIVACY.md)):
 
 1. Open **📚 Library → ☁ Backup** and click **Connect Google Drive**.
 2. Choose your Google account and allow access. If Google shows a checkbox for Drive files, tick it.
