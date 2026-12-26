@@ -331,11 +331,37 @@ data/
 
 Change the location with `UNIHARNESS_DATA=/path/to/folder`. Point it at a synced folder (Drive, Dropbox) to use the same data on two computers.
 
-**Backups:** `data/` is never committed to git. Open **📚 Library → ☁ Backup** and connect Google Drive to save it once a week while the app is open. UniHarness can only see the files it creates in your Drive, moves the previous backup to Drive's trash once the new one is safely there, and can encrypt backups with a passphrase first (if you lose it, nobody can open them). Sign-in tokens, API keys and agent settings are left out. **Restore** is on the same page, also on a new computer; what you had is kept in `data/before-restore-<date>/`.
+### Back up to Google Drive
 
-To back up to a folder instead: `scripts/backup.sh <folder or rclone remote>`.
+Your data is never committed to git, so turn on backups:
 
-If you publish your own copy, register a Google "Desktop app" client with the Drive API and the `drive.file` scope, and save its JSON as `~/.config/uniharness/google_client.json` (just you) or `uniharness/google_client.json` (everyone who uses your copy).
+1. Open **📚 Library → ☁ Backup** and click **Connect Google Drive**.
+2. Choose your Google account and allow access. If Google shows a checkbox for Drive files, tick it.
+3. Click **Back up now**.
+
+After that, UniHarness backs up once a week while it's open. If it was closed when a backup was due, it runs soon after you next open it.
+
+- **Where it goes:** a folder called `UniHarness backups` in your own Drive. UniHarness can only see files it created there.
+- **What's kept:** the newest backup. The previous one moves to Drive's trash once the new one is safely uploaded.
+- **What's left out:** sign-ins, API keys and agent settings. Connect those again on a new computer.
+- **Encryption (optional):** click **Encrypt with a passphrase** before you back up. Keep the passphrase somewhere safe: without it, nobody can open the backup.
+
+**To restore**, also on a new computer: connect the same Google account, click **Restore** next to the backup, then close UniHarness and start it again. What you had before is kept in `data/before-restore-<date>/`.
+
+To back up to a folder instead, run `scripts/backup.sh <folder>`.
+
+<details>
+<summary>The page says Google Drive isn't set up (for people who publish their own copy)</summary>
+
+This copy has no Google registration. Whoever publishes it does this once, for free:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/projectcreate), create a project and enable the **Google Drive API**.
+2. In **Google Auth Platform**, register the app as **External** and add only the `drive.file` scope.
+3. Fill in the home page and privacy policy under **Branding**, then click **Publish app** under **Audience**. In "Testing", Google disconnects users every 7 days.
+4. Under **Clients**, create a **Desktop app** client and download its JSON file.
+5. Save it as `~/.config/uniharness/google_client.json` to use it yourself, or as `uniharness/google_client.json` to include it for everyone who uses your copy. Restart UniHarness.
+
+</details>
 
 ## How it works
 
