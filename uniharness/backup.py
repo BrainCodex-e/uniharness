@@ -1,9 +1,9 @@
-"""Back up your data to your own Google Drive, once a day while the app is open, and bring it back.
+"""Back up your data to your own Google Drive, once a week while the app is open, and bring it back.
 
 - Google's narrowest Drive permission (drive.file): UniHarness only sees files it created itself.
 - Sign-in tokens, API keys and agent settings are never put in a backup (the same rule as scripts/backup.sh).
 - With a passphrase, the archive is encrypted on this computer before it's uploaded. The passphrase isn't stored;
-  the key made from it is, in data/backup.json, so that the daily backup can run by itself.
+  the key made from it is, in data/backup.json, so that the weekly backup can run by itself.
 - Restoring never overwrites: what you had is moved to data/before-restore-<date>/ at the next start.
 """
 
@@ -40,8 +40,8 @@ DRIVE_URL = "https://www.googleapis.com/drive/v3"
 UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3"
 SCOPE = "https://www.googleapis.com/auth/drive.file"
 FOLDER = "UniHarness backups"
-KEEP = 7
-DAY = 24 * 3600
+KEEP = 1  # the new backup replaces the previous one, which goes to Drive's trash
+EVERY = 7 * 24 * 3600
 CHUNK = 8 * 1024 * 1024  # Drive wants multiples of 256 KB
 
 SKIP = {"agent_work", "server.json", "settings.yaml", "backup.json", ".restore-tmp", ".restore-pending", ".restore-ready"}
@@ -386,7 +386,7 @@ class DriveBackup:
         return d
 
     def run(self) -> dict:
-        """One backup now. Older ones from this data folder are removed only after the new one is safely there."""
+        """One backup now. Older ones from this data folder go to Drive's trash only after the new one is safely there."""
         if not self.lock.acquire(blocking=False):
             raise BackupError("A backup or restore is already running.")
         self.doing = "Backing up…"
@@ -405,7 +405,7 @@ class DriveBackup:
                 size = out.stat().st_size
             self._save(last=time.time(), size=size, error=None)
             for f in [f for f in self.list() if f["here"]][KEEP:]:
-                self._call("DELETE", f"{DRIVE_URL}/files/{f['id']}", ok=(200, 204, 404))
+                self._call("PATCH", f"{DRIVE_URL}/files/{f['id']}", ok=(200, 404), json={"trashed": True})
             return {"ok": True, "size": size}
         except (BackupError, httpx.HTTPError, OSError, ValueError) as e:
             msg = str(e) if isinstance(e, BackupError) else "Couldn't reach Google Drive." if isinstance(e, httpx.HTTPError) else f"Backup failed: {e}"
@@ -418,7 +418,7 @@ class DriveBackup:
     def due(self) -> bool:
         s = self.state
         now = time.time()
-        return bool(s.get("refresh_token") and s.get("auto", True)) and now - (s.get("last") or 0) > DAY and now - (s.get("last_try") or 0) > 3600
+        return bool(s.get("refresh_token") and s.get("auto", True)) and now - (s.get("last") or 0) > EVERY and now - (s.get("last_try") or 0) > 3600
 
     def set_passphrase(self, text: str) -> None:
         if not text:
@@ -529,7 +529,7 @@ def register(app, cfg, *, managed: bool, own_page) -> DriveBackup:
             raise HTTPException(400, str(e))
         return {"ok": True}
 
-    def daily():
+    def weekly():
         time.sleep(60)  # let the app start first
         while True:
             try:
@@ -540,5 +540,5 @@ def register(app, cfg, *, managed: bool, own_page) -> DriveBackup:
             time.sleep(15 * 60)
 
     if managed:
-        threading.Thread(target=daily, daemon=True).start()
+        threading.Thread(target=weekly, daemon=True).start()
     return B

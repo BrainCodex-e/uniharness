@@ -257,7 +257,7 @@ async function libBackup(){
     return act("#bkNoRestore", () => bkApi("/cancel-restore", {}));
   }
   if (!s.connected){
-    el.innerHTML = `<h3>Back up to Google Drive</h3><p>Saves your subjects, sessions, memory and progress to your own Drive once a day while UniHarness is open. It can only see files it creates there. Sign-ins and API keys are never included.</p>
+    el.innerHTML = `<h3>Back up to Google Drive</h3><p>Saves your subjects, sessions, memory and progress to your own Drive once a week while UniHarness is open. Each backup replaces the previous one, which goes to Drive's trash. It can only see files it creates there. Sign-ins and API keys are never included.</p>
       ${s.available ? `<button class="btn primary" id="bkGo">${s.signing_in ? "Open Google's page again" : "Connect Google Drive"}</button>${s.signing_in ? ` <button class="btn" id="bkStop">Cancel</button><p class="muted" role="status">Finish in the tab that opened. This page updates by itself.</p>` : ""}`
         : `<p class="muted">Google Drive isn't set up in this copy of UniHarness yet. You can still back up to a folder with <code>scripts/backup.sh</code>.</p>`}
       ${s.signin_error || s.error ? `<p style="color:var(--bad)">${esc(s.signin_error || s.error)}</p>` : ""}`;
@@ -274,7 +274,7 @@ async function libBackup(){
     <p role="status">${s.doing ? esc(s.doing) : s.last ? `Last backup: ${new Date(s.last * 1000).toLocaleString()} · ${fmtSize(s.size)}` : "No backup yet."}</p>
     ${s.error && !s.doing ? `<p style="color:var(--bad)">The last backup failed: ${esc(s.error)}</p>` : ""}
     <div class="libbar"><button class="btn primary" id="bkRun" ${s.doing ? "disabled" : ""}>Back up now</button>
-      <label><input type="checkbox" id="bkAuto" ${s.auto ? "checked" : ""}> Every day while UniHarness is open</label></div>
+      <label><input type="checkbox" id="bkAuto" ${s.auto ? "checked" : ""}> Every week while UniHarness is open</label></div>
     <p>${s.encrypted ? "🔒 Encrypted with your passphrase before upload." : "Not encrypted: anyone who can open your Drive can read it."} <button class="lnkb" id="bkPass">${s.encrypted ? "Change passphrase" : "Encrypt with a passphrase"}</button>${s.encrypted ? ` <button class="lnkb" id="bkPlain">Stop encrypting</button>` : ""}</p>
     <h3>Backups in your Drive</h3><div id="bkList" class="muted">Loading…</div>
     <p><button class="lnkb" id="bkOff">Disconnect Google Drive</button></p>`;
@@ -282,7 +282,7 @@ async function libBackup(){
   $("#bkAuto").onchange = e => bkApi("/auto", { on:e.target.checked }).catch(x => toast("⚠ " + x.message));
   act("#bkPass", async () => { const t = await askPassphrase("Encrypt your backups", "You'll need this passphrase to restore on another computer. If you lose it, nobody can open these backups. Backups already in Drive don't change.", true); if (t) await bkApi("/passphrase", { text:t }); });
   act("#bkPlain", () => bkApi("/passphrase", { text:"" }));
-  act("#bkOff", async () => { if (await askChoice("Disconnect Google Drive?", "Daily backups stop. The backups already in your Drive stay there.", [["yes", "Disconnect", ""]])) await bkApi("/disconnect", {}); });
+  act("#bkOff", async () => { if (await askChoice("Disconnect Google Drive?", "Weekly backups stop. The backups already in your Drive stay there.", [["yes", "Disconnect", ""]])) await bkApi("/disconnect", {}); });
   try {
     const list = await bkApi("/list"); if (!here() || !$("#bkList")) return;
     $("#bkList").className = ""; $("#bkList").innerHTML = list.length ? `<table class="libt"><thead><tr><th>Date</th><th>Size</th><th>From</th><th></th></tr></thead><tbody>${list.map((b, i) => `<tr><td class="nm">${b.encrypted ? "🔒 " : ""}${new Date(b.created).toLocaleString()}</td><td>${fmtSize(b.size)}</td><td>${b.here ? "This computer" : "Another copy"}</td><td class="act"><button class="btn" data-bk="${i}">Restore</button></td></tr>`).join("")}</tbody></table>` : `<p class="muted">None yet.</p>`;

@@ -45,10 +45,13 @@ class FakeDrive:
             return J(self.add(json.loads(req.content), b""))
         if fid == "files":
             folders = "mimeType" in q["q"]
-            hits = [f for f in self.files.values() if ("mimeType" in f) == folders]
+            hits = [f for f in self.files.values() if ("mimeType" in f) == folders and not f.get("trashed")]
             return J({"files": sorted(hits, key=lambda f: f["createdTime"], reverse=True)})
         if fid not in self.files:
             return J({"error": {"message": "gone"}}, 404)
+        if req.method == "PATCH":
+            self.files[fid].update(json.loads(req.content))
+            return J(self.files[fid])
         if req.method == "DELETE":
             del self.files[fid]
             return httpx.Response(204)
@@ -165,6 +168,7 @@ def test_retention_only_touches_this_copy_and_only_after_success(tmp_path, b, dr
     for _ in range(K.KEEP + 2):
         b.run()
     assert [f["here"] for f in b.list()].count(True) == K.KEEP and len(other.list()) == K.KEEP + 1
+    assert sum(bool(f.get("trashed")) for f in drive.backups()) == 2  # recoverable, not deleted
     drive.corrupt = True
     before = {f["id"] for f in b.list()}
     with pytest.raises(K.BackupError, match="didn't match"):
@@ -179,13 +183,15 @@ def test_big_upload_goes_in_parts(b, drive, monkeypatch):
     assert len(drive.backups()[0]["body"]) > 64
 
 
-def test_daily_schedule_and_lost_access(b, drive):
+def test_weekly_schedule_and_lost_access(b, drive):
     assert not b.due()
     sign_in(b)
     assert b.due()
     b.run()
     assert not b.due()
-    b._save(last=time.time() - 2 * K.DAY)
+    b._save(last=time.time() - K.EVERY + 60, last_try=0)
+    assert not b.due()  # not a week yet
+    b._save(last=time.time() - 2 * K.EVERY, last_try=time.time())
     assert not b.due()  # tried within the hour
     b._save(last_try=0)
     assert b.due()
