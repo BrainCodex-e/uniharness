@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> None:
     st = B.agent_status(cfg, settings["agent"], settings)
     print(f"UniHarness running at {url}  ·  data in {cfg.data_dir}  ·  agent: {st['label']} ({st['plan']})")
     if not st["ready"]:
-        print(f"⚠  {st['label']}: {st['detail']}  (switch agents with the 🤖 button)")
+        print(f"⚠  {st['label']}: {st['detail']}  (the app will help you set it up)")
     if not args.no_browser:
         try:
             webbrowser.open(url)

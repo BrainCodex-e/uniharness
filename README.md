@@ -19,14 +19,15 @@ The teaching approach is inspired by [LearnHarness](https://github.com/amosblomq
 
 ## Quick start
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Claude Code first. It runs on your **Claude subscription** through Claude Code. **No API key needed.**
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first. UniHarness runs on an AI plan you already have (Claude, ChatGPT or Google). **No API key needed.**
 
 ```bash
 cd uniharness
 uv sync
-claude                     # one time: sign in with /login, then exit
 uv run uniharness          # opens http://localhost:8765
 ```
+
+The first time, a short setup helps you sign in and asks how you like to learn. Claude Code comes with the app. For ChatGPT, install Codex first (`npm install -g @openai/codex`). Sign-in happens on the provider's own page; UniHarness never sees your password.
 
 If the app says Claude Code isn't signed in (this can happen on macOS, where the login lives in the Keychain), make a long-lived token instead:
 
@@ -295,7 +296,7 @@ Add `probe: true` to the header to make the mode start with the probe phase. A f
 
 ## How you like to learn
 
-Click **⚙ How I like to learn** (or edit `data/profile.yaml`). Everything there goes into the agent's instructions on every message:
+Click **⚙ How I like to learn** for a short form, or edit every setting in `data/profile.yaml`. Everything there goes into the agent's instructions on every message:
 
 ```yaml
 language: English            # math always stays in LaTeX
