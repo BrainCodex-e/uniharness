@@ -331,7 +331,11 @@ data/
 
 Change the location with `UNIHARNESS_DATA=/path/to/folder`. Point it at a synced folder (Drive, Dropbox) to use the same data on two computers.
 
-**Backups:** `data/` is never committed to git, so back it up yourself. `scripts/backup.sh <folder or rclone remote>` saves a dated archive and keeps the newest 7. It leaves out saved sign-in tokens and agent settings.
+**Backups:** `data/` is never committed to git. Open **📚 Library → ☁ Backup** and connect Google Drive to save it once a day while the app is open. UniHarness can only see the files it creates in your Drive, keeps the newest 7, and can encrypt them with a passphrase first (if you lose it, nobody can open them). Sign-in tokens, API keys and agent settings are left out. **Restore** is on the same page, also on a new computer; what you had is kept in `data/before-restore-<date>/`.
+
+To back up to a folder instead: `scripts/backup.sh <folder or rclone remote>`.
+
+If you publish your own copy, register a Google "Desktop app" client with the Drive API and the `drive.file` scope, and save its JSON as `~/.config/uniharness/google_client.json` (just you) or `uniharness/google_client.json` (everyone who uses your copy).
 
 ## How it works
 

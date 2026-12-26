@@ -1067,6 +1067,10 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
         S.finish_setup(cfg)
         return {"ok": True}
 
+    from .backup import register as register_backup
+
+    register_backup(app, cfg, managed=managed, own_page=own_page)
+
     @app.post("/api/sessions/{sid}/agent")
     async def session_agent(sid: str, request: Request):
         """Change the agent for this conversation only. The new agent gets the whole conversation so far."""
