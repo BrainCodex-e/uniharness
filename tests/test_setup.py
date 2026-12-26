@@ -117,3 +117,19 @@ def test_profile_form_keeps_everything_else(text, section):
     assert new.count("#") >= text.count("#")  # comments survive
     assert set(after) == set(before) | {"language"}
     assert yaml.safe_load(S.update_profile(new, FORM)) == after
+
+
+def test_interview_drafts_but_never_saves(cfg):
+    llm = FakeLLM([], structured_script=[{"reply": "מה מפריע לך להתרכז?", "about_me": "אני לומד מדוגמאות.", "done": False}, {}] +
+                  [{"reply": "Ready.", "about_me": "Examples first.", "done": False}])
+    c = TestClient(create_app(cfg, lambda: llm, managed=True))
+    ask = lambda msgs, **kw: c.post("/api/setup/interview", json={"messages": msgs, **kw})  # noqa: E731
+    me = {"who": "me", "text": "דוגמאות"}
+    d = ask([{"who": "ai", "text": "?"}, me], degree="ביולוגיה", about_me="old text").json()
+    assert d == {"reply": "מה מפריע לך להתרכז?", "about_me": "אני לומד מדוגמאות.", "done": False}
+    assert "ביולוגיה" in llm.structured_calls[0] and "old text" in llm.structured_calls[0]
+    assert ask([me]).status_code == 400  # an empty answer from the AI is an error, not a blank bubble
+    assert ask([me] * S.MAX_ANSWERS).json()["done"] is True  # it can't go on forever
+    assert ask([]).status_code == 400
+    assert c.get("/api/setup").json()["profile"]["about_me"] == ""
+    assert c.post("/api/setup/interview", json={"messages": [me]}, headers={"origin": "https://evil.test"}).status_code == 403

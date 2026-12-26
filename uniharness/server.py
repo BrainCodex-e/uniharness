@@ -1047,6 +1047,16 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
             return {"ok": False, "error": str(e)[:300]}
         return {"ok": bool(reply), "error": "" if reply else "It didn't answer. Check that it's signed in, then try again."}
 
+    @app.post("/api/setup/interview")
+    def setup_interview(request: Request, body: dict):
+        """The short chat that helps you say how you like to learn, with the agent you connected."""
+        own_page(request)
+        messages = body.get("messages")
+        try:
+            return S.interview(llm(), messages if isinstance(messages, list) else [], body)
+        except Exception as e:
+            raise HTTPException(400, str(e)[:300] or "The AI didn't answer. Try again.")
+
     @app.put("/api/setup/profile")
     async def setup_profile(request: Request):
         own_page(request)

@@ -27,7 +27,7 @@ uv sync
 uv run uniharness          # opens http://localhost:8765
 ```
 
-The first time, a short setup helps you sign in and asks how you like to learn. Claude Code comes with the app. For ChatGPT, install Codex first (`npm install -g @openai/codex`). Sign-in happens on the provider's own page; UniHarness never sees your password.
+The first time, a short setup helps you sign in and asks how you like to learn. It's in English and Hebrew, and you can write your answers in any language. Not sure what to write? Click **✨ Help me write this** and the AI you connected asks a few short questions and drafts it for you. Claude Code comes with the app. For ChatGPT, install Codex first (`npm install -g @openai/codex`). Sign-in happens on the provider's own page; UniHarness never sees your password.
 
 If the app says Claude Code isn't signed in (this can happen on macOS, where the login lives in the Keychain), make a long-lived token instead:
 
