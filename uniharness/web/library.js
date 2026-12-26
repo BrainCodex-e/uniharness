@@ -11,7 +11,7 @@ const fmtDay = t => t ? new Date(t * 1000).toLocaleDateString(undefined, { day:"
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const agentText = x => [x.agent, x.model].filter(Boolean).join(" · ");
 const realSubjects = () => (((state.st || {}).courses) || []).filter(c => c.slug !== "general");
-const subjOpts = (first, sel = "") => `<option value="">${esc(first)}</option>` + [...realSubjects(), { slug:"general", name:"No subject" }].map(c => `<option value="${esc(c.slug)}" ${c.slug === sel ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+const subjOpts = (first, sel = "") => `<option value="">${esc(first)}</option>` + [...realSubjects(), { slug:"general", name:"No subject" }].map(c => `<option value="${esc(c.slug)}" ${c.slug === sel ? "selected" : ""}${ownOpt(c.slug)}>${esc(c.name)}</option>`).join("");
 
 function askChoice(title, sub, options){  // a small dialog: resolves to the chosen key, or null
   return new Promise(ok => {
@@ -75,7 +75,7 @@ async function libSubjects(o){
   const total = Object.values(o.sizes).reduce((a, b) => a + b, 0);
   $("#libBody").innerHTML = `<div class="lib2">
     <div class="libnav">
-      ${subs.map(s => `<button data-s="${esc(s.slug)}" class="${s.slug === LIB.subject ? "on" : ""}"><b>${esc(s.name)}</b><span>${plural(s.files + s.chat_files, "file")} · ${plural(s.facts, "fact")} · ${plural(s.sessions, "session")}</span></button>`).join("") || `<p class="muted">No subjects yet. You don't need one to study, but they keep files and memory together.</p>`}
+      ${subs.map(s => `<button data-s="${esc(s.slug)}" class="${s.slug === LIB.subject ? "on" : ""}"><b>${own(s.name)}</b><span>${plural(s.files + s.chat_files, "file")} · ${plural(s.facts, "fact")} · ${plural(s.sessions, "session")}</span></button>`).join("") || `<p class="muted">No subjects yet. You don't need one to study, but they keep files and memory together.</p>`}
       <button id="libNew" class="add">＋ New subject</button>
       <details class="libsizes"><summary>Stored on this computer: ${fmtSize(total)}</summary>${Object.entries(o.sizes).map(([k, v]) => `<div><span>${esc(k)}</span><span>${fmtSize(v)}</span></div>`).join("")}<code>${esc(o.data_dir)}</code></details>
     </div><div id="libSub"></div></div>`;
@@ -88,7 +88,7 @@ async function libSubjects(o){
   const mine = sess.filter(x => (x.course || "general") === s.slug);
   const readState = f => !f.readable ? `<span class="muted">not a text file</span>` : f.read === "yes" ? `<span style="color:var(--good)">✓ in memory</span> <span class="muted">${plural(f.facts, "fact")}</span>`
     : `<button class="lnkb" data-read="${esc(f.path)}">${f.read === "changed" ? "Changed: read again" : "Read into memory"}</button>`;
-  $("#libSub").innerHTML = `<div class="libh"><h3>${esc(s.name)}</h3>
+  $("#libSub").innerHTML = `<div class="libh"><h3>${own(s.name)}</h3>
       <button class="btn" id="lsStart">＋ New session here</button><button class="btn" id="lsUp">📎 Add files</button>${s.open ? "" : `<button class="btn" id="lsRen">Rename</button><button class="btn" id="lsDel">🗑 Delete</button>`}</div>
     <p class="muted">${s.open ? "Sessions you started without picking a subject, and anything saved from them." : `${plural(s.concepts, "concept")} tracked${s.due ? ` · ${s.due} due for review` : ""}${s.last ? ` · last studied ${fmtDay(s.last)}` : ""}`}</p>
     ${ix.pages || ix.pictures ? `<div class="libix"><span>🔎 ${ix.model === "ready" ? (ix.meaning < ix.pages ? `Preparing search: ${ix.meaning} of ${plural(ix.pages, "page")}` : `${plural(ix.pages, "page")} searchable by words and by meaning, in any language`) : `${plural(ix.pages, "page")} searchable by exact words`}${ix.described ? ` · ${ix.described} picture pages described` : ""}</span>
@@ -103,10 +103,10 @@ async function libSubjects(o){
     <p class="muted" style="margin:4px 0">${s.open ? "Only the chat they were attached in can use these." : "Every session in this subject can search these."} Add them to keep them if you delete the chat.</p>
     <table class="libt"><thead><tr><th>Name</th><th>Size</th><th>Attached</th><th>Chat</th><th></th></tr></thead><tbody>${chat.map(f => `<tr>
       <td class="nm"><a href="/api/library/file?subject=${encodeURIComponent(s.slug)}&path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener">📎 <bdi>${esc(f.name)}</bdi></a>${f.same_as ? `<div class="muted" style="font-size:12px">same content as <bdi>${esc(f.same_as)}</bdi></div>` : ""}</td>
-      <td>${fmtSize(f.size)}</td><td>${fmtDay(f.modified)}</td><td><a data-open="${esc(f.session)}">${mathTitle(f.title)}</a></td>
+      <td>${fmtSize(f.size)}</td><td>${fmtDay(f.modified)}</td><td><a data-open="${esc(f.session)}"><bdi>${mathTitle(f.title)}</bdi></a></td>
       <td class="act">${f.kept ? `<span class="muted">✓ added</span>` : `<button class="lnkb" data-keep="${esc(f.path)}">Add</button>`}</td></tr>`).join("")}</tbody></table>` : ""}
     <h4>Sessions <span class="n">${mine.length}</span></h4>
-    ${mine.length ? `<ul class="libl">${mine.slice(0, 30).map(x => `<li><a data-open="${esc(x.id)}">${mathTitle(x.title)}</a><span class="muted">${fmtDay(x.last_active)}${(x.agents || []).length ? " · " + esc(x.agents.map(agentText).join(", ")) : ""}</span></li>`).join("")}</ul>` : `<p class="muted">None yet.</p>`}
+    ${mine.length ? `<ul class="libl">${mine.slice(0, 30).map(x => `<li><a data-open="${esc(x.id)}"><bdi>${mathTitle(x.title)}</bdi></a><span class="muted">${fmtDay(x.last_active)}${(x.agents || []).length ? " · " + esc(x.agents.map(agentText).join(", ")) : ""}</span></li>`).join("")}</ul>` : `<p class="muted">None yet.</p>`}
     <h4>What you learned <span class="n">${s.facts}</span></h4>
     <button class="btn" id="lsMem">See and clean up these memories</button>`;
   const root = $("#libSub"), file = (action, path, more = {}) => libApi("/file", { action, subject:s.slug, path, ...more });
@@ -145,7 +145,7 @@ async function libSessions(){
   const q = (LIB.f.sq || "").toLowerCase(), list = all.filter(s => !q || `${s.title} ${name(s.course)} ${(s.agents || []).map(agentText).join(" ")}`.toLowerCase().includes(q));
   $("#libBody").innerHTML = `<div class="libbar"><input id="lqs" class="libin" placeholder="Find a session, subject or agent…" value="${esc(LIB.f.sq || "")}"><span class="muted" id="lsn"></span><button class="btn" id="lsdel" disabled>🗑 Delete</button></div>
     <table class="libt"><thead><tr><th><input type="checkbox" id="lall" aria-label="Select all"></th><th>Session</th><th>Subject</th><th>Agent and model</th><th>Messages</th><th>Facts</th><th>Last used</th><th>Size</th><th></th></tr></thead><tbody>
-    ${list.map(s => `<tr><td><input type="checkbox" data-id="${esc(s.id)}" data-facts="${s.facts}" aria-label="Select"></td><td class="nm"><a data-open="${esc(s.id)}">${mathTitle(s.title)}</a></td>
+    ${list.map(s => `<tr><td><input type="checkbox" data-id="${esc(s.id)}" data-facts="${s.facts}" aria-label="Select"></td><td class="nm"><a data-open="${esc(s.id)}"><bdi>${mathTitle(s.title)}</bdi></a></td>
       <td><select data-sub="${esc(s.id)}" aria-label="Subject">${subjOpts("No subject", s.course).replace(/<option value="general"[^]*?<\/option>/, "")}</select></td>
       <td>${(s.agents || []).map(x => `<div>${esc(agentText(x))}</div>`).join("") || `<span class="muted" title="Recorded from this version on">not recorded</span>`}</td>
       <td>${s.turns ?? "–"}</td><td>${s.facts}</td><td>${fmtDay(s.last_active)}</td><td>${fmtSize(s.size)}</td><td class="act"><button class="lnkb" data-ren="${esc(s.id)}" aria-label="Rename">✎</button></td></tr>`).join("")}</tbody></table>`;
@@ -181,7 +181,7 @@ async function libMemory(){
       <select id="lso" aria-label="Sort">${[["new","Newest first"],["old","Oldest first"],["weak","Weakest first"],["az","A to Z"]].map(([v, l]) => opt(v, l, f.sort)).join("")}</select></div>
     <div class="libbar"><label><input type="checkbox" id="lall"> Select all ${list.length}</label><span class="muted" id="lmn"></span><select id="lmv" aria-label="Move facts">${subjOpts("Move facts to…")}</select><button class="btn" id="lmdel" disabled>🗑 Delete selected</button></div>
     <div class="libmem">${list.slice(0, LIB.shown).map(m => `<div class="mrow"><input type="checkbox" data-id="${esc(m.id)}" ${LIB.sel.has(m.id) ? "checked" : ""} aria-label="Select"><div><div class="md">${renderMd(m.text)}</div>
-      <div class="meta"><span>${MTYPE[m.type]}</span>${m.status ? `<span style="color:${MCOL[m.status]}">${m.status}</span>` : ""}${m.subjects.map(s => `<span>${esc(cname(s))}</span>`).join("")}${m.origin ? `<span>from ${esc(m.origin)}</span>` : ""}${m.created ? `<span>${fmtDay(m.created)}</span>` : ""}<span>${plural(m.links, "link")}</span></div></div>
+      <div class="meta"><span>${MTYPE[m.type]}</span>${m.status ? `<span style="color:${MCOL[m.status]}">${m.status}</span>` : ""}${m.subjects.map(s => `<span>${own(cname(s))}</span>`).join("")}${m.origin ? `<span>from ${own(m.origin)}</span>` : ""}${m.created ? `<span>${fmtDay(m.created)}</span>` : ""}<span>${plural(m.links, "link")}</span></div></div>
       <button class="lnkb" data-see="${esc(m.id)}" title="See it in the brain">🧠</button><button class="lnkb" data-del="${esc(m.id)}" aria-label="Delete">🗑</button></div>`).join("") || `<p class="muted">Nothing matches.</p>`}</div>
     ${list.length > LIB.shown ? `<button class="btn" id="lmore">Show more (${list.length - LIB.shown})</button>` : ""}`;
   const upd = () => { $("#lmn").textContent = LIB.sel.size ? `${LIB.sel.size} selected` : ""; $("#lmdel").disabled = !LIB.sel.size; $("#lall").checked = list.length > 0 && LIB.sel.size === list.length; }; upd();

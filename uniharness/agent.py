@@ -347,7 +347,7 @@ class Agent:
                 s.parked.append({"text": rest, "t": datetime.now().strftime("%H:%M"), "done": False})
             return None, say("Parked 🅿️" if rest else "Usage: `/park <thought>`")
         if cmd == "break":
-            s.focus_started_at = time.time()
+            s.reset_focus()
             return None, say("Timer reset. Enjoy the break. Water, stretch, look at something far away. Type anything when you're back.")
         if cmd in ("finish", "submit"):
             if not self.exam_active():
@@ -384,6 +384,7 @@ class Agent:
         state {...} · error {message} · done {}
         """
         closed = False
+        self.session.touch_focus()
         try:
             yield from self._send(text, attachments or [], answer)
         except GeneratorExit:  # the browser went away mid-reply: still save, just don't talk to it

@@ -17,6 +17,10 @@ DELETED: set[str] = set()  # sessions deleted while the app runs: late backgroun
 _index_lock = threading.Lock()
 
 
+FOCUS_IDLE = 5 * 60  # no sign of you for longer than this: the focus timer pauses
+FOCUS_AWAY = 10 * 60  # away this long: that was a break, start from zero
+
+
 @dataclass
 class Session:
     id: str = field(default_factory=lambda: datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4])
@@ -55,7 +59,9 @@ class Session:
     thinking: dict = field(default_factory=dict)
     started_at: float = field(default_factory=time.time)
     last_active: float = field(default_factory=time.time)
-    focus_started_at: float = field(default_factory=time.time)  # for break reminders
+    # For break reminders: only time you were really here counts (see touch_focus).
+    focus_seconds: float = 0.0
+    focus_seen: float = field(default_factory=time.time)
     usage: dict = field(default_factory=lambda: Usage().to_dict())
     # Who wrote each reply: str(assistant message index) -> {"agent": label, "kind": backend key, "model": name}
     by: dict = field(default_factory=dict)
@@ -167,7 +173,23 @@ class Session:
                         "estimated": bool(estimated), "at": time.time()}
 
     def focus_minutes(self) -> int:
-        return int((time.time() - self.focus_started_at) / 60)
+        """Minutes of study since the last break. Zero once you've been away long enough for it to count as one."""
+        return 0 if time.time() - self.focus_seen >= FOCUS_AWAY else int(self.focus_seconds / 60)
+
+    def touch_focus(self) -> int:
+        """You're here (a message, or the page saw you reading). A short gap counts as study, a longer one is a pause,
+        and a long one was a break, so the count starts again."""
+        now = time.time()
+        gap = now - self.focus_seen
+        if gap >= FOCUS_AWAY:
+            self.focus_seconds = 0.0
+        elif 0 < gap <= FOCUS_IDLE:
+            self.focus_seconds += gap
+        self.focus_seen = now
+        return self.focus_minutes()
+
+    def reset_focus(self) -> None:
+        self.focus_seconds, self.focus_seen = 0.0, time.time()
 
     def ui_state(self, model: str) -> dict:
         u = Usage(**self.usage)

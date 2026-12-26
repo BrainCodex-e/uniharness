@@ -123,7 +123,7 @@ def t_end(args, ctx: ToolContext) -> ToolResult:
 
 
 def t_reset_focus(args, ctx: ToolContext) -> ToolResult:
-    ctx.session.focus_started_at = time.time()
+    ctx.session.reset_focus()
     return ToolResult("Focus timer reset.", summary="timer reset", state_changed=True)
 
 

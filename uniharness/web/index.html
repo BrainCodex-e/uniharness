@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/i18n.js"></script>
 <title>UniHarness</title>
 <link rel="stylesheet" href="/vendor/katex.min.css">
 <script src="/vendor/katex.min.js"></script>
@@ -30,7 +31,7 @@ body.focus .app{grid-template-columns:0 1fr}
 body.focus aside{visibility:hidden}
 
 /* ---------- sidebar ---------- */
-aside{border-right:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:16px 14px 24px;display:flex;flex-direction:column;gap:18px}
+aside{border-inline-end:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:16px 14px 24px;display:flex;flex-direction:column;gap:18px}
 .brand{display:flex;align-items:center;justify-content:space-between}
 .brand b{font-size:17px;letter-spacing:.2px}
 .brand b span{color:var(--accent)}
@@ -42,7 +43,7 @@ aside{border-right:1px solid var(--line);background:var(--panel);overflow-y:auto
 .sec h4 a{color:var(--accent);text-transform:none;letter-spacing:0;font-weight:500;cursor:pointer;font-size:12.5px}
 select{width:100%;font:inherit;font-size:14.5px;padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.mode{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 8px;text-align:left;font-size:13.5px;line-height:1.25}
+.mode{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 8px;text-align:start;font-size:13.5px;line-height:1.25}
 .mode small{display:block;color:var(--faint);font-size:10.5px;margin-top:3px;font-family:var(--mono)}
 .mode .mname{display:block;font-weight:550}
 .mode .mblurb{display:block;color:var(--muted);font-size:11.5px;line-height:1.3;margin-top:3px}
@@ -72,7 +73,7 @@ select{width:100%;font:inherit;font-size:14.5px;padding:7px 9px;border-radius:9p
 .hist li:hover .hm,.hist li.cur .hm{visibility:visible}
 #histFilter{border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--muted);font-size:11.5px;padding:1px 4px;max-width:130px;text-transform:none;letter-spacing:0}
 .hmenu{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:6px;min-width:180px;max-height:60vh;overflow:auto}
-.hmenu button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);padding:6px 8px;border-radius:7px;cursor:pointer;font:inherit;font-size:13.5px}
+.hmenu button{display:block;width:100%;text-align:start;border:0;background:none;color:var(--ink);padding:6px 8px;border-radius:7px;cursor:pointer;font:inherit;font-size:13.5px}
 .hmenu button:hover{background:var(--bg)}
 .agmenu button{display:flex;align-items:center;gap:8px}
 .agmenu button.on{background:var(--accent-soft);font-weight:600}
@@ -87,13 +88,13 @@ select{width:100%;font:inherit;font-size:14.5px;padding:7px 9px;border-radius:9p
 .agmenu input{flex:1}
 .agmenu .merow button.meset{display:inline-block;width:auto;flex:none;border:1px solid var(--line);padding:3px 9px;font-size:12.5px}
 .agmenu .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.agmenu .seg button{display:inline-block;width:auto;border-radius:0;padding:3px 8px;font-size:12.5px;border-left:1px solid var(--line)}
-.agmenu .seg button:first-child{border-left:0}
+.agmenu .seg button{display:inline-block;width:auto;border-radius:0;padding:3px 8px;font-size:12.5px;border-inline-start:1px solid var(--line)}
+.agmenu .seg button:first-child{border-inline-start:0}
 .agsfx{font-size:11px;opacity:.7}
 .agsfx.agmodel{display:inline-block;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 .agdiv{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--muted);font-size:12.5px}
 .agdiv::before,.agdiv::after{content:"";flex:1;border-top:1px dashed var(--line)}
-.cdlg .opt{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px 12px;margin:7px 0;cursor:pointer;font:inherit}
+.cdlg .opt{display:block;width:100%;text-align:start;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px 12px;margin:7px 0;cursor:pointer;font:inherit}
 .cdlg .opt:hover{border-color:var(--accent)} .cdlg .opt b{display:block;margin-bottom:2px} .cdlg .opt span{color:var(--muted);font-size:13px}
 .hist li:hover{background:var(--bg);color:var(--ink)}
 .hist li.cur{background:var(--accent-soft);color:var(--ink)}
@@ -113,25 +114,25 @@ main{display:flex;flex-direction:column;height:100vh;min-width:0}
 
 #scroll{flex:1;overflow-y:auto;padding:24px 20px 10px}
 .thread{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
-.msg.user{align-self:flex-end;background:var(--user);padding:10px 14px;border-radius:14px 14px 4px 14px;max-width:85%;white-space:pre-wrap;word-wrap:break-word}
+.msg.user{align-self:flex-end;background:var(--user);padding:10px 14px;border-radius:14px;border-end-end-radius:4px;max-width:85%;white-space:pre-wrap;word-wrap:break-word}
 .msg.user .att{font-size:12.5px;color:var(--muted);margin-top:4px}
 .msg.user.cmd{background:none;border:1px dashed var(--line);color:var(--muted);font-family:var(--mono);font-size:13.5px;padding:4px 10px}
 .msg.ai{align-self:stretch}
 .md p{margin:0 0 .7em} .md p:last-child{margin-bottom:0}
 .md strong{font-weight:650}
-.md ul,.md ol{margin:.3em 0 .8em;padding-left:1.4em}
+.md ul,.md ol{margin:.3em 0 .8em;padding-inline-start:1.4em}
 .md li{margin:.15em 0}
 .md h1,.md h2,.md h3{font-size:1.05em;margin:1em 0 .4em}
 .md code{font-family:var(--mono);font-size:.88em;background:var(--line);padding:1px 5px;border-radius:5px}
 .md pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto}
 .md pre code{background:none;padding:0}
 .md table{border-collapse:collapse;margin:.5em 0;font-size:.94em;display:block;overflow-x:auto}
-.md th,.md td{border:1px solid var(--line);padding:5px 9px;text-align:left}
+.md th,.md td{border:1px solid var(--line);padding:5px 9px;text-align:start}
 .md th{background:var(--panel)}
 .md blockquote{margin:.5em 0;padding-block:.2em;padding-inline:12px 0;border:0;border-inline-start:3px solid var(--accent);color:var(--muted)}
 .md em:only-child{color:var(--muted)}
 .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
-.md [dir=rtl]{text-align:right}
+.md [dir=rtl]{text-align:end}
 
 .tool{margin:8px 0;font-size:13px;color:var(--muted)}
 .quietrow{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0;font-size:12px;color:var(--faint)}
@@ -157,7 +158,7 @@ main{display:flex;flex-direction:column;height:100vh;min-width:0}
 .think summary:hover{color:var(--ink)}
 .think .thd{display:flex;align-items:center;gap:7px}
 .think .pdot{width:6px;height:6px;border-radius:50%;background:var(--faint);animation:bl 1.2s infinite}
-.think .tbody{font-size:13px;color:var(--muted);line-height:1.5;border-left:2px solid var(--line);padding-left:10px;margin-top:6px;max-height:22em;overflow:auto}
+.think .tbody{font-size:13px;color:var(--muted);line-height:1.5;border-inline-start:2px solid var(--line);padding-inline-start:10px;margin-top:6px;max-height:22em;overflow:auto}
 .think.live .tbody{max-height:7.5em;white-space:pre-wrap}
 .think .tbody.md p{margin:.35em 0}
 .think .tbody:empty{display:none}
@@ -199,7 +200,7 @@ textarea{width:100%;border:none;outline:none;resize:none;background:transparent;
 .qcard .qhead{font-size:12px;color:var(--accent);font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}
 .qcard .qprompt{font-size:16px;margin:4px 0 10px}
 .qopts{display:grid;gap:6px;margin:8px 0}
-.qopt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 11px;cursor:pointer;background:var(--bg);text-align:left;font:inherit;color:inherit}
+.qopt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 11px;cursor:pointer;background:var(--bg);text-align:start;font:inherit;color:inherit}
 .qopt:hover{border-color:var(--accent)}
 .qopt.sel{border-color:var(--accent);background:var(--accent-soft)}
 .qopt.right{border-color:var(--good);background:color-mix(in srgb, var(--good) 14%, var(--panel))}
@@ -227,16 +228,16 @@ textarea{width:100%;border:none;outline:none;resize:none;background:transparent;
 .pprog{border-color:var(--accent)}
 .ppool.over,.pprog.over{background:var(--accent-soft)}
 .pempty{font-size:13px;padding:24px 8px;text-align:center}
-.pblock{display:flex;align-items:center;justify-content:space-between;gap:6px;font-family:var(--mono);font-size:13px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:7px;padding:5px 6px 5px 9px;cursor:grab;white-space:pre;transition:margin-left .12s}
+.pblock{display:flex;align-items:center;justify-content:space-between;gap:6px;font-family:var(--mono);font-size:13px;background:var(--panel);border:1px solid var(--line);border-inline-start:4px solid var(--accent);border-radius:7px;padding:5px 6px 5px 9px;cursor:grab;white-space:pre;transition:margin-inline-start .12s}
 .pblock.dragging{opacity:.4}
 .pblock .pctl{display:none;gap:2px}
 .pprog .pblock:hover .pctl{display:flex}
 .qdone .pblock{cursor:default}.qdone .pblock .pctl{display:none!important}
 .pctl button{border:1px solid var(--line);background:var(--bg);border-radius:5px;font-size:11px;padding:1px 5px;color:var(--ink)}
-.pblock.st-ok{border-left-color:var(--good);background:color-mix(in srgb, var(--good) 10%, var(--panel))}
-.pblock.st-misplaced{border-left-color:var(--bad);background:color-mix(in srgb, var(--bad) 9%, var(--panel))}
-.pblock.st-indent{border-left-color:#d97706;background:color-mix(in srgb, #d97706 12%, var(--panel))}
-.pblock.st-distractor{border-left-color:#7c3aed;background:color-mix(in srgb, #7c3aed 10%, var(--panel));text-decoration:line-through}
+.pblock.st-ok{border-inline-start-color:var(--good);background:color-mix(in srgb, var(--good) 10%, var(--panel))}
+.pblock.st-misplaced{border-inline-start-color:var(--bad);background:color-mix(in srgb, var(--bad) 9%, var(--panel))}
+.pblock.st-indent{border-inline-start-color:#d97706;background:color-mix(in srgb, #d97706 12%, var(--panel))}
+.pblock.st-distractor{border-inline-start-color:#7c3aed;background:color-mix(in srgb, #7c3aed 10%, var(--panel));text-decoration:line-through}
 .ctnote{font-size:12.5px;margin-top:6px}
 .solve .givens{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
 .gchip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 10px;font-size:13px;cursor:pointer}
@@ -244,7 +245,7 @@ textarea{width:100%;border:none;outline:none;resize:none;background:transparent;
 .solve .find{font-size:13.5px;margin-bottom:8px}
 .steps{display:flex;flex-direction:column;gap:6px;margin:6px 0}
 .srow{display:grid;grid-template-columns:22px 1fr 30px auto auto auto;gap:6px;align-items:center}
-.srow .snum{color:var(--faint);font-size:12px;text-align:right}
+.srow .snum{color:var(--faint);font-size:12px;text-align:end}
 .srow .sstat{font-weight:700;font-size:16px;text-align:center;min-width:22px}
 .srow .sstat.s-new{font-size:10.5px;font-weight:600;border:1px solid #cbd5e1;border-radius:6px;padding:1px 3px;text-transform:uppercase;letter-spacing:.03em}
 .srow .sstuck{opacity:.35}.srow:hover .sstuck,.srow .sstuck:focus{opacity:1}
@@ -270,7 +271,7 @@ math-field.mfield:focus-within{border-color:var(--accent);outline:none}
 .wirow{display:grid;grid-template-columns:70px 1fr 82px;gap:8px;align-items:center;margin:4px 0}
 .wivar{padding:2px 6px;font-size:13px}
 .wivar.sel{border-color:var(--accent);background:var(--accent-soft)}
-.wival{font-size:12.5px;color:var(--muted);text-align:right}
+.wival{font-size:12.5px;color:var(--muted);text-align:end}
 .wicur{margin-top:10px;font-size:15px}
 .wiplot{width:100%;height:260px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .democard{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:12px 0;background:var(--panel)}
@@ -278,7 +279,7 @@ math-field.mfield:focus-within{border-color:var(--accent);outline:none}
 #labOv{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;flex-direction:column}
 #labOv.on{display:flex}
 #labOv .labhead{display:flex;gap:12px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
-#labOv .labhead .btn{margin-left:auto}
+#labOv .labhead .btn{margin-inline-start:auto}
 #labOv iframe{flex:1;border:0;width:100%}
 .democard.circuitcard iframe{background:var(--bg)}
 .democard iframe{width:100%;border:0;background:#fff;display:block;resize:vertical}
@@ -287,19 +288,19 @@ math-field.mfield:focus-within{border-color:var(--accent);outline:none}
 .angsw{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .angsw button{border:0;background:transparent;color:var(--muted);font:600 11.5px ui-monospace,monospace;padding:4px 8px;cursor:pointer}
 .angsw button.on{background:var(--accent);color:#fff}
-.chi .ang{font:600 10px ui-monospace,monospace;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-left:6px}
+.chi .ang{font:600 10px ui-monospace,monospace;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-inline-start:6px}
 
 /* ---------- right-to-left (Hebrew) ---------- */
 [dir=auto],[dir=rtl]{text-align:start;unicode-bidi:plaintext}
 .katex,.katex-display,code,pre,kbd,math-field,.mfield,.ctcode,.qrun,.fblank,#calcIn,.chi .cr,.chi .cs{direction:ltr;unicode-bidi:isolate}
 .katex-display{text-align:center}
-pre,.ctcode,.qrun{text-align:left}
-.md ul[dir=rtl],.md ol[dir=rtl]{padding-left:0;padding-right:1.4em}
-.msg.user[dir=rtl],.msg.user [dir=rtl]{text-align:right}
+pre,.ctcode,.qrun{text-align:start}
+.md ul[dir=rtl],.md ol[dir=rtl]{padding-inline-start:0;padding-inline-end:1.4em}
+.msg.user[dir=rtl],.msg.user [dir=rtl]{text-align:end}
 textarea[dir=auto],input[dir=auto]{unicode-bidi:plaintext}
 
 /* ---------- engineering calculator ---------- */
-#calcPanel{position:fixed;right:18px;bottom:18px;width:min(440px,94vw);max-height:78vh;display:none;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 44px rgba(0,0,0,.2);z-index:35}
+#calcPanel{position:fixed;inset-inline-end:18px;bottom:18px;width:min(440px,94vw);max-height:78vh;display:none;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 44px rgba(0,0,0,.2);z-index:35}
 body.calcopen #calcPanel{display:flex}
 #calcPanel .ch{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line)}
 .ctabs{display:flex;gap:4px}
@@ -318,7 +319,7 @@ body.calcopen #calcPanel{display:flex}
 .chi.err .cr{color:var(--bad);font-size:13px;font-weight:500}
 #calcVars{display:flex;flex-wrap:wrap;gap:4px}
 #calcVars span{border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:12px;cursor:pointer;font-family:var(--mono)}
-#calcVars span b{margin-left:4px;color:var(--faint);font-weight:400}
+#calcVars span b{margin-inline-start:4px;color:var(--faint);font-weight:400}
 .cin input{width:100%;font-family:var(--mono);font-size:15px;border:1.5px solid var(--accent);border-radius:10px;padding:8px 10px;background:var(--bg);color:var(--ink)}
 #calcLive{min-height:22px;font-size:13px;padding:3px 2px;display:flex;justify-content:space-between;gap:8px;align-items:center}
 #calcLive .lr{font-weight:600;font-variant-numeric:tabular-nums}
@@ -326,7 +327,7 @@ body.calcopen #calcPanel{display:flex}
 .ckeys button{border:1px solid var(--line);background:var(--bg);border-radius:7px;height:30px;font-size:13px;color:var(--ink);cursor:pointer;padding:0}
 .ckeys button:hover{border-color:var(--accent)}
 .ckeys button.u{color:var(--accent);font-weight:600}
-.band{display:inline-block;width:14px;height:34px;border-radius:3px;margin-right:3px;border:1px solid rgba(0,0,0,.25);vertical-align:middle}
+.band{display:inline-block;width:14px;height:34px;border-radius:3px;margin-inline-end:3px;border:1px solid rgba(0,0,0,.25);vertical-align:middle}
 .resbody{display:inline-flex;align-items:center;background:#e8d5b0;border-radius:10px;padding:4px 10px;margin:4px 0}
 .ser{border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin:5px 0}
 
@@ -339,10 +340,10 @@ body.calcopen #calcPanel{display:flex}
 .upcoming .ud.soon{color:var(--bad);font-weight:600}
 .upcoming .ub{height:4px;background:var(--line);border-radius:3px;margin-top:5px;overflow:hidden}
 .upcoming .ub i{display:block;height:100%;background:var(--accent)}
-.sec h4 span a{margin-left:0}
+.sec h4 span a{margin-inline-start:0}
 #mdlDlg{width:min(720px,96vw)}
 #phoneDlg{width:min(560px,94vw)}
-.steps-ol{padding-left:20px;line-height:1.6}
+.steps-ol{padding-inline-start:20px;line-height:1.6}
 .steps-ol code{font-size:12.5px}
 .mdltabs{display:flex;gap:4px;margin:10px 0}
 .mdltabs button{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:4px 10px;font-size:13px;color:var(--ink)}
@@ -379,7 +380,7 @@ body.exam .hintbtn,body.exam #sideBtn,body.exam .sstuck,body.exam #askAside{disp
 #title .katex,#hist .katex{font-size:1em}
 
 /* ---------- side questions, drawing, flashcards ---------- */
-#sidePanel{position:fixed;right:18px;bottom:96px;width:min(380px,92vw);max-height:60vh;display:none;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);z-index:30}
+#sidePanel{position:fixed;inset-inline-end:18px;bottom:96px;width:min(380px,92vw);max-height:60vh;display:none;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);z-index:30}
 body.sideopen #sidePanel{display:flex}
 #sidePanel .sh{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px}
 #sideList{overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px;font-size:14px}
@@ -392,10 +393,10 @@ body.sideopen #sidePanel{display:flex}
 #branchBar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13.5px}
 #branchBar[hidden]{display:none}
 #branchBar .bt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#branchPanel{position:fixed;right:18px;top:64px;width:min(400px,92vw);display:none;flex-direction:column;gap:8px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);z-index:30}
+#branchPanel{position:fixed;inset-inline-end:18px;top:64px;width:min(400px,92vw);display:none;flex-direction:column;gap:8px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);z-index:30}
 body.branchopen #branchPanel{display:flex}
 #branchPanel input{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;background:var(--bg);color:var(--ink)}
-#branchPanel .quote{font-size:12.5px;color:var(--muted);border-left:3px solid var(--line);padding-left:8px;max-height:4.5em;overflow:hidden}
+#branchPanel .quote{font-size:12.5px;color:var(--muted);border-inline-start:3px solid var(--line);padding-inline-start:8px;max-height:4.5em;overflow:hidden}
 .brdiv{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--muted);font-size:12.5px}
 .brdiv::before,.brdiv::after{content:"";flex:1;border-top:1px dashed var(--line)}
 .brdiv button{background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:inherit;font:inherit;cursor:pointer;max-width:70%;text-align:start}
@@ -416,13 +417,13 @@ body.exam #branchBtn,body.exam #branchHere{display:none!important}
 .fcard .back{border-top:1px dashed var(--line);margin-top:14px;padding-top:12px}
 .fcgrades{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .fcgrades button small{display:block;color:var(--muted);font-size:11px}
-.pracbar{position:absolute;right:14px;top:120px;z-index:4;display:none}
+.pracbar{position:absolute;inset-inline-end:14px;top:120px;z-index:4;display:none}
 
 /* ---------- plan map ---------- */
 .mainwrap{display:grid;grid-template-columns:1fr;min-height:0;flex:1}
 body.planopen .mainwrap{grid-template-columns:minmax(0,1fr) 400px}
 .chatcol{display:flex;flex-direction:column;min-height:0;min-width:0}
-#planPanel{display:none;border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:14px 14px 24px}
+#planPanel{display:none;border-inline-start:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:14px 14px 24px}
 body.planopen #planPanel{display:block}
 body.brain .mainwrap{display:none}
 .pp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
@@ -437,14 +438,14 @@ body.brain .mainwrap{display:none}
 #planSvg .pn.later{opacity:.5}
 #planSvg .pn:hover rect{stroke:var(--accent)}
 .pp-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted);margin:6px 0}
-.pp-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1.5px solid var(--line)}
+.pp-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px;vertical-align:-1px;border:1.5px solid var(--line)}
 .pp-node{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;font-size:14px}
 .pp-node h4{margin:0 0 4px;font-size:15px}
 .pp-node .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pp-hist{font-size:12px;color:var(--faint);margin-top:10px}
 .plancard{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px;margin:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .plancard b{font-weight:600}
-@media (max-width: 1100px){ body.planopen .mainwrap{grid-template-columns:1fr} body.planopen #planPanel{position:fixed;right:0;top:0;bottom:0;width:min(400px,92vw);z-index:15;box-shadow:-8px 0 30px rgba(0,0,0,.15)} }
+@media (max-width: 1100px){ body.planopen .mainwrap{grid-template-columns:1fr} body.planopen #planPanel{position:fixed;inset-inline-end:0;top:0;bottom:0;width:min(400px,92vw);z-index:15;box-shadow:-8px 0 30px rgba(0,0,0,.15)} }
 
 /* ---------- brain ---------- */
 #brainView{flex:1;display:none;min-height:0}
@@ -470,9 +471,9 @@ body:not(.b3d) .bkey{display:none}
 .bkey .row{display:flex;align-items:center;gap:9px;padding:3px 5px;border-radius:7px}
 .bkey .row.cl{cursor:pointer} .bkey .row.cl:hover{background:var(--bg)}
 .bkey .dot{width:12px;height:12px;border-radius:50%;flex:none;background:currentColor;box-shadow:0 0 0 2px #0b0d14, 0 0 7px currentColor}
-.bkey .n{margin-left:auto;color:var(--muted);font-size:12px}
+.bkey .n{margin-inline-start:auto;color:var(--muted);font-size:12px}
 .bkey .note{color:var(--muted);line-height:1.45;padding:2px 5px}
-.bkey .mg{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:6px;font-size:11px;padding:1px 6px;cursor:pointer;margin-left:6px}
+.bkey .mg{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:6px;font-size:11px;padding:1px 6px;cursor:pointer;margin-inline-start:6px}
 .bkey .mg:hover{color:var(--ink);border-color:var(--accent)}
 .cchips .cchip button{border:0;background:none;color:var(--muted);cursor:pointer;padding:0 0 0 4px;font-size:12px}
 .cchips .cchip button:hover{color:var(--bad)}
@@ -487,10 +488,10 @@ body:not(.b3d) .bkey{display:none}
 .btn.danger{border-color:var(--bad);color:var(--bad)}
 .bfire{position:absolute;left:50%;top:120px;transform:translateX(-50%);background:rgba(10,14,24,.8);color:#cfe9ff;border:1px solid #23304a;border-radius:99px;padding:5px 14px;font-size:13px;opacity:0;transition:opacity .6s;pointer-events:none;z-index:3;white-space:nowrap}
 .bfire.on{opacity:1}
-.undo{margin-left:10px;border:0;background:none;color:#7ee0d2;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline}
+.undo{margin-inline-start:10px;border:0;background:none;color:#7ee0d2;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline}
 .replyby{margin-top:8px;font-size:11.5px;color:var(--faint)}
 .hist li .ha{font-size:10.5px;color:var(--faint);flex:none;max-width:76px;overflow:hidden;text-overflow:ellipsis}
-.agsub{display:block;font-size:11.5px;color:var(--muted);padding-left:14px}
+.agsub{display:block;font-size:11.5px;color:var(--muted);padding-inline-start:14px}
 #libView{position:fixed;inset:0;z-index:45;background:var(--bg);display:none;flex-direction:column}
 body.lib #libView{display:flex}
 .libtop{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
@@ -500,24 +501,24 @@ body.lib #libView{display:flex}
 #libView .n{color:var(--faint);font-size:12px;font-weight:400}
 #libBody{flex:1;overflow:auto;padding:18px 24px 60px;width:100%;max-width:1280px;margin:0 auto}
 .lib2{display:grid;grid-template-columns:260px minmax(0,1fr);gap:26px}
-.libnav button{display:block;width:100%;text-align:left;border:1px solid transparent;background:none;color:var(--ink);font:inherit;border-radius:10px;padding:8px 11px;cursor:pointer;margin-bottom:2px}
+.libnav button{display:block;width:100%;text-align:start;border:1px solid transparent;background:none;color:var(--ink);font:inherit;border-radius:10px;padding:8px 11px;cursor:pointer;margin-bottom:2px}
 .libnav button:hover{background:var(--panel)} .libnav button.on{background:var(--panel);border-color:var(--accent)}
 .libnav b{display:block;font-weight:600;font-size:14.5px;overflow-wrap:anywhere} .libnav button span{font-size:12px;color:var(--muted)} .libnav .add{color:var(--accent)}
 .libsizes{margin-top:16px;font-size:12.5px;color:var(--muted)} .libsizes summary{cursor:pointer} .libsizes div{display:flex;justify-content:space-between;padding:2px 0} .libsizes code{font-size:11px;overflow-wrap:anywhere}
 .libh{display:flex;align-items:center;gap:8px;flex-wrap:wrap} .libh h3{margin:0;font-size:19px;flex:1;overflow-wrap:anywhere}
 #libBody h4{margin:22px 0 6px;font-size:14px}
-.libt{width:100%;border-collapse:collapse;font-size:13.5px} .libt th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:5px 8px;border-bottom:1px solid var(--line)}
+.libt{width:100%;border-collapse:collapse;font-size:13.5px} .libt th{text-align:start;font-weight:500;color:var(--muted);font-size:12px;padding:5px 8px;border-bottom:1px solid var(--line)}
 .libt td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle} .libt .nm{overflow-wrap:anywhere;min-width:180px} .libt a,.libl a{color:var(--ink);cursor:pointer;text-decoration:none} .libt a:hover,.libl a:hover{text-decoration:underline}
-.libt .act{white-space:nowrap;text-align:right} #libView select,.libin{font:inherit;font-size:13px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);max-width:190px} .libin{max-width:none;padding:7px 10px;font-size:14px}
+.libt .act{white-space:nowrap;text-align:end} #libView select,.libin{font:inherit;font-size:13px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);max-width:190px} .libin{max-width:none;padding:7px 10px;font-size:14px}
 .lnkb{border:0;background:none;color:var(--accent);font:inherit;font-size:13px;cursor:pointer;padding:3px 6px}
 .libix{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:10px} .libix>span:first-child{flex:1;min-width:240px}
-.libl{list-style:none;margin:0;padding:0} .libl li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px} .libl .muted{flex:none;max-width:50%;text-align:right}
+.libl{list-style:none;margin:0;padding:0} .libl li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px} .libl .muted{flex:none;max-width:50%;text-align:end}
 .libbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;font-size:13.5px} .libbar .libin{flex:1;min-width:200px} .libbar .btn:disabled{opacity:.45;cursor:default}
 .mrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);align-items:start;font-size:14px} .mrow .md p{margin:0} .mrow input{margin-top:5px}
 .meta{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
 .libag{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin:12px 0 16px} .agc{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px 16px} .agc.off{opacity:.75} .agc h3{font-size:16px}
 .agc dl{display:grid;grid-template-columns:100px minmax(0,1fr);gap:4px 10px;font-size:13px;margin:10px 0} .agc dt{color:var(--muted)} .agc dd{margin:0;overflow-wrap:anywhere}
-.blook{display:flex;gap:6px 12px;align-items:center;font-size:12.5px;color:var(--muted);margin-left:auto} .blook input{width:90px}
+.blook{display:flex;gap:6px 12px;align-items:center;font-size:12.5px;color:var(--muted);margin-inline-start:auto} .blook input{width:90px}
 @media (max-width:820px){ .lib2{grid-template-columns:1fr} #libBody{padding:14px} .libt{display:block;overflow-x:auto} }
 .tip3d{background:rgba(8,10,18,.9);color:#e6edf7;border:1px solid #2a3348;border-radius:8px;padding:5px 9px;font:12.5px var(--font);max-width:320px;white-space:normal}
 @keyframes brainpulse{0%{box-shadow:0 0 0 0 rgba(45,212,191,.7)}100%{box-shadow:0 0 0 12px rgba(45,212,191,0)}}
@@ -527,9 +528,9 @@ body.lib #libView{display:flex}
 #bLayers label.on{background:var(--accent-soft);border-color:var(--accent)}
 #bLayers input{display:none}
 .blayers .n{color:var(--faint);font-size:11.5px}
-.blegend{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;display:flex;gap:12px}
+.blegend{position:absolute;inset-inline-start:14px;bottom:12px;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;display:flex;gap:12px}
 .bempty{position:absolute;inset:60px 20px auto;text-align:center;color:var(--muted)}
-.bright{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.bright{border-inline-start:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .bdetail{flex:1;min-height:0;overflow-y:auto;padding:16px}
 .bdetail .stmt{font-size:16.5px;line-height:1.55;margin:6px 0 12px}
 .bdetail h5{margin:14px 0 6px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -538,17 +539,17 @@ body.lib #libView{display:flex}
 .bdetail .why{font-size:12.5px;color:var(--muted);margin:-2px 0 6px 8px}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);margin:0 4px 4px 0}
 .sec > h4.fold{cursor:pointer;user-select:none;justify-content:flex-start;gap:2px;align-items:center}
-.sec > h4.fold > a{margin-left:auto;white-space:nowrap}
+.sec > h4.fold > a{margin-inline-start:auto;white-space:nowrap}
 .sec > h4.fold::before{content:"▾";display:inline-block;width:13px;color:var(--muted);font-size:11px;transition:transform .15s}
 .sec.min > h4.fold::before{transform:rotate(-90deg)}
 .sec.min > :not(h4){display:none}
-.sec > h4 .cnt{font-weight:600;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 6px;font-size:11px;margin-left:5px;display:none;letter-spacing:0}
+.sec > h4 .cnt{font-weight:600;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 6px;font-size:11px;margin-inline-start:5px;display:none;letter-spacing:0}
 .sec.min > h4 .cnt{display:inline}
 .learned{list-style:none;margin:0;padding:0;font-size:13.5px}
-.learned li{padding:6px 8px;border-left:3px solid var(--accent);background:var(--bg);border-radius:0 8px 8px 0;margin-bottom:5px;cursor:pointer;line-height:1.4}
+.learned li{padding:6px 8px;border-inline-start:3px solid var(--accent);background:var(--bg);border-radius:0 8px 8px 0;margin-bottom:5px;cursor:pointer;line-height:1.4}
 .learned li:hover{background:var(--accent-soft)}
 .card{border:1px solid var(--accent);background:var(--accent-soft);border-radius:12px;padding:12px 14px;margin:10px 0}
-.card ul{margin:.3em 0;padding-left:1.1em}
+.card ul{margin:.3em 0;padding-inline-start:1.1em}
 .badge.probe{background:var(--warn-soft);color:var(--warn)}
 .agentlist{display:grid;gap:8px;margin:12px 0}
 .agentopt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;background:var(--panel)}
@@ -558,7 +559,7 @@ body.lib #libView{display:flex}
 .agentopt b{font-weight:600}
 .agentopt .plan{font-size:12.5px;color:var(--muted)}
 .agentopt .det{font-size:12.5px;color:var(--muted);margin-top:2px;word-break:break-word}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--faint);margin-right:6px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--faint);margin-inline-end:6px}
 .dot.ok{background:var(--good)}
 .frow{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;margin:6px 0;font-size:14px}
 .frow input,.frow select{font:inherit;font-size:14px;padding:6px 9px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:100%}
@@ -568,6 +569,11 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);c
 #agentDlg .row{position:sticky;bottom:-18px;background:var(--panel);padding:10px 0 2px}
 dialog::backdrop{background:rgba(0,0,0,.35)}
 dialog textarea{border:1px solid var(--line);border-radius:10px;font-family:var(--mono);font-size:13px;height:60vh;padding:10px}
+/* right-to-left: math, code, drawings and commands stay left-to-right inside it */
+[dir=rtl] :is(.katex,code,pre,.code,math-field,svg,canvas,#b3d,#calcBody,#partsBody,.eqpal,.eqfieldwrap,.ctcode){direction:ltr}
+[dir=rtl] :is(.katex,code){unicode-bidi:isolate} [dir=rtl] :is(pre,.code){text-align:left}
+[dir=rtl] .mode small{direction:ltr;text-align:right} [dir=rtl] .calcv,[dir=rtl] #mdlSite{direction:ltr}
+[dir=rtl] :is(input,textarea):not(.code):not(#calcIn):not(#partIn):not(#mdlSite):not(#agBase):not(#agCmd):placeholder-shown{direction:rtl}
 #setupDlg{width:min(600px,94vw);padding:24px}
 #setupDlg .btn:disabled{opacity:.45;cursor:default}
 #setupDlg h2{margin:0 0 4px;font-size:21px;line-height:1.3} #setupDlg .lead{margin:0 0 16px;color:var(--muted);font-size:14.5px}
@@ -590,13 +596,13 @@ dialog textarea{border:1px solid var(--line);border-radius:10px;font-family:var(
 .sulink{border:0;background:none;padding:0;color:var(--accent);font-size:13.5px;text-decoration:underline}
 #setupDlg .row{justify-content:space-between;margin-top:18px} #setupDlg .row>span{display:flex;gap:8px}
 dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-items:center}
-@media (max-width: 820px){ .app{grid-template-columns:0 1fr} aside{visibility:hidden} body.side .app{grid-template-columns:270px 1fr} body.side aside{visibility:visible} }
+@media (max-width: 820px){ .top{flex-wrap:wrap;gap:6px} .app{grid-template-columns:0 minmax(0,1fr)} aside{visibility:hidden} body.side .app{grid-template-columns:270px 1fr} body.side aside{visibility:visible} }
 </style>
 </head>
 <body>
 <div class="app">
   <aside id="side">
-    <div class="brand"><b>Uni<span>Harness</span></b><button class="btn primary" id="newBtn" title="New session (Ctrl+K)">+ New</button></div>
+    <div class="brand"><b>Uni<span>Harness</span></b><span style="display:flex;gap:6px"><button class="btn" id="uiLang" title="עברית / English"></button><button class="btn primary" id="newBtn" title="New session (Ctrl+K)">+ New</button></span></div>
 
     <div class="sec">
       <h4>Subject <span><a id="moodleLink" title="Connect your Moodle site: files and deadlines sync automatically">🎓 Moodle</a> · <a id="uploadLink" title="Add PDFs, notes or photos">+ files</a></span></h4>
@@ -748,13 +754,13 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
 <dialog id="phoneDlg">
   <div style="display:flex;justify-content:space-between;align-items:center"><b>📱 Phone buddy</b><span class="muted" id="phoneState"></span></div>
   <div id="phoneBody"></div>
-  <div class="row"><span class="muted" id="phoneMsg" style="margin-right:auto;font-size:12.5px"></span><button class="btn" id="phoneClose">Close</button></div>
+  <div class="row"><span class="muted" id="phoneMsg" style="margin-inline-end:auto;font-size:12.5px"></span><button class="btn" id="phoneClose">Close</button></div>
 </dialog>
 
 <dialog id="mdlDlg">
   <div style="display:flex;justify-content:space-between;align-items:center"><b>🎓 Moodle</b><span class="muted" id="mdlWho"></span></div>
   <div id="mdlBody"></div>
-  <div class="row"><span class="muted" id="mdlMsg" style="margin-right:auto;font-size:12.5px"></span><button class="btn" id="mdlClose">Close</button></div>
+  <div class="row"><span class="muted" id="mdlMsg" style="margin-inline-end:auto;font-size:12.5px"></span><button class="btn" id="mdlClose">Close</button></div>
 </dialog>
 
 <div id="sidePanel"><div class="sh"><span>💬 Side questions <span class="muted" style="font-weight:400">· outside the lesson</span></span><button class="iconbtn" id="sideClose">✕</button></div>
@@ -773,7 +779,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
   <div class="eqtabs" id="eqTabs"></div>
   <div class="eqpal" id="eqPal"></div>
   <div class="eqfieldwrap" id="eqFieldWrap"></div>
-  <div class="row"><label class="muted" style="margin-right:auto;font-size:13px"><input type="checkbox" id="eqDisplay"> on its own line (display)</label>
+  <div class="row"><label class="muted" style="margin-inline-end:auto;font-size:13px"><input type="checkbox" id="eqDisplay"> on its own line (display)</label>
     <button class="btn" id="eqCancel">Cancel</button><button class="btn primary" id="eqInsert">Insert ⏎</button></div>
 </dialog>
 
@@ -788,7 +794,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
 <dialog id="fcDlg">
   <div style="display:flex;justify-content:space-between;align-items:center"><b>🃏 Flashcards</b><span class="muted" id="fcInfo"></span></div>
   <div id="fcBody"></div>
-  <div class="row"><span class="muted" style="margin-right:auto;font-size:12px">Space: show · 1–4: grade</span><button class="btn" id="fcClose">Close</button></div>
+  <div class="row"><span class="muted" style="margin-inline-end:auto;font-size:12px">Space: show · 1–4: grade</span><button class="btn" id="fcClose">Close</button></div>
 </dialog>
 
 <dialog id="agentDlg">
@@ -832,7 +838,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
 
 <script>
 const $ = s => document.querySelector(s);
-const state = { sid:null, st:null, busy:false, files:[], skills:[], focusBase:0, focusAt:Date.now() };
+const state = { sid:null, st:null, busy:false, files:[], skills:[], focus:0, seenYou:Date.now() };
 const BUILTIN = [
   ["/help","all commands"],["/subject","file this session under a subject (optional)"],["/subjects","list subjects"],["/modes","list modes"],
   ["/normal","leave current mode"],["/park","park a thought for later"],["/break","reset focus timer"],["/done","wrap up & save where you stopped"]];
@@ -874,6 +880,10 @@ function autoDir(root){ (root.matches && root.matches(AUTO_DIR) ? [root] : []).c
 new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && autoDir(n)))).observe(document.documentElement, { childList:true, subtree:true });
 document.addEventListener("DOMContentLoaded", () => autoDir(document.body));
 const esc = s => (s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// a name or text that belongs to the learner (subject, session, fact): shown as it is, never translated by i18n.js
+const own = s => s === "No subject" ? s : `<bdi>${esc(s)}</bdi>`;
+const ownOption = (name, value) => { const o = new Option(name, value); if (value !== "c:general") o.dataset.own = ""; return o; };
+const ownOpt = slug => slug && slug !== "general" ? " data-own" : "";
 
 /* ---------------- rendering ---------------- */
 let userScrolled = false;
@@ -1003,7 +1013,7 @@ function emptyState(){
 /* ---------------- state / sidebar ---------------- */
 function applyState(st){
   state.st = st;
-  state.focusBase = st.focus_minutes; state.focusAt = Date.now();
+  state.focus = st.focus_minutes;
   $("#title").innerHTML = mathTitle(st.title || "UniHarness");
   const course = (st.courses || []).find(c => c.slug === st.course);
   $("#courseBadge").hidden = !course || st.course === "general"; if (course) $("#courseBadge").textContent = course.name;
@@ -1025,7 +1035,7 @@ function applyState(st){
   // course select
   const sel = $("#courseSel"); sel.innerHTML = "";
   sel.add(new Option("— no subject —", ""));
-  for (const c of (st.courses || []).filter(c => c.slug !== "general")) sel.add(new Option(c.name, c.slug));
+  for (const c of (st.courses || []).filter(c => c.slug !== "general")) sel.add(ownOption(c.name, c.slug));
   sel.add(new Option("+ New subject…", "__new"));
   sel.value = st.course && st.course !== "general" ? st.course : "";
   $("#filesLink").textContent = `📄 ${(course && course.files) || 0} file${course && course.files === 1 ? "" : "s"}`;
@@ -1046,7 +1056,7 @@ function applyState(st){
   renderPlan();
   // parking lot
   $("#parkSec").hidden = !(st.parked && st.parked.length);
-  $("#parkList").innerHTML = (st.parked || []).map(p => `<li>${esc(p.text)}</li>`).join("");
+  $("#parkList").innerHTML = (st.parked || []).map(p => `<li>${own(p.text)}</li>`).join("");
   // progress
   const L = st.learner || {}; const keys = st.course ? [st.course] : Object.keys(L);
   const html = keys.filter(k => L[k]).map(k => {
@@ -1058,7 +1068,7 @@ function applyState(st){
       exam = ` <span class="pill ${days <= 7 ? "warn" : ""}">${esc(up[0].kind || "exam")} in ${days}d</span>`; }
     const due = x.due ? ` <span class="pill">${x.due} due</span>` : "";
     if (!tot) return `<div class="muted">${esc(name)}: nothing tracked yet${exam}</div>`;
-    return `<div style="margin-bottom:10px"><div style="font-size:14px">${esc(name)}${due}${exam}</div>
+    return `<div style="margin-bottom:10px"><div style="font-size:14px">${own(name)}${due}${exam}</div>
       <div class="stack"><div class="s" style="width:${100*x.solid/tot}%"></div><div class="l" style="width:${100*x.learning/tot}%"></div><div class="k" style="width:${100*x.shaky/tot}%"></div></div>
       <div class="legend"><span><b style="color:var(--good)">●</b> ${x.solid} solid</span><span><b style="color:var(--accent)">●</b> ${x.learning} learning</span><span><b style="color:var(--warn)">●</b> ${x.shaky} shaky</span></div></div>`;
   }).join("");
@@ -1099,25 +1109,31 @@ function renderCtx(st){  // context meter next to Send
 }
 function tickTimer(){
   const st = state.st; if (!st) return;
-  const mins = state.focusBase + Math.floor((Date.now() - state.focusAt) / 60000);
+  const mins = state.focus;
   const t = $("#timer"); const due = st.break_every && mins >= st.break_every;
   t.textContent = due ? `☕ ${mins} min: break?` : `⏱ ${mins} min`;
   t.classList.toggle("due", !!due);
 }
-setInterval(tickTimer, 20000);
+// the timer counts study, not time that passes: tell the server only while this page is open and you're using it
+for (const e of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(e, () => { state.seenYou = Date.now(); }, { passive:true, capture:true });
+setInterval(async () => {
+  const sid = state.sid; if (!sid || document.hidden) return;
+  if (Date.now() - state.seenYou > 3 * 60000 && !state.busy) return;  // reading quietly for a few minutes still counts
+  try { const d = await (await fetch(`/api/sessions/${sid}/active`, { method:"POST" })).json(); if (sid === state.sid && d.focus_minutes != null){ state.focus = d.focus_minutes; tickTimer(); } } catch (_) {}
+}, 30000);
 
 async function loadHistory(){
   const list = await (await fetch("/api/sessions?limit=200")).json();
   const f = $("#histFilter"), cur = (state.st || {}).course;
   let want = localStorage.getItem("uh_histf") || "all";
   const cs = ((state.st || {}).courses || []);
-  f.innerHTML = `<option value="all">all</option><option value="here">this subject</option>` + cs.map(c => `<option value="${esc(c.slug)}">${esc(c.name)}</option>`).join("");
+  f.innerHTML = `<option value="all">all</option><option value="here">this subject</option>` + cs.map(c => `<option value="${esc(c.slug)}"${ownOpt(c.slug)}>${esc(c.name)}</option>`).join("");
   if (![...f.options].some(o => o.value === want)) want = "all";
   f.value = want;
   const show = want === "all" ? list : list.filter(s => s.course === (want === "here" ? cur : want));
   $("#hist").innerHTML = show.slice(0, 40).map(s => {
     const h = hueOf(s.course || "none");
-    return `<li data-id="${s.id}" class="${s.id === state.sid ? "cur" : ""}" title="${esc(s.title)} · ${esc(cname(s.course))}"><span class="ht">${s.ended ? "" : "• "}${mathTitle(s.title)}</span>${(s.agents || []).length ? `<span class="ha" title="${esc(s.agents.map(x => [x.agent, x.model].filter(Boolean).join(" · ")).join(", "))}">${esc(s.agents[s.agents.length - 1].agent)}</span>` : ""}${want === "all" && s.course && s.course !== "general" ? `<span class="hc" style="color:hsl(${h},55%,45%);border-color:hsl(${h},45%,75%)">${esc(cname(s.course))}</span>` : ""}<button class="hm" title="Move, rename or delete">⋯</button></li>`;
+    return `<li data-id="${s.id}" class="${s.id === state.sid ? "cur" : ""}" data-own-title title="${esc(s.title)} · ${esc(s.course && s.course !== "general" ? cname(s.course) : UI.t("No subject"))}"><span class="ht">${s.ended ? "" : "• "}${mathTitle(s.title)}</span>${(s.agents || []).length ? `<span class="ha" title="${esc(s.agents.map(x => [x.agent, x.model].filter(Boolean).join(" · ")).join(", "))}">${esc(s.agents[s.agents.length - 1].agent)}</span>` : ""}${want === "all" && s.course && s.course !== "general" ? `<span class="hc" style="color:hsl(${h},55%,45%);border-color:hsl(${h},45%,75%)">${own(cname(s.course))}</span>` : ""}<button class="hm" title="Move, rename or delete">⋯</button></li>`;
   }).join("") || `<li class="muted" style="cursor:default">No sessions here yet</li>`;
   document.querySelectorAll("#hist li[data-id]").forEach(li => {
     li.onclick = e => { if (e.target.closest(".hm")) return; openSession(li.dataset.id); };
@@ -1130,7 +1146,7 @@ function histMenu(sid, anchor, title){  // pick a course to move a session to
   document.querySelectorAll(".hmenu").forEach(x => x.remove());
   const m = document.createElement("div"); m.className = "hmenu";
   const cs = ((state.st || {}).courses || []);
-  m.innerHTML = `<div class="muted" style="font-size:11.5px;padding:2px 8px 4px">Move to…</div>` + cs.map(c => `<button data-c="${esc(c.slug)}">${esc(c.name)}</button>`).join("") + (cs.some(c => c.slug === "general") ? "" : `<button data-c="general">No subject</button>`)
+  m.innerHTML = `<div class="muted" style="font-size:11.5px;padding:2px 8px 4px">Move to…</div>` + cs.map(c => `<button data-c="${esc(c.slug)}">${own(c.name)}</button>`).join("") + (cs.some(c => c.slug === "general") ? "" : `<button data-c="general">No subject</button>`)
     + `<div style="border-top:1px solid var(--line);margin:4px 0"></div><button data-x="ren">✎ Rename</button><button data-x="del">🗑 Delete…</button>`;
   m.querySelector('[data-x="ren"]').onclick = async () => { m.remove(); const n = await askText("Rename session", title.replace(/^• /, "")); if (n){ await libApi("/sessions", { action:"rename", ids:[sid], title:n }); libChanged(); } };
   m.querySelector('[data-x="del"]').onclick = async () => { m.remove(); const s = (await libApi("/sessions")).find(x => x.id === sid); deleteSessions([sid], s ? s.facts : 0); };
@@ -1173,14 +1189,14 @@ async function newSession(subject = null){
 /* ---------------- sending ---------------- */
 async function send(textOverride, opts = {}){
   if (state.busy) return;
-  const text = (textOverride ?? $("#input").value).trim();
+  const text = (textOverride != null ? UI.say(textOverride) : $("#input").value).trim();
   const files = textOverride != null ? [] : state.files;
   if (!text && !files.length && !opts.answer) return;
   state.busy = true; userScrolled = false; $("#sendBtn").disabled = true; hideMenu();
   if (textOverride == null){ $("#input").value = ""; autosize(); updateMathPreview(); }
   state.files = []; renderAtts();
   const empty = $("#thread .empty"); if (empty) empty.remove();
-  userBubble(opts.label || text, files.length);
+  userBubble(opts.label ? UI.say(opts.label) : text, files.length);
   const bubble = aiBubble();
   const typing = document.createElement("div"); typing.className = "typing"; typing.innerHTML = "<i></i><i></i><i></i>"; bubble.appendChild(typing);
   scrollDown(true);
@@ -1392,7 +1408,7 @@ function openBrain(opts = {}){
   const sel = $("#bScope"); const st = state.st || {};
   sel.innerHTML = "";
   sel.add(new Option("Everything", "all"));
-  for (const c of st.courses || []) sel.add(new Option(c.name, "c:" + c.slug));
+  for (const c of st.courses || []) sel.add(ownOption(c.name, "c:" + c.slug));
   sel.add(new Option("This session", "session"));
   sel.value = opts.session ? "session" : (!opts.all && st.course && st.course !== "general" ? "c:" + st.course : "all");
   B.focus = opts.focus ? (opts.focus.includes(":") ? opts.focus : "fact:" + opts.focus) : null;
@@ -1598,7 +1614,7 @@ async function draw3D(d){
   if (!G3.graph){
     G3.graph = ForceGraph3D({ controlType:"orbit" })(el)
       .backgroundColor("#000000").showNavInfo(false).nodeId("id")
-      .nodeLabel(n => `<div class="tip3d"><b>${esc(n.type === "misconception" ? "mistake" : n.type === "session" ? "lesson" : n.type)}</b> · ${esc(n.text || n.label)}</div>`)
+      .nodeLabel(n => `<div class="tip3d"><b>${esc(n.type === "misconception" ? "mistake" : n.type === "session" ? "lesson" : n.type)}</b> · ${own(n.text || n.label)}</div>`)
       .nodeThreeObject(n => {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:glowTexture(), color:nodeColor(n), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
         const s = (SIZE[n.type] || 5) * (1 + .1 * Math.min(4, Math.sqrt(G3.deg.get(n.id) || 0))) * ((n.type === "fact" || n.type === "concept") && !n.mastery ? .8 : 1);
@@ -1653,7 +1669,7 @@ function renderKey(keys, size, names, nodes){
   const coloured = {}; nodes.forEach(n => { if (["fact", "concept", "course"].includes(n.type)) coloured[n._c] = (coloured[n._c] || 0) + 1; });
   keys = keys.filter(c => coloured[c]); size = coloured;  // lessons, mistakes etc. have their own colours: count only dots drawn in the course colour
   $("#bKeyBody").innerHTML = `
-    <h4>Colour = subject <span style="text-transform:none;letter-spacing:0">(click to fly there)</span></h4>${keys.map(c => `<div class="row cl" data-c="${esc(c)}"><span class="dot" style="color:hsl(${clusterHue(c)},70%,62%)"></span>${esc(label(c))}<span class="n">${size[c] || 0}</span><button class="mg" data-mg="${esc(c === "shared" ? "" : c)}" title="see and fix what's filed here">manage</button></div>`).join("")}
+    <h4>Colour = subject <span style="text-transform:none;letter-spacing:0">(click to fly there)</span></h4>${keys.map(c => `<div class="row cl" data-c="${esc(c)}"><span class="dot" style="color:hsl(${clusterHue(c)},70%,62%)"></span>${c === "shared" ? esc(label(c)) : own(label(c))}<span class="n">${size[c] || 0}</span><button class="mg" data-mg="${esc(c === "shared" ? "" : c)}" title="see and fix what's filed here">manage</button></div>`).join("")}
     <h4>Brightness = how well you know it</h4>
     <div class="row"><span class="dot" style="color:hsl(${h},85%,80%)"></span>Solid</div>
     <div class="row"><span class="dot" style="color:hsl(${h},85%,64%)"></span>Learning</div>
@@ -1733,7 +1749,7 @@ const LINK_NAMES = { "because→":"Leads to", "←because":"Because of", "about�
   "practised→":"Practised", "←practised":"Practised in lesson", "from→":"From source", "←from":"Facts from it", "tests→":"Tests", "←tests":"On deadline",
   "←covers":"Subject", "covers→":"Covers", "in→":"Subject", "←in":"Lessons", "for→":"Subject", "←for":"Deadlines" };
 const TICON = { fact:"●", concept:"■", misconception:"▲", session:"◆", source:"▪", exam:"★", course:"⬡" };
-function courseOpts(ph){ return `<option value="">${esc(ph)}</option>` + (((state.st||{}).courses) || []).map(c => `<option value="${esc(c.slug)}">${esc(c.name)}</option>`).join(""); }
+function courseOpts(ph){ return `<option value="">${esc(ph)}</option>` + (((state.st||{}).courses) || []).map(c => `<option value="${esc(c.slug)}"${ownOpt(c.slug)}>${esc(c.name)}</option>`).join(""); }
 function toastB(t){ const box = $("#bFire"); box.textContent = t; box.classList.add("on"); clearTimeout(G3.fireT); G3.fireT = setTimeout(() => box.classList.remove("on"), 3500); }
 async function setFactCourses(ids, action, course, from){
   const r = await fetch("/api/brain/courses", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ ids, action, course, from }) });
@@ -1748,12 +1764,12 @@ async function manageCourse(slug){
   const sname = Object.fromEntries(d.sessions.map(x => [x.id, x]));
   const groups = Object.entries(bySess).map(([k, fs]) => {
     const isS = !k.startsWith("file:") && k !== "other", sx = sname[k];
-    const head = isS ? `💬 ${esc((sx && sx.title) || "lesson")}${sx && sx.course && sx.course !== slug ? ` <span class="muted">(lesson is in ${esc(courseName(sx.course))})</span>` : ""}` : k === "other" ? "Other" : `📄 ${esc(k.slice(5))}`;
+    const head = isS ? `💬 ${sx && sx.title ? own(sx.title) : "lesson"}${sx && sx.course && sx.course !== slug ? ` <span class="muted">(lesson is in ${own(courseName(sx.course))})</span>` : ""}` : k === "other" ? "Other" : `📄 ${own(k.slice(5))}`;
     return `<div class="mgrp"><div class="mgh"><label><input type="checkbox" data-g="${esc(k)}"> ${head}</label><span class="muted">${fs.length}</span>
         ${isS ? `<select data-lesson="${esc(k)}">${courseOpts("Move whole lesson to…")}</select>` : ""}</div>
-      ${fs.map(f => `<label class="mfact"><input type="checkbox" data-id="${esc(f.id)}" data-grp="${esc(k)}"><span class="md">${renderMd(f.statement)}</span>${f.courses.length > 1 ? `<span class="muted" style="font-size:11.5px">also: ${f.courses.filter(c => c !== slug).map(courseName).map(esc).join(", ")}</span>` : ""}</label>`).join("")}</div>`;
+      ${fs.map(f => `<label class="mfact"><input type="checkbox" data-id="${esc(f.id)}" data-grp="${esc(k)}"><span class="md">${renderMd(f.statement)}</span>${f.courses.length > 1 ? `<span class="muted" style="font-size:11.5px">also: ${f.courses.filter(c => c !== slug).map(courseName).map(own).join(", ")}</span>` : ""}</label>`).join("")}</div>`;
   }).join("");
-  $("#bDetail").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b>📚 ${esc(title)}</b><a class="muted" id="mgBack" style="cursor:pointer">← back</a></div>
+  $("#bDetail").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b>📚 ${slug ? own(title) : title}</b><a class="muted" id="mgBack" style="cursor:pointer">← back</a></div>
     <p class="muted" style="font-size:12.5px;margin:4px 0 8px">${d.facts.length ? `${d.facts.length} memories, grouped by where they came from. Tick what doesn't belong here and move it.` : "No memories in this subject yet. They appear as you study with it selected, or when you import its files."}</p>
     ${groups}
     ${d.facts.length ? `<div class="mbar"><span id="mgN">0 selected</span><select id="mgMove">${courseOpts("Move to…")}</select>${slug ? `<button class="btn" id="mgRemove" title="keeps the memory, just not in this subject">Remove from subject</button>` : ""}<button class="btn" id="mgDel">🗑 Delete</button></div>` : ""}`;
@@ -1785,39 +1801,39 @@ async function showNode(id){
   const plain = (n.text || n.label);
   if (n.type === "fact"){
     const f = n.fact;
-    body += `<div class="stmt md">${md(f.statement)}</div>${f.concepts.length ? `<div>${f.concepts.map(c => `<span class="tag">#${esc(c)}</span>`).join("")}</div>` : ""}`;
-    if (f.because.length) body += `<h5>Why it holds</h5>` + f.because.map(b => b.premises.map(p => `<span class="lnk md" data-id="fact:${p.id}">${md(p.statement)}</span>`).join("") + (b.why ? `<div class="why">⇒ ${esc(b.why)}</div>` : "")).join("");
-    if (f.leads_to.length) body += `<h5>Leads to</h5>` + f.leads_to.map(l => `<span class="lnk md" data-id="fact:${l.id}">${md(l.statement)}</span>` + (l.why ? `<div class="why">${esc(l.why)}</div>` : "")).join("");
-    const srcs = f.sources.map(s => s.type === "session" ? `<a class="tag" data-sess="${s.ref}" style="cursor:pointer">lesson · ${esc(s.t||"")}</a>`
+    body += `<div class="stmt md">${md(f.statement)}</div>${f.concepts.length ? `<div>${f.concepts.map(c => `<span class="tag">#${own(c)}</span>`).join("")}</div>` : ""}`;
+    if (f.because.length) body += `<h5>Why it holds</h5>` + f.because.map(b => b.premises.map(p => `<span class="lnk md" data-id="fact:${p.id}">${md(p.statement)}</span>`).join("") + (b.why ? `<div class="why">⇒ ${own(b.why)}</div>` : "")).join("");
+    if (f.leads_to.length) body += `<h5>Leads to</h5>` + f.leads_to.map(l => `<span class="lnk md" data-id="fact:${l.id}">${md(l.statement)}</span>` + (l.why ? `<div class="why">${own(l.why)}</div>` : "")).join("");
+    const srcs = f.sources.map(s => s.type === "session" ? `<a class="tag" data-sess="${s.ref}" style="cursor:pointer">lesson · ${own(s.t||"")}</a>`
       : s.type === "file" ? `<span class="tag">📄 ${esc(s.ref)}</span>`
-      : s.type === "web" && /^https?:\/\//.test(s.ref || "") ? `<a class="tag" href="${esc(s.ref)}" target="_blank" rel="noopener noreferrer">🌐 ${esc(s.title || new URL(s.ref).hostname)}</a>` : `<span class="tag">${esc(s.type)}</span>`).join("");
+      : s.type === "web" && /^https?:\/\//.test(s.ref || "") ? `<a class="tag" href="${esc(s.ref)}" target="_blank" rel="noopener noreferrer">🌐 ${own(s.title || new URL(s.ref).hostname)}</a>` : `<span class="tag">${esc(s.type)}</span>`).join("");
     body += `<h5>Where you met it</h5><div>${srcs}</div>`;
-    body += `<h5>Subject</h5><div class="cchips">${(f.courses || []).map(c => `<span class="tag cchip">📚 ${esc(courseName(c))}<button title="not part of this subject" data-untag="${esc(c)}">✕</button></span>`).join("") || `<span class="muted">not tied to any subject</span>`}</div>
+    body += `<h5>Subject</h5><div class="cchips">${(f.courses || []).map(c => `<span class="tag cchip">📚 ${own(courseName(c))}<button title="not part of this subject" data-untag="${esc(c)}">✕</button></span>`).join("") || `<span class="muted">not tied to any subject</span>`}</div>
       <div class="cmove"><select data-cm="move">${courseOpts("Move to subject…")}</select><select data-cm="add">${courseOpts("Also belongs to…")}</select></div>`;
     acts = [["teach","📖 Teach me this"],["grill","🔥 Grill me"],["why","❓ Why is this true?"]];
   } else {
     body += `<div class="stmt md">${md(n.type === "session" ? n.label : plain)}</div>`;
     if (n.type === "concept"){
       const pc = n.per_course || {};
-      body += Object.keys(pc).length ? `<h5>How well you hold it</h5>` + Object.entries(pc).map(([c, v]) => `<div><span class="tag">📚 ${esc(courseName(c))}</span> <b style="color:${MCOL[v.status] || "inherit"}">${esc(v.status || "?")}</b> <span class="muted">mastery ${v.mastery ?? "–"}${v.last ? " · last " + esc(v.last) : ""}</span></div>`).join("") : `<div class="muted">Not tested yet</div>`;
+      body += Object.keys(pc).length ? `<h5>How well you hold it</h5>` + Object.entries(pc).map(([c, v]) => `<div><span class="tag">📚 ${own(courseName(c))}</span> <b style="color:${MCOL[v.status] || "inherit"}">${esc(v.status || "?")}</b> <span class="muted">mastery ${v.mastery ?? "–"}${v.last ? " · last " + esc(v.last) : ""}</span></div>`).join("") : `<div class="muted">Not tested yet</div>`;
       acts = [["teach","📖 Teach me this"],["grill","🔥 Grill me"],["practice","🏋️ Practice"]];
     } else if (n.type === "misconception"){
-      body += `<div class="muted">About: ${esc(n.concept || "")} · ${esc(courseName(n.course || ""))}</div>`;
+      body += `<div class="muted">About: ${own(n.concept || "")} · ${own(courseName(n.course || ""))}</div>`;
       acts = [["checkmis","🔎 Check if I still think this"]];
     } else if (n.type === "session"){
-      body += `<div class="muted">${esc(n.date || "")}${n.course ? " · " + esc(courseName(n.course)) : ""}</div>` + (n.summary ? `<p>${esc(n.summary)}</p>` : "") + (n.next_steps ? `<p class="muted">Next: ${esc(n.next_steps)}</p>` : "");
+      body += `<div class="muted">${esc(n.date || "")}${n.course ? " · " + own(courseName(n.course)) : ""}</div>` + (n.summary ? `<p>${own(n.summary)}</p>` : "") + (n.next_steps ? `<p class="muted">Next: ${own(n.next_steps)}</p>` : "");
       body += `<h5>Wrong subject?</h5><div class="cmove"><select data-lesson="${esc(id.slice(8))}">${courseOpts("Move this lesson and what it taught to…")}</select></div>`;
       acts = [["open","↩ Open this lesson"],["recap","⚡ Quick recap quiz"]];
     } else if (n.type === "source"){
       body += n.kind === "web" ? `<a class="tag" href="${esc(n.ref)}" target="_blank" rel="noopener noreferrer">🌐 open page</a>` : `<span class="tag">📄 ${esc(n.ref)}</span>`;
       acts = [["teachsrc","📖 Teach me what's in it"]];
     } else if (n.type === "exam"){
-      body += `<p>${esc(n.topics || "")}</p>`; acts = [["exam","📅 Plan for this"]];
+      body += `<p>${own(n.topics || "")}</p>`; acts = [["exam","📅 Plan for this"]];
     }
   }
   for (const [k, list] of Object.entries(n.links || {})){
     if (n.type === "fact" && ["because→","←because","from→","←taught"].includes(k)) continue;  // already shown above
-    body += `<h5>${esc(LINK_NAMES[k] || k)}</h5>` + list.map(x => `<span class="lnk" data-id="${esc(x.id)}">${TICON[x.type] || ""} ${md(x.label).replace(/^<p>|<\/p>\s*$/g, "")}</span>`).join("");
+    body += `<h5>${esc(LINK_NAMES[k] || k)}</h5>` + list.map(x => `<span class="lnk" data-id="${esc(x.id)}">${TICON[x.type] || ""} <bdi>${md(x.label).replace(/^<p[^>]*>|<\/p>\s*$/g, "")}</bdi></span>`).join("");
   }
   if (["fact","concept","misconception"].includes(n.type)) acts.push(["pset", B.practice.has(id) ? "✓ In practice set" : "＋ Practice set"]);
   if (n.type !== "course") acts.push(["del", "🗑 Delete"]);
@@ -1931,11 +1947,11 @@ function renderUpcoming(st){
   $("#upSec").hidden = !hws.length && !dls.length;
   const cname = slug => ((st.courses || []).find(c => c.slug === slug) || {}).name || slug;
   $("#upList").innerHTML = hws.map(h => { const d = dueText(h.due); return `<li data-cmd="/homework ${esc(h.id)}" data-course="${esc(h.course)}" title="Continue this homework">
-      <div class="ut"><span>📥 ${esc(h.title)}</span><span class="ud ${d.soon ? "soon" : ""}">${d.txt}</span></div>
-      <div class="muted" style="font-size:11.5px">${esc(cname(h.course))} · ${h.done}/${h.total} problems</div><div class="ub"><i style="width:${Math.round(100 * h.done / h.total)}%"></i></div></li>`; }).join("")
+      <div class="ut"><span>📥 ${own(h.title)}</span><span class="ud ${d.soon ? "soon" : ""}">${d.txt}</span></div>
+      <div class="muted" style="font-size:11.5px">${own(cname(h.course))} · ${h.done}/${h.total} problems</div><div class="ub"><i style="width:${Math.round(100 * h.done / h.total)}%"></i></div></li>`; }).join("")
     + dls.map(d => { const x = dueText(d.due); return `<li data-cmd="/homework ${esc(d.id)}" data-course="${esc(d.course)}" title="Plan this with the homework agent">
-      <div class="ut"><span>${d.kind === "quiz" ? "📝" : "📌"} ${esc(d.title)}</span><span class="ud ${x.soon ? "soon" : ""}">${x.txt}</span></div>
-      <div class="muted" style="font-size:11.5px">${esc(cname(d.course))}</div></li>`; }).join("");
+      <div class="ut"><span>${d.kind === "quiz" ? "📝" : "📌"} ${own(d.title)}</span><span class="ud ${x.soon ? "soon" : ""}">${x.txt}</span></div>
+      <div class="muted" style="font-size:11.5px">${own(cname(d.course))}</div></li>`; }).join("");
   document.querySelectorAll("#upList li").forEach(li => li.onclick = async () => {
     if (state.st && state.st.course !== li.dataset.course) await send(`/course ${li.dataset.course}`);
     send(li.dataset.cmd);
@@ -2028,11 +2044,11 @@ async function mdlCoursesView(st){
   const r = await fetch("/api/moodle/courses"); const d = await r.json();
   if (!r.ok){ body.innerHTML = `<p>⚠ ${esc(d.detail || "failed")}</p><button class="btn" id="mdlRe">Reconnect</button>`; $("#mdlRe").onclick = () => mdlConnectView(st); return; }
   const opts = c => `<option value="">don't sync</option><option value="new:${esc(c.name)}">＋ new course “${esc(c.name.slice(0, 30))}”</option>`
-    + d.uh_courses.filter(u => u.slug !== "general").map(u => `<option value="${esc(u.slug)}">→ ${esc(u.name)}</option>`).join("");
+    + d.uh_courses.filter(u => u.slug !== "general").map(u => `<option value="${esc(u.slug)}" data-own>→ ${esc(u.name)}</option>`).join("");
   const last = st.last_sync ? `Last sync ${new Date(st.last_sync * 1000).toLocaleString()} · ${st.last_result ? `${st.last_result.files} files, ${st.last_result.deadlines} deadlines` : ""}` : "Not synced yet";
   body.innerHTML = `<p class="muted" style="margin:8px 0">Pick the Moodle courses to sync, and where each goes. Files go to the course's <code>materials/moodle/</code> folder and into memory; assignment and quiz deadlines appear under <b>Upcoming</b>.</p>
-    ${d.courses.map(c => `<div class="mdlrow"><span>${esc(c.name)} <span class="muted" style="font-size:12px">${esc(c.short)}</span></span><select data-id="${c.id}">${opts(c)}</select></div>`).join("")}
-    <div class="row" style="margin-top:12px"><span class="muted" style="margin-right:auto;font-size:12.5px">${esc(last)} · syncs again every 6 h</span>
+    ${d.courses.map(c => `<div class="mdlrow"><span>${own(c.name)} <span class="muted" style="font-size:12px">${esc(c.short)}</span></span><select data-id="${c.id}">${opts(c)}</select></div>`).join("")}
+    <div class="row" style="margin-top:12px"><span class="muted" style="margin-inline-end:auto;font-size:12.5px">${esc(last)} · syncs again every 6 h</span>
     <button class="btn" id="mdlOut">Disconnect</button><button class="btn primary" id="mdlSync">Save & sync now</button></div>`;
   body.querySelectorAll("select").forEach(sel => { const c = d.courses.find(x => String(x.id) === sel.dataset.id); sel.value = c.mapped || (c.suggest ? c.suggest : ""); });
   $("#mdlOut").onclick = async () => { await fetch("/api/moodle", { method:"DELETE" }); $("#mdlWho").textContent = ""; mdlConnectView(st); };
@@ -2113,7 +2129,7 @@ async function openGloss(){
 function renderGloss(){
   const q = $("#glossFind").value.trim().toLowerCase();
   const rows = GL.filter(t => !q || t.he.includes(q) || t.en.toLowerCase().includes(q));
-  $("#glossList").innerHTML = rows.length ? `<table style="width:100%;border-collapse:collapse;font-size:14px">${rows.map(t => `<tr style="border-bottom:1px solid var(--line)"><td dir="rtl" style="padding:5px;text-align:right;font-weight:600">${esc(t.he)}</td><td style="padding:5px">${esc(t.en)}${t.note ? `<div class="muted" dir="auto" style="font-size:12px">${esc(t.note)}</div>` : ""}</td><td style="width:24px"><button class="iconbtn" data-rm="${esc(t.en)}" title="remove">✕</button></td></tr>`).join("")}</table>`
+  $("#glossList").innerHTML = rows.length ? `<table style="width:100%;border-collapse:collapse;font-size:14px">${rows.map(t => `<tr style="border-bottom:1px solid var(--line)"><td dir="rtl" style="padding:5px;text-align:end;font-weight:600">${esc(t.he)}</td><td style="padding:5px">${esc(t.en)}${t.note ? `<div class="muted" dir="auto" style="font-size:12px">${esc(t.note)}</div>` : ""}</td><td style="width:24px"><button class="iconbtn" data-rm="${esc(t.en)}" title="remove">✕</button></td></tr>`).join("")}</table>`
     : `<div class="muted" style="padding:10px 0">${GL.length ? "No match." : "No terms yet. Add a pair below, or ask the tutor “what's this called in English?”"}</div>`;
   $("#glossList").querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => { GL = await (await fetch(`/api/courses/${state.st.course}/glossary`, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ remove: b.dataset.rm }) })).json(); renderGloss(); });
 }
@@ -2147,7 +2163,7 @@ function calcRender(){
       <div class="ce"><span>${esc(h.expr)}${h.angle ? `<span class="ang">${h.angle.toUpperCase()}</span>` : ""}</span><span class="cacts">${h.error ? "" : `<button data-act="chat" title="put into your message">→ chat</button><button data-act="copy">copy</button>`}</span></div>
       <div class="cr">${h.error ? "⚠ " + esc(h.error) : (h.assigned ? `${esc(h.assigned)} = ` : "") + esc(h.value)}</div>
       ${!h.error && (h.si !== h.value || h.polar) ? `<div class="cs">${esc(h.si)}${h.polar && !String(h.value).includes("∠") ? " · " + esc(h.polar) : ""}</div>` : ""}</div>`).join("")
-    : `<div class="muted" style="font-size:12.5px;line-height:1.5">Units work everywhere: <code>10 kΩ * 2 mA</code>, <code>c / 2.4 GHz in cm</code>.<br>SPICE suffixes: <code>4.7k</code>, <code>10n</code>, <code>2.2u</code> (milli needs a unit: <code>5 mA</code>).<br><code>R1 = 4.7k</code> stores; <code>R1 || 10k</code> is parallel; <code>(3+4j) in polar</code>; <code>dB(0.5)</code>.<br>Angles: RAD/DEG switch at the top (Ctrl+D). Writing <code>sin(30 deg)</code> or <code>asin(0.5) in rad</code> overrides it.<br>Constants: c, q, k_B, eps0, mu0, h, g, V_T.</div>`;
+    : `<div class="muted" style="font-size:12.5px;line-height:1.5" dir="auto">Units work everywhere: <code>10 kΩ * 2 mA</code>, <code>c / 2.4 GHz in cm</code>.<br>SPICE suffixes: <code>4.7k</code>, <code>10n</code>, <code>2.2u</code> (milli needs a unit: <code>5 mA</code>).<br><code>R1 = 4.7k</code> stores; <code>R1 || 10k</code> is parallel; <code>(3+4j) in polar</code>; <code>dB(0.5)</code>.<br>Angles: RAD/DEG switch at the top (Ctrl+D). Writing <code>sin(30 deg)</code> or <code>asin(0.5) in rad</code> overrides it.<br>Constants: c, q, k_B, eps0, mu0, h, g, V_T.</div>`;
   $("#calcHist").scrollTop = 1e9;
   $("#calcVars").innerHTML = Object.entries(CALC.vars).filter(([k]) => k !== "ans").map(([k, v]) => `<span data-v="${esc(k)}" title="click to insert">${esc(k.replace(/_(\d+)$/, "$1"))}<b>= ${esc(v.show)}</b> <b data-rm="${esc(k)}">✕</b></span>`).join("");
   $("#calcHist").querySelectorAll(".chi").forEach(el => el.onclick = (ev) => {
@@ -2216,7 +2232,7 @@ $("#partIn").addEventListener("input", () => { clearTimeout(partT); partT = setT
   $("#partsOut").innerHTML = ["E12", "E24", "E96"].map(s => { const n = d[s];
     return `<div class="ser"><div style="display:flex;justify-content:space-between"><b>${s}</b><span class="muted" style="font-size:12px">${{ E12: "±10%", E24: "±5%", E96: "±1%" }[s]}</span></div>
       <div>nearest <b>${f(n.nearest)}</b> <span class="muted">(${n.error_pct >= 0 ? "+" : ""}${n.error_pct.toFixed(1)}%)</span> · below ${f(n.below)} · above ${f(n.above)}</div>
-      ${u === "Ω" ? `<div class="resbody">${n.bands.map(c => `<span class="band" style="background:${BANDC[c]}" title="${c}"></span>`).join("")}<span class="band" style="background:${s === "E96" ? BANDC.brown : s === "E24" ? BANDC.gold : BANDC.silver};margin-left:10px" title="tolerance"></span></div>
+      ${u === "Ω" ? `<div class="resbody">${n.bands.map(c => `<span class="band" style="background:${BANDC[c]}" title="${c}"></span>`).join("")}<span class="band" style="background:${s === "E96" ? BANDC.brown : s === "E24" ? BANDC.gold : BANDC.silver};margin-inline-start:10px" title="tolerance"></span></div>
         <div class="muted" style="font-size:12px">${n.bands.join(" · ")}</div>` : ""}</div>`; }).join("");
 }, 250); });
 $("#phoneClose").onclick = () => $("#phoneDlg").close();
@@ -2524,7 +2540,7 @@ function buildParsons(q, body, A, locked){
   const pool = body.querySelector(".ppool"), prog = body.querySelector(".pprog");
   const byId = Object.fromEntries(q.blocks.map(b => [b.id, b]));
   const mk = b => { const d = document.createElement("div"); d.className = "pblock"; d.dataset.id = b.id; d.dataset.lv = "0"; d.draggable = !locked;
-    d.innerHTML = `<span class="ptxt">${esc(b.text)}</span><span class="pctl">${q.indentation ? `<button data-a="out" title="outdent">⇤</button><button data-a="in" title="indent">⇥</button>` : ""}<button data-a="up" title="up">↑</button><button data-a="dn" title="down">↓</button><button data-a="rm" title="back to blocks">✕</button></span>`;
+    d.innerHTML = `<span class="ptxt">${own(b.text)}</span><span class="pctl">${q.indentation ? `<button data-a="out" title="outdent">⇤</button><button data-a="in" title="indent">⇥</button>` : ""}<button data-a="up" title="up">↑</button><button data-a="dn" title="down">↓</button><button data-a="rm" title="back to blocks">✕</button></span>`;
     d.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", b.id); d.classList.add("dragging"); });
     d.addEventListener("dragend", () => d.classList.remove("dragging"));
     d.addEventListener("click", e => { if (locked) return; const a = e.target.dataset && e.target.dataset.a;
@@ -2588,7 +2604,7 @@ function buildPredict(q, body, A, locked){
 function flashMsg(c, m){ const f = c.querySelector(".qfoot"); const s = document.createElement("span"); s.className = "muted"; s.textContent = m; f.prepend(s); setTimeout(() => s.remove(), 2200); }
 function circuitCard(d){
   const c = document.createElement("div"); c.className = "democard circuitcard";
-  c.innerHTML = `<div class="dt"><span>🔌 ${esc(d.title)}</span><span><a href="#" class="muted openlab" style="font-size:12.5px">⤢ open in the lab</a></span></div>`;
+  c.innerHTML = `<div class="dt"><span>🔌 ${own(d.title)}</span><span><a href="#" class="muted openlab" style="font-size:12.5px">⤢ open in the lab</a></span></div>`;
   const f = document.createElement("iframe"); f.src = d.url; f.style.height = (d.height || 470) + "px"; f.loading = "lazy"; f.title = d.title;
   c.appendChild(f);
   c.querySelector(".openlab").onclick = async (e) => { e.preventDefault(); let circ = null;
@@ -2618,20 +2634,20 @@ window.addEventListener("message", (ev) => {
     const c = ev.data.circuit || {}, report = ev.data.text + "\n\nCircuit file (for show_circuit):\n" + JSON.stringify(c);
     addFiles([new File([report], `circuit - ${(c.title || "circuit").replace(/[^\w\- ]+/g, "_").slice(0, 40)}.txt`, { type:"text/plain" })]);
     const ov = $("#labOv"); if (ov) ov.classList.remove("on");
-    setInput(`Here's my circuit “${c.title || "circuit"}”. `);
+    setInput(UI.say(`Here's my circuit “${c.title || "circuit"}”. `));
   }
 });
 
 function demoCard(d){
   const c = document.createElement("div"); c.className = "democard";
-  c.innerHTML = `<div class="dt"><span>🧪 ${esc(d.title)}</span><a href="${esc(d.url)}" target="_blank" rel="noopener" class="muted" style="font-size:12.5px">open full size ↗</a></div>`;
+  c.innerHTML = `<div class="dt"><span>🧪 ${own(d.title)}</span><a href="${esc(d.url)}" target="_blank" rel="noopener" class="muted" style="font-size:12.5px">open full size ↗</a></div>`;
   const f = document.createElement("iframe"); f.setAttribute("sandbox", "allow-scripts"); f.src = d.url; f.style.height = (d.height || 420) + "px"; f.loading = "lazy";
   c.appendChild(f); return c;
 }
 
 /* ---------------- dictation (browser speech recognition) ---------------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let dictLang = localStorage.getItem("uh_dict_lang") || "en-US";
+let dictLang = localStorage.getItem("uh_dict_lang") || (UI.he ? "he-IL" : "en-US");
 function attachDictation(btn, target){
   if (!SR){ btn.hidden = true; return; }
   let rec = null;
@@ -2676,7 +2692,7 @@ document.addEventListener("mouseup", e => {   // select text in the lesson -> as
   const sel = window.getSelection(), t = sel && sel.toString().trim();
   if (t && t.length > 2 && t.length < 400 && $("#thread").contains(sel.anchorNode)){
     const r = sel.getRangeAt(0).getBoundingClientRect(); b.style.display = "block"; b.style.left = (r.left + window.scrollX) + "px"; b.style.top = (r.bottom + window.scrollY + 6) + "px";
-    b.onclick = () => { b.style.display = "none"; bh.style.display = "none"; askSide(`About "${t}": explain briefly.`); };
+    b.onclick = () => { b.style.display = "none"; bh.style.display = "none"; askSide(UI.say(`About "${t}": explain briefly.`)); };
     bh.style.display = "block"; bh.style.left = (r.left + window.scrollX + b.offsetWidth + 6) + "px"; bh.style.top = b.style.top;
     bh.onclick = () => { b.style.display = "none"; bh.style.display = "none"; openBranchPanel(t); };
   } else { b.style.display = "none"; bh.style.display = "none"; }
@@ -2924,9 +2940,9 @@ function renderPlan(){
       <title>${esc(n.title)} · ${ST_LABEL[s]}</title></g>`;
   }
   const conf = plan.confirmed ? "" : `<div class="pp-confirm"><button class="btn primary" id="ppYes">✓ Looks good, let's start</button><button class="btn" id="ppChange">✎ Change something</button></div>`;
-  const hist = (plan.history || []).slice(-3).map(h => `v${h.version + 1} at ${h.t}: ${esc(h.reason)}`).join("<br>");
+  const hist = (plan.history || []).slice(-3).map(h => `v${h.version + 1} · ${h.t}: ${own(h.reason)}`).join("<br>");
   el.innerHTML = `
-    <div class="pp-head"><div><div class="pp-goal">🎯 ${esc(plan.goal)}</div>
+    <div class="pp-head"><div><div class="pp-goal">🎯 ${own(plan.goal)}</div>
       <div class="pp-meta">${plan.completed ? "Goal reached 🎉" : `${pp.done} of ${pp.total} covered`} · plan v${plan.version}</div></div>
       <button class="iconbtn" id="ppClose" title="Hide map">✕</button></div>
     <div class="bar"><i style="width:${100 * pp.done / pp.total}%"></i></div>
@@ -2939,7 +2955,7 @@ function renderPlan(){
   el.querySelectorAll(".pn").forEach(g => g.onclick = () => { PM.sel = g.dataset.id; renderPlan(); });
   $("#ppClose").onclick = () => { PM.userClosed = true; document.body.classList.remove("planopen"); };
   if ($("#ppYes")) $("#ppYes").onclick = () => send("The plan looks good, let's start.");
-  if ($("#ppChange")) $("#ppChange").onclick = () => setInput("I'd like to change the plan: ");
+  if ($("#ppChange")) $("#ppChange").onclick = () => setInput(UI.say("I'd like to change the plan: "));
   if (PM.sel && node(PM.sel)) showPlanNode(plan, node(PM.sel), S[PM.sel] || "later", M[PM.sel]);
 }
 function showPlanNode(plan, n, s, mastery){
@@ -2947,10 +2963,10 @@ function showPlanNode(plan, n, s, mastery){
   const pre = plan.edges.filter(e => e[1] === n.id).map(e => plan.nodes.find(x => x.id === e[0]).title);
   const ev = ["correct","partial","wrong"].filter(k => v[k]).map(k => `${v[k]} ${k}`).join(" · ");
   $("#ppNode").innerHTML = `<div class="pp-node">
-    <h4>${esc(n.title)}</h4>
-    <div class="muted">${{foundation:"Foundation", step:"Station", goal:"Goal"}[n.kind]} · ${ST_LABEL[s]}${mastery ? ` · your mastery: ${mastery}` : ""}${ev ? ` · answers: ${ev}` : ""}</div>
-    ${n.note ? `<div style="margin-top:6px">${esc(n.note)}</div>` : ""}
-    ${pre.length ? `<div style="margin-top:6px"><span class="muted">Builds on:</span> ${pre.map(esc).join(", ")}</div>` : ""}
+    <h4>${own(n.title)}</h4>
+    <div class="muted"><span>${{foundation:"Foundation", step:"Station", goal:"Goal"}[n.kind]}</span><span> · ${ST_LABEL[s]}${mastery ? ` · your mastery: ${mastery}` : ""}${ev ? ` · answers: ${ev}` : ""}</span></div>
+    ${n.note ? `<div style="margin-top:6px">${own(n.note)}</div>` : ""}
+    ${pre.length ? `<div style="margin-top:6px"><span class="muted">Builds on:</span> ${pre.map(own).join(", ")}</div>` : ""}
     <div class="acts">
       <button class="btn" data-a="next">▶ Work on this next</button>
       ${s !== "held" ? `<button class="btn" data-a="know">✓ I already know this</button>` : `<button class="btn" data-a="unknow">↺ Actually, teach me this</button>`}
