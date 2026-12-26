@@ -1,6 +1,6 @@
 # UniHarness
 
-A personal teaching agent for **anything you want to learn**: a language, an instrument, a tool for work, a university course, or one question that's bugging you. It first **measures what you already know**, then teaches from exactly there, and stores everything you learn in a **brain**: a knowledge graph shared across everything you study.
+UniHarness is a locally run AI tutor that assesses what you know, builds a study plan, and teaches through guided practice. It can use your course materials, tracks progress in a shared knowledge graph, and works with a choice of local or hosted model backends.
 
 - **Harness any agent:** the tutor can run on **Claude Code** (your Claude plan, the default), **Codex** (your ChatGPT plan), **Gemini CLI** (your Google account), **any MCP-capable command-line agent**, **any OpenAI-compatible endpoint** (local models via Ollama / LM Studio, or OpenRouter, OpenAI, Gemini API…), or an Anthropic API key. Switch with the 🤖 button, even mid-course: the brain, learner model, skills and tools stay the same.
 - **Probe first:** before teaching a new goal, it asks a few sharp questions to find your floor (what you reliably reason from) and your ceiling (where your reasoning runs out). You get an assessment card, then a plan from that point to the goal.
@@ -365,15 +365,21 @@ This copy has no Google registration. Whoever publishes it does this once, for f
 
 ## How it works
 
+```mermaid
+flowchart TD
+    accTitle: UniHarness architecture
+    accDescr: The browser and Telegram connect through FastAPI, and the terminal connects directly to the tutor. The tutor uses model backends, study tools, and local files.
+    Browser["Web browser"] --> Server["Local FastAPI server"]
+    Telegram["Telegram bot (optional)"] --> Server
+    Server --> Tutor["Tutor core"]
+    CLI["Terminal CLI"] --> Tutor
+    Tutor <-->|"Prompts and replies"| Backend["Model backends"]
+    Tutor <-->|"Calls and results"| Tools["Study tools"]
+    Tutor <-->|"Session and learning context"| Data["Local data and course files"]
+    Tools --> Data
 ```
-your message
-  → system prompt = teaching doctrine + probe rules + your profile + active course
-                    (conventions, files, learner model, last session) + phase (probe/teach)
-                    + brain context retrieved for this message + active mode
-  → Claude streams a reply and may call tools
-  → tools run (Python check, search materials, update learner model, plan…)
-  → results go back to Claude → repeat until it answers (max 24 steps)
-```
+
+The tutor builds each turn's context from the active study mode, learner profile, session history, and relevant knowledge from the shared graph. Model backends can call study tools to search materials, check calculations in Python, or update a study plan.
 
 | File | Role |
 |---|---|
