@@ -19,7 +19,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 name="uniharness-$(date +%Y%m%d-%H%M%S).tar.gz"
 
-skip=(--exclude=./agent_work --exclude=./server.json --exclude=./settings.yaml --exclude='.tmp-*')
+skip=(--exclude=./agent_work --exclude=./server.json --exclude=./settings.yaml --exclude=./backup.json --exclude='./before-restore-*' --exclude='./.restore-*' --exclude='.tmp-*')
 while IFS= read -r f; do skip+=("--exclude=./$(basename "$f")"); done \
   < <(find "$data" -maxdepth 1 -type f -exec grep -lE '"?([a-z_]*token|api_key)"? *:' {} +)
 

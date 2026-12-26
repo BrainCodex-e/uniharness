@@ -27,6 +27,10 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     """make_llm/make_brain build the backends; managed=True lets the UI switch agents (settings.yaml)."""
     cfg.ensure_dirs()
     load_profile(cfg.profile_path)  # writes the default profile on first run
+    if managed:
+        from .setup import init_setup
+
+        init_setup(cfg)
     app = FastAPI(title="UniHarness")
     app.mount("/vendor", StaticFiles(directory=WEB / "vendor"), name="vendor")
     app.mount("/circuit", StaticFiles(directory=WEB / "circuit", html=True), name="circuit")
@@ -983,6 +987,100 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
                 a.llm = new_llm
         return {"ok": True}
 
+    # ------------------------------------------------------------------ first-run setup
+    from . import setup as S
+
+    sign_ins = S.SignIns()
+
+    def own_page(request: Request):
+        """Another website open in the same browser must not be able to start a sign-in or change the setup."""
+        origin = request.headers.get("origin")
+        if origin and origin.split("://", 1)[-1] != request.headers.get("host"):
+            raise HTTPException(403, "Only UniHarness itself can do this.")
+        if not managed:
+            raise HTTPException(400, "setup is disabled in this mode")
+
+    @app.get("/api/setup")
+    def setup_get():
+        s = B.load_settings(cfg)
+        return {"managed": managed, "done": not managed or S.setup_done(cfg), "agent": s["agent"],
+                "agents": [B.agent_status(cfg, k, s) for k in ("claude-code", "codex", "gemini")] if managed else [],
+                "current": B.agent_status(cfg, s["agent"], s) if managed else None,
+                "profile": S.profile_form(load_profile(cfg.profile_path)), "data_dir": str(cfg.data_dir)}
+
+    @app.get("/api/setup/login/{kind}")
+    def setup_login_status(kind: str):
+        if kind not in ("claude-code", "codex"):
+            raise HTTPException(404, "unknown agent")
+        return {**sign_ins.status(kind), "agent": B.agent_status(cfg, kind)}
+
+    @app.post("/api/setup/login/{kind}")
+    def setup_login(kind: str, request: Request):
+        own_page(request)
+        try:
+            return sign_ins.start(kind)
+        except (RuntimeError, OSError) as e:
+            raise HTTPException(400, str(e))
+
+    @app.post("/api/setup/login/{kind}/code")
+    async def setup_login_code(kind: str, request: Request):
+        own_page(request)
+        try:
+            sign_ins.code(kind, str((await request.json()).get("code", "")))
+        except RuntimeError as e:
+            raise HTTPException(400, str(e))
+        return {"ok": True}
+
+    @app.delete("/api/setup/login/{kind}")
+    def setup_login_cancel(kind: str, request: Request):
+        own_page(request)
+        sign_ins.cancel(kind)
+        return {"ok": True}
+
+    @app.post("/api/setup/test")
+    def setup_test(request: Request):
+        """One tiny message to the current agent, for agents that can't tell us whether they're signed in."""
+        own_page(request)
+        try:
+            reply = llm().complete("Reply with the single word: ready", 20)
+        except Exception as e:
+            return {"ok": False, "error": str(e)[:300]}
+        return {"ok": bool(reply), "error": "" if reply else "It didn't answer. Check that it's signed in, then try again."}
+
+    @app.post("/api/setup/interview")
+    def setup_interview(request: Request, body: dict):
+        """The short chat that helps you say how you like to learn, with the agent you connected."""
+        own_page(request)
+        messages = body.get("messages")
+        try:
+            return S.interview(llm(), messages if isinstance(messages, list) else [], body)
+        except Exception as e:
+            raise HTTPException(400, str(e)[:300] or "The AI didn't answer. Try again.")
+
+    @app.put("/api/setup/profile")
+    async def setup_profile(request: Request):
+        own_page(request)
+        form = await request.json()
+        import yaml
+
+        load_profile(cfg.profile_path)
+        try:
+            text = S.update_profile(cfg.profile_path.read_text(encoding="utf-8"), form)
+        except yaml.YAMLError:
+            raise HTTPException(400, "profile.yaml has a syntax error. Fix it in the advanced editor first.")
+        cfg.profile_path.write_text(text, encoding="utf-8")
+        return {"ok": True}
+
+    @app.post("/api/setup/done")
+    def setup_finish(request: Request):
+        own_page(request)
+        S.finish_setup(cfg)
+        return {"ok": True}
+
+    from .backup import register as register_backup
+
+    register_backup(app, cfg, managed=managed, own_page=own_page)
+
     @app.post("/api/sessions/{sid}/agent")
     async def session_agent(sid: str, request: Request):
         """Change the agent for this conversation only. The new agent gets the whole conversation so far."""
@@ -1052,6 +1150,10 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     @app.get("/library.js")
     def library_js():
         return FileResponse(WEB / "library.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/setup.js")
+    def setup_js():
+        return FileResponse(WEB / "setup.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/skills")
     def skills():

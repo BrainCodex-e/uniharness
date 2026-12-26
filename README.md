@@ -19,14 +19,15 @@ The teaching approach is inspired by [LearnHarness](https://github.com/amosblomq
 
 ## Quick start
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Claude Code first. It runs on your **Claude subscription** through Claude Code. **No API key needed.**
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first. UniHarness runs on an AI plan you already have (Claude, ChatGPT or Google). **No API key needed.**
 
 ```bash
 cd uniharness
 uv sync
-claude                     # one time: sign in with /login, then exit
 uv run uniharness          # opens http://localhost:8765
 ```
+
+The first time, a short setup helps you sign in and asks how you like to learn. It's in English and Hebrew, and you can write your answers in any language. Not sure what to write? Click **✨ Help me write this** and the AI you connected asks a few short questions and drafts it for you. Claude Code comes with the app. For ChatGPT, install Codex first (`npm install -g @openai/codex`). Sign-in happens on the provider's own page; UniHarness never sees your password.
 
 If the app says Claude Code isn't signed in (this can happen on macOS, where the login lives in the Keychain), make a long-lived token instead:
 
@@ -295,7 +296,7 @@ Add `probe: true` to the header to make the mode start with the probe phase. A f
 
 ## How you like to learn
 
-Click **⚙ How I like to learn** (or edit `data/profile.yaml`). Everything there goes into the agent's instructions on every message:
+Click **⚙ How I like to learn** for a short form, or edit every setting in `data/profile.yaml`. Everything there goes into the agent's instructions on every message:
 
 ```yaml
 language: English            # math always stays in LaTeX
@@ -330,7 +331,37 @@ data/
 
 Change the location with `UNIHARNESS_DATA=/path/to/folder`. Point it at a synced folder (Drive, Dropbox) to use the same data on two computers.
 
-**Backups:** `data/` is never committed to git, so back it up yourself. `scripts/backup.sh <folder or rclone remote>` saves a dated archive and keeps the newest 7. It leaves out saved sign-in tokens and agent settings.
+### Back up to Google Drive
+
+Your data is never committed to git, so turn on backups (what's stored and sent where: [PRIVACY.md](PRIVACY.md)):
+
+1. Open **📚 Library → ☁ Backup** and click **Connect Google Drive**.
+2. Choose your Google account and allow access. If Google shows a checkbox for Drive files, tick it.
+3. Click **Back up now**.
+
+After that, UniHarness backs up once a week while it's open. If it was closed when a backup was due, it runs soon after you next open it.
+
+- **Where it goes:** a folder called `UniHarness backups` in your own Drive. UniHarness can only see files it created there.
+- **What's kept:** the newest backup. The previous one moves to Drive's trash once the new one is safely uploaded.
+- **What's left out:** sign-ins, API keys and agent settings. Connect those again on a new computer.
+- **Encryption (optional):** click **Encrypt with a passphrase** before you back up. Keep the passphrase somewhere safe: without it, nobody can open the backup.
+
+**To restore**, also on a new computer: connect the same Google account, click **Restore** next to the backup, then close UniHarness and start it again. What you had before is kept in `data/before-restore-<date>/`.
+
+To back up to a folder instead, run `scripts/backup.sh <folder>`.
+
+<details>
+<summary>The page says Google Drive isn't set up (for people who publish their own copy)</summary>
+
+This copy has no Google registration. Whoever publishes it does this once, for free:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/projectcreate), create a project and enable the **Google Drive API**.
+2. In **Google Auth Platform**, register the app as **External** and add only the `drive.file` scope.
+3. Fill in the home page and privacy policy under **Branding**, then click **Publish app** under **Audience**. In "Testing", Google disconnects users every 7 days.
+4. Under **Clients**, create a **Desktop app** client and download its JSON file.
+5. Save it as `~/.config/uniharness/google_client.json` to use it yourself, or as `uniharness/google_client.json` to include it for everyone who uses your copy. Restart UniHarness.
+
+</details>
 
 ## How it works
 

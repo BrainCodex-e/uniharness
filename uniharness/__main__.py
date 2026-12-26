@@ -33,6 +33,11 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
 
     cfg = Config()
+    if args.mode in ("web", "cli") and cfg.data_dir.is_dir():
+        from .backup import apply_restore
+
+        if kept := apply_restore(cfg.data_dir):
+            print(f"Backup restored. What you had before is in {kept}")
     cfg.ensure_dirs()
     if args.mode == "moodle-callback":
         sys.exit(moodle_callback(cfg, args.link or ""))
@@ -94,7 +99,7 @@ def main(argv: list[str] | None = None) -> None:
     st = B.agent_status(cfg, settings["agent"], settings)
     print(f"UniHarness running at {url}  ·  data in {cfg.data_dir}  ·  agent: {st['label']} ({st['plan']})")
     if not st["ready"]:
-        print(f"⚠  {st['label']}: {st['detail']}  (switch agents with the 🤖 button)")
+        print(f"⚠  {st['label']}: {st['detail']}  (the app will help you set it up)")
     if not args.no_browser:
         try:
             webbrowser.open(url)

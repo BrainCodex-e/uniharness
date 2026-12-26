@@ -62,10 +62,10 @@ function openLibrary(tab, subject){
 function closeLibrary(){ document.body.classList.remove("lib"); }
 async function renderLib(){
   const o = await libApi(""), tab = LIB.tab; LIB.o = o;
-  const tabs = [["subjects","📁 Subjects & files", o.subjects.filter(s => !s.open).length],["sessions","💬 Sessions", o.sessions],["memory","🧠 Memory", null],["agents","🤖 Agents", null],["trash","🗑 Trash", o.trash]];
+  const tabs = [["subjects","📁 Subjects & files", o.subjects.filter(s => !s.open).length],["sessions","💬 Sessions", o.sessions],["memory","🧠 Memory", null],["agents","🤖 Agents", null],["trash","🗑 Trash", o.trash],["backup","☁ Backup", null]];
   $("#libTabs").innerHTML = tabs.map(([k, l, n]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}" aria-pressed="${k === tab}">${l}${n == null ? "" : ` <span class="n">${n}</span>`}</button>`).join("");
   $("#libTabs").querySelectorAll("button").forEach(b => b.onclick = () => { LIB.sel.clear(); LIB.tab = b.dataset.t; renderLib(); });
-  await ({ subjects:libSubjects, sessions:libSessions, memory:libMemory, agents:libAgents, trash:libTrash })[tab](o);
+  await ({ subjects:libSubjects, sessions:libSessions, memory:libMemory, agents:libAgents, trash:libTrash, backup:libBackup })[tab](o);
 }
 
 /* ---- subjects & files */
@@ -231,3 +231,72 @@ $("#filesLink").onclick = () => openLibrary("subjects", (state.st || {}).course 
 $("#histAll").onclick = () => openLibrary("sessions");
 $("#bManage").onclick = () => { const v = $("#bScope").value; LIB.f = { q:"", type:"", subject: v.startsWith("c:") ? v.slice(2) : "", show:"", sort:"new" }; openLibrary("memory"); };
 document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("lib") && !document.querySelector("dialog[open]")) closeLibrary(); });
+
+/* ---- backup (Google Drive) ---- */
+const bkApi = async (path = "", body) => {
+  const r = await fetch("/api/backup" + path, body ? { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) } : undefined);
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : "That didn't work. Try again."); return d;
+};
+function askPassphrase(title, sub, confirm){  // resolves to the text, or null
+  return new Promise(ok => {
+    const d = $("#courseDlg"); let out = null;
+    $("#cdTitle").textContent = title; $("#cdSub").textContent = sub;
+    $("#cdOpts").innerHTML = `<form style="display:grid;gap:8px"><input class="libin" type="password" autocomplete="off" aria-label="Passphrase" placeholder="Passphrase">${confirm ? `<input class="libin" type="password" autocomplete="off" aria-label="Passphrase again" placeholder="Type it again">` : ""}<span class="muted" role="status"></span><button class="btn primary">Continue</button></form>`;
+    const [a, b] = $("#cdOpts").querySelectorAll("input");
+    $("#cdOpts form").onsubmit = e => { e.preventDefault(); const say = m => $("#cdOpts form .muted").textContent = m;
+      if (confirm && a.value.length < 8) return say("Use at least 8 characters."); if (confirm && a.value !== b.value) return say("They don't match."); out = a.value; d.close(); };
+    $("#cdCancel").onclick = () => d.close(); d.onclose = () => { $("#cdOpts").innerHTML = ""; ok(out); }; d.showModal(); a.focus();
+  });
+}
+async function libBackup(){
+  const el = $("#libBody"), s = await bkApi(), here = () => LIB.tab === "backup" && document.body.classList.contains("lib");
+  if (!here()) return;
+  const act = (id, fn) => { const b = $(id); if (b) b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e){ toast("⚠ " + e.message); } if (here()) libBackup(); }; };
+  if (s.restore_waiting){
+    el.innerHTML = `<h3>Your backup is ready to restore</h3><p>Close UniHarness and start it again to finish. What you have now is moved to a <code>before-restore</code> folder inside your data folder, not deleted.</p><button class="btn" id="bkNoRestore">Don't restore</button>`;
+    return act("#bkNoRestore", () => bkApi("/cancel-restore", {}));
+  }
+  if (!s.connected){
+    el.innerHTML = `<h3>Back up to Google Drive</h3><p>Saves your subjects, sessions, memory and progress to your own Drive once a week while UniHarness is open. Each backup replaces the previous one, which goes to Drive's trash. It can only see files it creates there. Sign-ins and API keys are never included.</p>
+      ${s.available ? `<button class="btn primary" id="bkGo">${s.signing_in ? "Open Google's page again" : "Connect Google Drive"}</button>${s.signing_in ? ` <button class="btn" id="bkStop">Cancel</button><p class="muted" role="status">Finish in the tab that opened. This page updates by itself.</p>` : ""}`
+        : `<p class="muted">Google Drive isn't set up in this copy of UniHarness yet. You can still back up to a folder with <code>scripts/backup.sh</code>.</p>`}
+      ${s.signin_error || s.error ? `<p style="color:var(--bad)">${esc(s.signin_error || s.error)}</p>` : ""}`;
+    if ($("#bkGo")) $("#bkGo").onclick = async () => {
+      const w = window.open("", "_blank");  // opened by the click itself, so it isn't blocked as a pop-up
+      try { const { url } = await bkApi("/connect", {}); if (w) w.location = url; else location.href = url; } catch (e){ if (w) w.close(); toast("⚠ " + e.message); }
+      libBackup();
+    };
+    act("#bkStop", () => bkApi("/cancel", {}));
+    if (s.signing_in) setTimeout(() => { if (here()) bkApi().then(n => { if (!n.signing_in) libBackup(); else setTimeout(() => here() && libBackup(), 1500); }); }, 1500);
+    return;
+  }
+  el.innerHTML = `<h3>Google Drive${s.account ? ` · ${esc(s.account)}` : ""}</h3>
+    <p role="status">${s.doing ? esc(s.doing) : s.last ? `Last backup: ${new Date(s.last * 1000).toLocaleString()} · ${fmtSize(s.size)}` : "No backup yet."}</p>
+    ${s.error && !s.doing ? `<p style="color:var(--bad)">The last backup failed: ${esc(s.error)}</p>` : ""}
+    <div class="libbar"><button class="btn primary" id="bkRun" ${s.doing ? "disabled" : ""}>Back up now</button>
+      <label><input type="checkbox" id="bkAuto" ${s.auto ? "checked" : ""}> Every week while UniHarness is open</label></div>
+    <p>${s.encrypted ? "🔒 Encrypted with your passphrase before upload." : "Not encrypted: anyone who can open your Drive can read it."} <button class="lnkb" id="bkPass">${s.encrypted ? "Change passphrase" : "Encrypt with a passphrase"}</button>${s.encrypted ? ` <button class="lnkb" id="bkPlain">Stop encrypting</button>` : ""}</p>
+    <h3>Backups in your Drive</h3><div id="bkList" class="muted">Loading…</div>
+    <p><button class="lnkb" id="bkOff">Disconnect Google Drive</button></p>`;
+  $("#bkRun").onclick = async () => { $("#bkRun").disabled = true; el.querySelector("[role=status]").textContent = "Backing up…"; try { await bkApi("/run", {}); toast("Backed up"); } catch (e){ toast("⚠ " + e.message); } if (here()) libBackup(); };
+  $("#bkAuto").onchange = e => bkApi("/auto", { on:e.target.checked }).catch(x => toast("⚠ " + x.message));
+  act("#bkPass", async () => { const t = await askPassphrase("Encrypt your backups", "You'll need this passphrase to restore on another computer. If you lose it, nobody can open these backups. Backups already in Drive don't change.", true); if (t) await bkApi("/passphrase", { text:t }); });
+  act("#bkPlain", () => bkApi("/passphrase", { text:"" }));
+  act("#bkOff", async () => { if (await askChoice("Disconnect Google Drive?", "Weekly backups stop. The backups already in your Drive stay there.", [["yes", "Disconnect", ""]])) await bkApi("/disconnect", {}); });
+  try {
+    const list = await bkApi("/list"); if (!here() || !$("#bkList")) return;
+    $("#bkList").className = ""; $("#bkList").innerHTML = list.length ? `<table class="libt"><thead><tr><th>Date</th><th>Size</th><th>From</th><th></th></tr></thead><tbody>${list.map((b, i) => `<tr><td class="nm">${b.encrypted ? "🔒 " : ""}${new Date(b.created).toLocaleString()}</td><td>${fmtSize(b.size)}</td><td>${b.here ? "This computer" : "Another copy"}</td><td class="act"><button class="btn" data-bk="${i}">Restore</button></td></tr>`).join("")}</tbody></table>` : `<p class="muted">None yet.</p>`;
+    $("#bkList").querySelectorAll("[data-bk]").forEach(x => x.onclick = async () => {
+      const b = list[+x.dataset.bk];
+      if (!await askChoice("Restore this backup?", "It replaces your subjects, sessions and memory the next time UniHarness starts. What you have now is kept in a separate folder.", [["yes", "Restore", new Date(b.created).toLocaleString()]])) return;
+      const go = p => bkApi("/restore", { id:b.id, passphrase:p });
+      try {
+        toast("Downloading…");
+        try { await go(""); } catch (e){ if (!/passphrase/i.test(e.message)) throw e; const p = await askPassphrase("Passphrase for this backup", "The one you chose when it was made.", false); if (!p) return; await go(p); }
+      } catch (e){ toast("⚠ " + e.message); }
+      libBackup();
+    });
+  } catch (e){ if ($("#bkList")) $("#bkList").textContent = e.message; }
+}
+// a backup that stopped working must not stay quiet
+bkApi().then(s => { if (s.error) toast("⚠ Backup: " + s.error, ["Open", () => openLibrary("backup")]); }).catch(() => {});

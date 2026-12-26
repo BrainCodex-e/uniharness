@@ -232,27 +232,34 @@ def agent_status(cfg, kind: str, s: dict | None = None) -> dict:
     """Is this agent usable right now? Cheap checks only (no model calls)."""
     s = s or load_settings(cfg)
     info = {"key": kind, **AGENTS[kind], "ready": False, "detail": "",
+            "installed": True, "signed_in": None, "account": "",  # signed_in None: this agent can't tell us
             "efforts": list(AGENT_EFFORTS[kind]), "models": agent_models(kind, s)}
     info["model_labels"], info["default_model"] = agent_model_info(kind)
     if kind == "claude-code":
         try:
             import claude_agent_sdk  # noqa: F401
 
-            info["ready"] = True
-            info["detail"] = "Claude Code is bundled with the app" + (" and installed" if shutil.which("claude") else "") + ". Sign in once with `claude` → /login."
+            from .setup import claude_login
+
+            login = claude_login()
+            info["signed_in"], info["account"] = login["signed_in"], login["account"]
+            info["ready"] = login["signed_in"] is not False  # an old CLI that can't say gets the benefit of the doubt
+            info["detail"] = {True: "Signed in", False: "Not signed in yet"}.get(
+                login["signed_in"], "Installed. Couldn't check the sign-in: run `claude`, then /login, if it doesn't answer.")
         except ImportError:
             info["detail"] = "pip install claude-agent-sdk"
     elif kind in ("codex", "gemini"):
         exe = shutil.which(kind)
         if not exe:
             pkg = "@openai/codex" if kind == "codex" else "@google/gemini-cli"
+            info["installed"] = False
             info["detail"] = f"Not installed: npm install -g {pkg}"
         else:
             info["ready"] = True
             if kind == "codex":
                 rc, out = _run([exe, "login", "status"])
                 info["detail"] = out.splitlines()[-1] if out else "installed"
-                info["ready"] = rc == 0
+                info["ready"] = info["signed_in"] = rc == 0
                 if rc != 0:
                     info["detail"] = "Installed, not signed in: run `codex login`"
             else:
