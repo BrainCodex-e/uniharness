@@ -6,7 +6,7 @@ A personal teaching agent for **anything you want to learn**: a language, an ins
 - **Probe first:** before teaching a new goal, it asks a few sharp questions to find your floor (what you reliably reason from) and your ceiling (where your reasoning runs out). You get an assessment card, then a plan from that point to the goal.
 - **A live plan map:** after measuring your level, the tutor draws a dependency map from what you hold to your goal (foundations at the bottom, goal on top), explains the approach, and waits for your OK. Every question moves "📍 you are here"; the map is redrawn when teaching shows it was wrong; unfinished plans carry over to your next session.
 - **The brain:** every idea that lands becomes a proposition in a graph, linked by reasoning chains ("these premises ⇒ this conclusion"). The same idea learned in two courses is one node with both tags, so it can bridge from DSP to probability to neuroscience. It's searched on every message (graph-RAG) and you can browse it (🧠 button).
-- **Modes (skills):** `/teach`, `/practice`, `/grill`, `/verify`, `/quick`, `/stuck`, `/lecture`, `/exam`, `/feynman`, `/intuition`, `/cheatsheet`, plus any you write yourself.
+- **Modes (skills):** `/teach`, `/practice`, `/grill`, `/verify`, `/quick`, `/stuck`, `/lecture`, `/exam`, `/feynman`, `/intuition`, `/cheatsheet`, `/anatomy`, plus any you write yourself.
 - **Researches the web** when your materials and brain don't cover something, or when it needs to be current. It reads real sources, cites them inline, and can keep good ones in your brain with their links (`/research <topic>`).
 - **Checks itself:** computable claims go through real Python (numpy, scipy, sympy, python-control) before you see them; factual claims are grounded in your course materials with file+page.
 - **Knows you:** a learner model per course (what's solid, learning or shaky, your misconceptions, spaced-repetition reviews, exam dates).
@@ -127,6 +127,7 @@ The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the mo
   - **✏️ Fill in the code.** Type into the blanks that carry the idea. Answers are checked against accepted answers (ignoring spacing and quote style) or against hidden tests.
 - **`/code` training track.** A gym for any programming skill: lists, numpy, recursion, C pointers, DSP code. It climbs a ladder: predict → arrange → fill in → fix a bug → write it → use it in a new context. Two right in a row moves you up a rung; a miss gets a smaller drill on exactly that mistake, and a confident miss is treated as a misconception to come back to.
 - **Interactive demos.** The tutor can build a small HTML/JS simulation, such as a step response with a damping slider. It runs inline in a sandboxed iframe with no network access.
+- **`/anatomy` isometric figures.** Ask for a figure that explains an idea, and the tutor builds a real working object whose mechanism *is* the concept: a cache key becomes a pin-tumbler lock, a rate limiter a coin-fed machine. It's made of many small shaded parts, with a live readout and calm motion you drive with the pointer and keyboard. It runs in the chat, sandboxed. The tutor writes a Node build script with the bundled [Anatomy](https://github.com/wheresryan22/anatomy) kit (MIT; see `licenses/`), runs its geometry audit and, if Chrome is installed, screenshots and close-ups to check its own work. Needs **Node.js 20.10+**. A figure takes anywhere from several minutes to an hour.
 - **Annotated figures.** The tutor can cut out part of a page from your course PDFs and draw arrows, boxes and labels on it ("look *here*").
 - **Side questions.** Use 💬 **Aside**, or select any text in the lesson and click *Ask aside*. You get a quick answer in a side panel, and the lesson's flow and plan stay as they were.
 - **Branches.** For more than a quick question, use 🌿 **Branch** (top bar, or select text and click *🌿 Branch*). It opens a new conversation about that topic. The tutor there knows the whole lesson so far, so you can go as deep as you like, with checks. The lesson stays exactly where you left it. **↩ Back to lesson** returns you there, and the lesson's tutor gets a short summary of what you covered so it can build on it. Branches show up in the lesson as a marker you can click to reopen.
@@ -366,7 +367,8 @@ your message
 | `tools/learner.py` | Learner model + spaced repetition |
 | `tools/session_tools.py` | Plan, parking lot, locked practice answers, mode switching, wrap-up |
 | `prompts/base.md` | The teaching approach: edit it to change how it teaches everywhere |
-| `skills/*.md` | The modes |
+| `skills/*.md`, `skills/<name>/SKILL.md` | The modes; a folder mode carries its own files (`skills/anatomy/`: the Anatomy kit, references and examples) |
+| `tools/figure_tools.py` | The figure workspace for `/anatomy`: read the kit, write and edit the build script, `run_node`, show the page |
 | `server.py`, `web/index.html` | Local web app (FastAPI + server-sent events, KaTeX math, 3D memory view with three.js + 3d-force-graph, d3 maps, all bundled offline) |
 
 To add a tool: write a function `(args, ctx) -> ToolResult`, wrap it in a `Tool(...)` with a JSON schema, and add it to a `TOOLS` list.

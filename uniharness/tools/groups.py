@@ -46,6 +46,13 @@ GROUPS: dict[str, dict] = {
         "triggers": r"\b(slides?|presentation|deck|pptx|powerpoint|talk|seminar|defen[cs]e)\b|מצגת|שקפים|הרצאה שלי|הצגה",
         "prompt": "",
     },
+    "figures": {
+        "about": "isometric explainer figures: an idea built as an interactive machine with the Anatomy kit (figure_read/figure_write/run_node/figure_show)",
+        "tools": ["figure_read", "figure_write", "figure_edit", "run_node", "figure_show"],
+        "skills": ["anatomy"],
+        "triggers": r"\b(isometric|anatomy figure|explainer figure)\b",
+        "prompt": "# Isometric figures\n- The figure tools (`figure_read`, `figure_write`, `figure_edit`, `run_node`, `figure_show`) build an idea as an interactive isometric machine with the Anatomy kit. They follow the /anatomy mode's method, so when the learner wants such a figure and that mode isn't active, switch to it (`load_skill` anatomy) instead of improvising one.",
+    },
     "coursework": {
         "about": "homework plans and deadlines, past-exam analysis and timed mock exams",
         "tools": ["homework_setup", "homework_update", "homework_list", "exam_analysis_save", "mock_exam_start"],
