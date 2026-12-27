@@ -104,7 +104,7 @@ async function libSubjects(o){
     <table class="libt"><thead><tr><th>Name</th><th>Size</th><th>Attached</th><th>Chat</th><th></th></tr></thead><tbody>${chat.map(f => `<tr>
       <td class="nm"><a href="/api/library/file?subject=${encodeURIComponent(s.slug)}&path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener">📎 <bdi>${esc(f.name)}</bdi></a>${f.same_as ? `<div class="muted" style="font-size:12px">same content as <bdi>${esc(f.same_as)}</bdi></div>` : ""}</td>
       <td>${fmtSize(f.size)}</td><td>${fmtDay(f.modified)}</td><td><a data-open="${esc(f.session)}"><bdi>${mathTitle(f.title)}</bdi></a></td>
-      <td class="act">${f.kept ? `<span class="muted">✓ added</span>` : `<button class="lnkb" data-keep="${esc(f.path)}">Add</button>`}</td></tr>`).join("")}</tbody></table>` : ""}
+      <td class="act">${f.kept ? `<span class="muted">✓ added</span>` : `<button class="lnkb" data-keep="${esc(f.path)}" title="Copies this file out of the chat, so it stays even if you delete the chat">${s.open ? "Keep in my files" : "Keep in subject"}</button>`}</td></tr>`).join("")}</tbody></table>` : ""}
     <h4>Sessions <span class="n">${mine.length}</span></h4>
     ${mine.length ? `<ul class="libl">${mine.slice(0, 30).map(x => `<li><a data-open="${esc(x.id)}"><bdi>${mathTitle(x.title)}</bdi></a><span class="muted">${fmtDay(x.last_active)}${(x.agents || []).length ? " · " + esc(x.agents.map(agentText).join(", ")) : ""}</span></li>`).join("")}</ul>` : `<p class="muted">None yet.</p>`}
     <h4>What you learned <span class="n">${s.facts}</span></h4>

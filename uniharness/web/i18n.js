@@ -18,7 +18,7 @@ window.UI = (() => {
     "Move, rename or delete":"העברה, שינוי שם או מחיקה", "Move, rename or delete this session":"העברה, שינוי שם או מחיקה של השיחה", "Move to…":"העברה אל…", "Rename":"שינוי שם", "Delete…":"מחיקה…", "Rename session":"שינוי שם השיחה",
     "{}: nothing tracked yet":"{}: אין עדיין מעקב", "{n} due":"{} לחזרה", "{} in {n}d":"{} בעוד {} ימים", "in {n} h":"בעוד {} שעות", "in {n} d":"בעוד {} ימים", "today":"היום", "tomorrow":"מחר",
     "all":"הכול", "New session":"שיחה חדשה", "New session · No subject":"שיחה חדשה · ללא נושא", "(UniHarness tools over MCP/HTTP),":"(כלי UniHarness דרך MCP/HTTP),", "Placeholders:":"מצייני מקום:", "Without":"בלי", "the prompt is sent on stdin. Whatever it prints is the tutor's reply.":"ההנחיה נשלחת דרך stdin. מה שהפקודה מדפיסה הוא תשובת המורה.",
-    "plan drawn":"התוכנית שורטטה", "plan redrawn (v{n})":"התוכנית עודכנה (גרסה {})", "nothing tracked yet":"אין עדיין מעקב",
+    "plan drawn":"התוכנית שורטטה", "plan redrawn (v{n})":"התוכנית עודכנה (גרסה {})", "Keep in subject":"לשמור בנושא", "Keep in my files":"לשמור בקבצים שלי", "Copies this file out of the chat, so it stays even if you delete the chat":"מעתיק את הקובץ מהצ'אט, כך שהוא יישאר גם אם הצ'אט יימחק", "nothing tracked yet":"אין עדיין מעקב",
     // modes
     "teach me":"ללמד אותי", "practice":"תרגול", "mock exam":"מבחן לדוגמה", "presentation":"מצגת", "grill me":"לתחקר אותי", "verify":"בדיקת פתרון", "quick":"חזרה קצרה", "unstuck":"נתקעתי", "research":"מחקר", "explain lecture":"הסבר הרצאה",
     "exam plan":"תוכנית למבחן", "code training":"אימון קוד", "flashcards":"כרטיסיות", "feynman":"שיטת פיינמן", "intuition":"אינטואיציה", "cheatsheet":"דף נוסחאות", "anatomy":"אנטומיה של רעיון",
