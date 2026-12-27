@@ -154,6 +154,7 @@ The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the mo
 
   The engine is modified nodal analysis like SPICE: trapezoidal integration, Newton–Raphson for diodes, transistors and op-amps (with rail saturation), and a small-signal AC analysis. It's checked against hand calculations (`tests/js/`).
 - **Optics ray diagrams.** For geometric optics the tutor draws *traced* diagrams with `draw_optics`, not hand-waved sketches. It supports thin lenses, mirrors, refracting surfaces, stops and screens, an object or an incoming beam, and principal, fan or marginal rays. Real and virtual images (with dashed back-extensions), intermediate images in multi-lens systems, and F, F′ and C are all marked. The tutor gets the computed image positions and magnifications, so it checks its algebra against them. It can also hide the image and ask you to predict it first.
+- **Refraction diagrams.** `draw_snell` draws light at a flat surface with exact angles, up to four side by side: below, at and above the critical angle. It can hide the outcome so you predict it first.
 - **Optics code.** Inside `run_python`, the tutor has `optics`: ABCD matrices, the thin-lens equation, Snell, Fresnel, Brewster, thin films, Gaussian beams (q-parameter), single slit, double slit, gratings, Airy, and angular-spectrum propagation.
 - **Flashcards.** Use `/flashcards`, or the tutor adds cards while you learn. 🃏 reviews the cards that are due, with spaced repetition (SM-2: Again/Hard/Good/Easy, keys 1–4). Grades also feed the mastery model.
 - **Practice from memory.** In 🧠, open any fact, concept or mistake, then click **＋ Practice set**. **🏋️ Practise N selected →** starts a practice session on exactly those.
@@ -223,7 +224,7 @@ What the new agent gets: every message, each tool call with the start of its res
 
 ### Tools load when needed
 
-Every message carries a small core of tools (question cards, Python, memory, materials, modes). The rest come in groups (plan map, practice panels, circuits, optics, slides, homework/exams, web), each with its own instructions. A group loads when the mode needs it, when your message is clearly about it ("RC circuit", "עדשה"), or when the tutor asks for it (`more_tools`). Once loaded, a group stays for the rest of the session. In a fresh session this roughly halves the fixed per-message overhead (tool descriptions plus system prompt, measured in characters).
+Every message carries a small core of tools (question cards, Python, memory, materials, modes). The rest come in groups (plan map, practice panels, circuits, optics, slides, homework/exams, web), each with its own instructions. A group loads when the mode needs it, when your message is clearly about it ("RC circuit", "עדשה"), when your subject or the current plan step is about it (optics and circuits), or when the tutor asks for it (`more_tools`). Once loaded, a group stays for the rest of the session. In a fresh session this roughly halves the fixed per-message overhead (tool descriptions plus system prompt, measured in characters).
 
 ## Model, effort and context
 

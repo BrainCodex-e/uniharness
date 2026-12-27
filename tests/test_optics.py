@@ -111,3 +111,21 @@ def test_optics_importable_in_run_python(tmp_path):
     ctx = SimpleNamespace(cfg=SimpleNamespace(sessions_dir=tmp_path, python_timeout=60), session=SimpleNamespace(id="s2"))
     r = run_python({"code": "print(round(optics.thin_lens(10, 30)['di'], 6))"}, ctx)
     assert not r.is_error and "15" in (r.content if isinstance(r.content, str) else r.content[0]["text"])
+
+
+def test_snell_diagram_is_exact_and_can_hide_the_outcome():
+    import matplotlib.pyplot as plt
+
+    fig, info = o.draw_snell({"n1": 1.5, "n2": 1.0, "angles_deg": [30, 50]})
+    assert "critical angle = 41.81" in info and "theta2 = 48.59" in info and "50 deg: total internal reflection" in info
+    assert "48.6" in fig.axes[0].get_title() and "total internal reflection" in fig.axes[1].get_title()
+    plt.close(fig)
+    fig, info = o.draw_snell({"n1": 1.5, "n2": 1.0, "angles_deg": [30], "show_outcome": False})
+    drawn = fig.axes[0].get_title() + " ".join(t.get_text() for t in fig.axes[0].texts)
+    assert "theta2 = 48.59" in info and "48.6" not in drawn  # the tutor knows, the learner doesn't see it
+    plt.close(fig)
+    assert "no critical angle" in o.draw_snell({"n1": 1.0, "n2": 1.5, "angles_deg": [89]})[1]
+    plt.close("all")
+    for bad in ([], [90], [-5], [10] * 5):
+        with pytest.raises(ValueError):
+            o.draw_snell({"n1": 1.5, "n2": 1.0, "angles_deg": bad})

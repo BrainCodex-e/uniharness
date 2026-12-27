@@ -111,6 +111,10 @@ class Agent:
             act.add("plan")  # the probe hands off to plan_init, so a probe (or its result) needs the map too
         if s.exam or self.exam_active():
             act.add("coursework")
+        plan = s.plan or {}
+        step = next((n for n in plan.get("nodes", []) if n["id"] == plan.get("current")), {})
+        subject = self.materials.meta(s.course).get("name") if s.course else ""
+        act |= G.for_topic(" \n ".join(filter(None, [subject, plan.get("goal"), step.get("title"), step.get("concept")])))
         return act & set(G.GROUPS)
 
     @property

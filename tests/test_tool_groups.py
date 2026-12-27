@@ -282,3 +282,16 @@ def test_fixed_tool_backend_no_continuation_after_error(cfg):
     list(a.send("hi"))
     assert len(be.calls) == 1  # don't repeat a failing turn just because tools were loaded
     assert a.session.tool_groups == ["optics"]
+
+
+def test_drawing_tools_follow_the_subject_and_the_plan(cfg):
+    a = Agent(cfg, FakeLLM([]))
+    a.session.course = a.materials.create("Optics")
+    assert {"draw_optics", "draw_snell"} <= set(a.tools)  # without typing a keyword: they may only click cards
+    assert a.session.tool_groups == [] and "optics" not in menu_of(a)
+    a.session.course = a.materials.create("Physics 2")
+    assert "draw_optics" not in a.tools
+    a.session.plan = {"goal": "Understand light", "current": "b", "nodes": [{"id": "a", "title": "Waves"}, {"id": "b", "title": "החזרה פנימית מלאה"}]}
+    assert "draw_snell" in a.tools and "show_circuit" not in a.tools
+    a.session.plan["current"] = "a"
+    assert "draw_snell" not in a.tools
