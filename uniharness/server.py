@@ -552,7 +552,27 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
             raise HTTPException(404)
         if d["type"] == "fact":
             d["fact"] = brain().node_detail(d["brain_id"])
+        elif d["type"] == "concept":
+            from .mistakes import about
+
+            d["answers"] = about(cfg, nid.split(":", 1)[1])
         return d
+
+    @app.get("/api/mistakes")
+    def mistakes():
+        from .mistakes import listing
+
+        return listing(cfg)
+
+    @app.post("/api/mistakes/{sid}/{qid}")
+    async def mark_mistake(sid: str, qid: str, request: Request):
+        from .mistakes import mark
+
+        try:
+            mark(cfg, sid, qid, (await request.json()).get("status", ""))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return {"ok": True}
 
     @app.get("/api/brain/node/{nid}")
     def brain_node(nid: str):

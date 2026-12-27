@@ -61,7 +61,10 @@ def grade_answer(q: dict, ans: dict) -> str | None:
             return "incorrect"
         tol = q.get("tolerance")
         tol = float(tol) if tol not in (None, "") else max(abs(c) * 0.02, 1e-9)
-        return "correct" if abs(x - c) <= tol else "incorrect"
+        # "41.8" is a rounded answer: 41.8103 is the same number given more precisely, whatever the tolerance says
+        places = len(str(corr).split(".")[1]) if str(corr).strip().lstrip("+-").replace(".", "", 1).isdigit() and "." in str(corr) else None
+        same = places is not None and abs(x - c) <= 0.5 * 10**-places + 1e-12
+        return "correct" if same or abs(x - c) <= tol else "incorrect"
     return None
 
 

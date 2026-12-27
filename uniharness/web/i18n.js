@@ -13,6 +13,20 @@ window.UI = (() => {
     "The tutor never changes the subject by itself; it only suggests. Click to let it switch.":"המורה אף פעם לא מחליף נושא בעצמו, רק מציע. לחיצה תאפשר לו להחליף.",
     "The tutor may switch or create subjects when the topic changes. Click to lock.":"המורה יכול להחליף או ליצור נושא כשהשיחה עוברת לעניין אחר. לחיצה תנעל.",
     "Modes":"מצבי לימוד", "normal":"רגיל", "Upcoming":"מה מתקרב", "homework":"שיעורי בית", "Plan homework with the tutor":"תכנון שיעורי הבית עם המורה", "Plan":"תוכנית", "open map":"פתיחת המפה", "Parked for later":"נשמר לאחר כך",
+    // a concept in the memory map
+    "You know this well":"הנושא יושב טוב", "Getting there":"בדרך הנכונה", "Needs work":"צריך חיזוק", "Not checked yet":"עוד לא נבדק אצלך",
+    "Last practised":"תרגול אחרון:", "Next review":"החזרה הבאה:", "Time to review it":"הגיע הזמן לחזור על זה", "You met this, but haven't answered a question on it.":"הנושא כבר עלה, אבל עוד לא ענית עליו על שאלה.",
+    "You missed a question here. Look at it again first.":"הייתה כאן טעות בשאלה. כדאי להתחיל ממנה.", "This builds on something that still needs work. Start there:":"זה נשען על משהו שעוד צריך חיזוק. כדאי להתחיל שם:",
+    "See what you already know with a few questions.":"כמה שאלות יראו מה כבר ידוע לך.", "Check me on this":"בדיקה קצרה בנושא", "It's been a while. A few questions will keep it fresh.":"עבר זמן. כמה שאלות ישמרו את זה טרי.", "Review it now":"חזרה עכשיו",
+    "You hold this well. Try something harder.":"זה יושב טוב. אפשר לנסות משהו קשה יותר.", "Practise it a little more to make it stick.":"עוד קצת תרגול וזה יישאר.",
+    "Your answers":"התשובות שלך", "{n} of {n} right":"{} מתוך {} נכונות", "Learn these first":"כדאי לדעת קודם", "This opens the way to":"זה פותח את הדרך אל", "More ways to work on it":"עוד דרכים לעבוד על זה", "Lessons and details":"שיעורים ופרטים",
+    // my mistakes
+    "My mistakes":"הטעויות שלי", "Memory map":"מפת הזיכרון", "Search your mistakes…":"חיפוש בטעויות…", "To look at again · {n}":"לחזור עליהן · {}", "Sorted out · {n}":"טופלו · {}",
+    "Your answer":"התשובה שלך", "Show the right answer":"הצגת התשובה הנכונה", "What went wrong":"מה השתבש", "What the tutor told you":"מה המורה הסביר",
+    "Go to this question":"מעבר לשאלה הזו", "Try a similar question":"שאלה דומה", "I get it now":"הבנתי", "Not a mistake":"זו לא טעות", "Put it back":"החזרה לרשימה",
+    "A guess before it was taught":"ניחוש לפני שלמדנו", "You got this topic right later":"בהמשך ענית נכון בנושא הזה", "The questions you missed":"השאלות שבהן טעית",
+    "No mistakes to look at. When you miss a question, it shows up here with your answer and a way back to it.":"אין טעויות לחזור עליהן. כשתהיה טעות בשאלה, היא תופיע כאן עם התשובה שלך ודרך חזרה אליה.",
+    "The tutor is still answering. Try again in a moment.":"המורה עדיין עונה. כדאי לנסות שוב עוד רגע.",
     "Learned this session":"נלמד בשיחה הזו", "see in brain":"להצגה במוח", "Progress":"התקדמות", "History":"היסטוריה", "See, rename and delete sessions":"הצגה, שינוי שם ומחיקה של שיחות", "Which sessions to show":"אילו שיחות להציג",
     "How I like to learn":"איך נוח לי ללמוד", "Everything":"הכול", "this subject":"הנושא הזה", "This session":"השיחה הזו", "No sessions here yet":"אין כאן שיחות עדיין", "All subjects":"כל הנושאים", "No subject":"ללא נושא",
     "Move, rename or delete":"העברה, שינוי שם או מחיקה", "Move, rename or delete this session":"העברה, שינוי שם או מחיקה של השיחה", "Move to…":"העברה אל…", "Rename":"שינוי שם", "Delete…":"מחיקה…", "Rename session":"שינוי שם השיחה",
@@ -253,6 +267,7 @@ window.UI = (() => {
   };
   // messages that buttons send to the tutor for you: in your language, so the answer is too
   const SAY = {
+    "Ask me a new question on the same idea as {}, which I got wrong. Let me try before you explain.":"תשאל אותי שאלה חדשה על אותו רעיון כמו {}, שבה טעיתי. תן לי לנסות לפני שתסביר.",
     "I'd like to change the plan: ":"אני רוצה לשנות את התוכנית: ", "Let's continue my unfinished plan.":"בוא נמשיך את התוכנית שלא סיימתי.", "The plan looks good, let's start.":"התוכנית נראית טוב, בוא נתחיל.", "Let's work on \"{}\" next.":"בוא נעבוד עכשיו על \"{}\".",
     "I think I already know \"{}\". Check me with one quick question; if I'm right, mark it as known on the map.":"נראה לי שאת \"{}\" כבר למדתי. תבדוק אותי בשאלה קצרה אחת, ואם אני צודק/ת, תסמן במפה שזה ידוע.", "Actually I'm not sure about \"{}\". Please teach it instead of skipping it.":"בעצם אין לי ביטחון ב-\"{}\". בבקשה ללמד את זה במקום לדלג.", "Why do I need \"{}\" for the goal? (Short answer, then carry on.)":"למה צריך את \"{}\" בשביל המטרה? (תשובה קצרה, ואז נמשיך.)",
     "I added these files to my materials: {}. Take a quick look and tell me in two lines what they cover.":"הוספתי את הקבצים האלה לחומרים שלי: {}. תסתכל עליהם בקצרה ותגיד לי בשתי שורות מה יש בהם.", "Why is this true? \"{}\" (memory node {})":"למה זה נכון? \"{}\" (memory node {})", "Last time I had this misconception: \"{}\". Check with one or two questions whether I still think that.":"בפעם הקודמת הייתה לי התפיסה השגויה הזו: \"{}\". תבדוק בשאלה או שתיים אם היא עדיין שם.",

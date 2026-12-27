@@ -311,7 +311,8 @@ TOOLS = [
                 "outcome": {"type": "string", "enum": list(OUTCOMES)},
                 "evidence": {"type": "string", "description": "What they said/did, briefly"},
                 "confidence": {"type": "integer", "minimum": 1, "maximum": 5},
-                "misconception": {"type": "string"},
+                "misconception": {"type": "string", "description": "The learner reads this in their list of mistakes. One or two plain sentences TO them "
+                                  "('You added the intensities, but…'), in the language of the lesson: what they did, and what is true instead"},
                 "course": {"type": "string"},
             },
             ["concept", "outcome"],

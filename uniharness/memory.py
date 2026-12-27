@@ -446,7 +446,13 @@ class MemoryGraph:
                 links[f"{k}→"].append(self.nodes[b])
             elif b == nid:
                 links[f"←{k}"].append(self.nodes[a])
-        return {**n, "links": {k: [{"id": x["id"], "type": x["type"], "label": x["label"]} for x in v[:30]] for k, v in links.items()}}
+        rank = ["shaky", "learning", "solid"]
+
+        def held(x):  # how well they hold a linked concept, None if it was never tested
+            got = [v["status"] for v in (x.get("per_course") or {}).values() if v.get("status") in rank]
+            return max(got, key=rank.index) if got else None
+
+        return {**n, "links": {k: [{"id": x["id"], "type": x["type"], "label": x["label"], "status": held(x)} for x in v[:30]] for k, v in links.items()}}
 
 
 _graphs: dict[str, MemoryGraph] = {}
