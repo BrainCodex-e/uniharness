@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..brain import EXTRACT_SCHEMA, import_files, unimported_files
+from ..concepts import note_new
 from . import Tool, ToolContext, ToolResult, obj
 
 LEVELS = {"solid": "✅", "partial": "🟡", "gap": "⭕", "untested": "·"}
@@ -22,10 +23,11 @@ def t_search(args, ctx: ToolContext) -> ToolResult:
 
 def t_add(args, ctx: ToolContext) -> ToolResult:
     payload = {"propositions": args.get("propositions") or [], "chains": args.get("chains") or []}
+    note = note_new(ctx, [c for p in payload["propositions"] for c in p.get("concepts") or []])
     r = ctx.brain.merge(payload, ctx.session.course, {"type": "session", "ref": ctx.session.id})
     msg = f"{len(r['created'])} new, {len(r['reused'])} already known, {len(r['chains'])} chain(s)."
     ids = ", ".join(r["created"] + r["reused"])
-    return ToolResult(f"{msg} Node ids: {ids}", summary=f"+{len(r['created'])} to brain", state_changed=True)
+    return ToolResult(f"{msg} Node ids: {ids}{note}", summary=f"+{len(r['created'])} to brain", state_changed=True)
 
 
 def t_node(args, ctx: ToolContext) -> ToolResult:
@@ -81,6 +83,7 @@ def t_probe_done(args, ctx: ToolContext) -> ToolResult:
     s = ctx.session
     strands = args.get("strands") or []
     course = s.course
+    note = note_new(ctx, [st.get("concept") for st in strands])
     for st in strands:
         lvl = st.get("level")
         if not course or lvl == "untested" or not st.get("concept"):
@@ -102,7 +105,7 @@ def t_probe_done(args, ctx: ToolContext) -> ToolResult:
         lines.append(f"**Starting from:** {args['start_from']}")
     card = "\n".join(lines)
     return ToolResult(
-        "Assessment saved and shown to the learner as a card. Now plan: draw the map with plan_init from start_from to the goal (mark strands they hold as held), explain the approach, and ask them to confirm.",
+        "Assessment saved and shown to the learner as a card. Now plan: draw the map with plan_init from start_from to the goal (mark strands they hold as held), explain the approach, and ask them to confirm." + note,
         summary="assessment",
         card=card,
         state_changed=True,

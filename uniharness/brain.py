@@ -212,6 +212,13 @@ class Brain:
             if course and course not in link["courses"]:
                 link["courses"].append(course)
 
+    def concept_names(self, near: list[str], limit: int = 60) -> list[str]:
+        """Concept names in use: those of the given nodes first, then the prerequisites from plan maps."""
+        with self.lock:
+            tags = [c for i in near if i in self.nodes for c in self.nodes[i]["concepts"]]
+            links = [x for v in self.concept_links.values() for x in (v["from"], v["to"])]
+            return list(dict.fromkeys(tags + links))[:limit]
+
     def delete_node(self, nid: str) -> bool:
         with self.lock:
             if nid not in self.nodes:
@@ -514,8 +521,10 @@ def extract_into_brain(llm, brain: Brain, text: str, course: str | None, source:
     for chunk in chunk_text(text):
         related = brain.search(chunk[:6000], course, k=30)
         existing = brain.describe([r for r, _ in related], []) or "(none yet)"
+        names = brain.concept_names([r for r, _ in related])
         prompt = (
             (f"Subject/course: {subject_hint}\n\n" if subject_hint else "")
+            + (f"CONCEPT NAMES ALREADY IN USE (reuse the exact name when you mean the same idea): {'; '.join(names)}\n\n" if names else "")
             + f"EXISTING NODES:\n{existing}\n\nTEXT:\n<<<\n{chunk}\n>>>\n\nExtract the knowledge graph."
         )
         payload = llm.structured(EXTRACT_SYSTEM, prompt, EXTRACT_SCHEMA) or {}

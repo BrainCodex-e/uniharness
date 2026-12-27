@@ -301,10 +301,10 @@ class Library:
                     if key in c.get("concepts", {}):
                         out["concepts"].append([slug, key, c["concepts"].pop(key)])
                 for nid, f in b.nodes.items():
-                    for name in [x for x in f["concepts"] if slugify(x) == key]:
+                    for name in [x for x in f["concepts"] if self.learner.book.key(x) == key]:
                         f["concepts"].remove(name)
                         out["tags"].append([nid, name])
-                for k in [k for k, v in b.concept_links.items() if key in (slugify(v["from"]), slugify(v["to"]))]:
+                for k in [k for k, v in b.concept_links.items() if key in (self.learner.book.key(v["from"]), self.learner.book.key(v["to"]))]:
                     out["links"][k] = b.concept_links.pop(k)
             for nid in drop & set(b.nodes):
                 out["facts"][nid] = b.nodes.pop(nid)

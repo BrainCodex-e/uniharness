@@ -14,6 +14,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from ..concepts import ConceptBook, note_new
 from ..store import read_json, slugify, write_json
 from . import Tool, ToolContext, ToolResult, obj
 
@@ -50,6 +51,7 @@ class LearnerModel:
         self.lock = threading.RLock()
         self.data = read_json(path, {"courses": {}})
         self.data.setdefault("courses", {})
+        self.book = ConceptBook.of(Path(path).parent)  # one id per concept, whatever it was called
 
     def save(self) -> None:
         with self.lock:
@@ -64,6 +66,9 @@ class LearnerModel:
                 continue
             for k, v in c.get("concepts", {}).items():
                 out[k] = v.get("status", "shaky")
+        for other, k in list(self.book.aliases.items()):
+            if k in out:
+                out[other] = out[k]
         return out
 
     def course(self, slug: str) -> dict:
@@ -93,13 +98,31 @@ class LearnerModel:
 
     def _record(self, slug, concept, outcome, evidence, confidence, misconception, now, session=None):
         now = now or time.time()
-        key = slugify(concept)
+        key = self.book.adopt(concept, {k for x in self.data["courses"].values() for k in x.get("concepts", {})})
         c = self.course(slug)["concepts"].setdefault(
             key,
             # A first-ever correct answer means they arrived with some knowledge: start above zero.
             {"name": concept, "mastery": 0.15 if outcome in ("correct", "partial") else 0.0,
              "interval_days": 0.0, "reps": 0, "evidence": [], "misconceptions": []},
         )
+        self._move(c, outcome, now)
+        # Confidently wrong is the most important thing to catch: it's an illusion of competence.
+        if outcome == "wrong" and confidence and confidence >= 4 and not misconception:
+            misconception = f"confidently wrong: {evidence[:120]}"
+        entry = {"t": datetime.fromtimestamp(now).strftime("%Y-%m-%d %H:%M"), "outcome": outcome, "note": evidence[:240]}
+        if confidence:
+            entry["confidence"] = confidence
+        if session:
+            entry["s"] = session
+        c["evidence"] = (c["evidence"] + [entry])[-12:]
+        if misconception and misconception not in c["misconceptions"]:
+            c["misconceptions"] = (c["misconceptions"] + [misconception])[-6:]
+        self.save()
+        return c
+
+    @staticmethod
+    def _move(c: dict, outcome: str, now: float) -> None:
+        """Move one concept's mastery and next review by one piece of evidence."""
         m, iv = c["mastery"], c["interval_days"]
         if outcome == "taught":
             m = max(m, 0.3)
@@ -114,24 +137,32 @@ class LearnerModel:
         else:  # wrong
             m = m * 0.6
             iv = 0.5
-            # Confidently wrong is the most important thing to catch: it's an illusion of competence.
-            if confidence and confidence >= 4 and not misconception:
-                misconception = f"confidently wrong: {evidence[:120]}"
         c["mastery"] = round(m, 3)
         c["interval_days"] = round(iv, 2)
         c["status"] = status_of(m)
         c["next_review"] = now + iv * DAY
         c["last_seen"] = now
-        entry = {"t": datetime.fromtimestamp(now).strftime("%Y-%m-%d %H:%M"), "outcome": outcome, "note": evidence[:240]}
-        if confidence:
-            entry["confidence"] = confidence
-        if session:
-            entry["s"] = session
-        c["evidence"] = (c["evidence"] + [entry])[-12:]
-        if misconception and misconception not in c["misconceptions"]:
-            c["misconceptions"] = (c["misconceptions"] + [misconception])[-6:]
-        self.save()
+
+    def replay(self, c: dict, evidence: list[dict]) -> dict:
+        """The record after more evidence, in the order it happened."""
+        for e in evidence:
+            self._move(c, e["outcome"], datetime.strptime(e["t"], "%Y-%m-%d %H:%M").timestamp())
+        c["evidence"] = (c["evidence"] + evidence)[-12:]
         return c
+
+    def combine(self, a: dict, b: dict) -> dict:
+        """One record out of two for the same idea: worked out again from all the answers, as if it had always been one."""
+        ev = sorted(a["evidence"] + b["evidence"], key=lambda e: e["t"])
+        mis = list(dict.fromkeys(a["misconceptions"] + b["misconceptions"]))[-6:]
+        if ev and max(len(a["evidence"]), len(b["evidence"])) < 12:
+            c = {"name": a["name"], "mastery": 0.15 if ev[0]["outcome"] in ("correct", "partial") else 0.0, "interval_days": 0.0, "reps": 0, "evidence": []}
+            return {**self.replay(c, ev), "misconceptions": mis}
+        # older answers are no longer kept, so they can't be counted again: weigh the two scores, and review at the earlier date
+        na, nb = len(a["evidence"]) or 1, len(b["evidence"]) or 1
+        m = round((a["mastery"] * na + b["mastery"] * nb) / (na + nb), 3)
+        due = min((x for x in (a, b) if x.get("next_review")), key=lambda x: x["next_review"], default=a)
+        return {**a, "mastery": m, "status": status_of(m), "reps": a["reps"] + b["reps"], "interval_days": due["interval_days"], "next_review": due.get("next_review", 0),
+                "last_seen": max(a.get("last_seen", 0), b.get("last_seen", 0)), "evidence": ev[-12:], "misconceptions": mis}
 
     def move_session(self, session_id: str, old: str, new: str) -> int:
         """Re-file what one session taught from course `old` (e.g. General) into course `new`."""
@@ -161,7 +192,7 @@ class LearnerModel:
         return moved
 
     def resolve_misconception(self, slug: str, concept: str, text: str) -> bool:
-        c = self.course(slug)["concepts"].get(slugify(concept))
+        c = self.course(slug)["concepts"].get(self.book.key(concept))
         if not c:
             return False
         before = len(c["misconceptions"])
@@ -234,6 +265,7 @@ def t_record(args, ctx: ToolContext) -> ToolResult:
     course = _course(args, ctx)
     if not course:
         return ToolResult("No active course; pass `course`.", is_error=True)
+    note = note_new(ctx, [args["concept"]])
     try:
         c = ctx.learner.record(
             course,
@@ -248,10 +280,26 @@ def t_record(args, ctx: ToolContext) -> ToolResult:
         return ToolResult(str(e), is_error=True)
     days = c["interval_days"]
     return ToolResult(
-        f"{c['name']}: {c['status']} (mastery {c['mastery']}), next review in {days:g} day(s).",
+        f"{c['name']}: {c['status']} (mastery {c['mastery']}), next review in {days:g} day(s)." + note,
         summary=f"{c['name']} → " + ("introduced" if args["outcome"] == "taught" else c["status"]),
         state_changed=True,
     )
+
+
+def t_same(args, ctx: ToolContext) -> ToolResult:
+    from ..concepts import known
+
+    a, b, book = args["concept"], args["existing"], ctx.learner.book
+    have = known(ctx.learner, ctx.brain) if ctx.brain is not None else {}
+    if have and not (book.key(a) in have and book.key(b) in have):
+        return ToolResult("Both names must already be on the concept list; use their exact names.", is_error=True)
+    if book.decided(a, b):
+        return ToolResult("Already settled: " + ("they are one concept." if book.key(a) == book.key(b) else "the learner says these are different ideas."))
+    if not args.get("sure", True):
+        book.ask(a, b, args.get("why", ""))
+        return ToolResult("Left for the learner to decide in their brain, under “Same idea?”. Don't bring it up.", summary="left for you to decide")
+    m = book.join(b, a, ctx.learner, by="tutor")
+    return ToolResult(f"One concept now, called “{m['name']}”. Use that name.", summary=f"{m['other']} = {m['name']}", state_changed=True)
 
 
 def t_resolve(args, ctx: ToolContext) -> ToolResult:
@@ -319,6 +367,16 @@ TOOLS = [
         ),
         t_record,
         label="Updating what you know",
+    ),
+    Tool(
+        "same_concept",
+        "Say that two concept names mean the SAME idea (a translation, abbreviation, other spelling or synonym), so its answers and "
+        "facts are kept together. Not for ideas that are merely related, or where one is part of the other. sure=false leaves it "
+        "to the learner.",
+        obj({"concept": {"type": "string", "description": "the new name"}, "existing": {"type": "string", "description": "the name already on the list"},
+             "sure": {"type": "boolean"}, "why": {"type": "string", "description": "if not sure: one plain sentence to the learner"}}, ["concept", "existing", "sure"]),
+        t_same,
+        label="Tidying the concept list",
     ),
     Tool(
         "clear_misconception",

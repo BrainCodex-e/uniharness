@@ -274,6 +274,8 @@ So asking about the distribution of X+Y in Probability also brings back the conv
 
 **My mistakes:** 🧠 (Ctrl+B) opens on the questions you missed, by subject: the question, your answer, the right one (hidden until you ask) and what the tutor told you. **Go to this question** takes you back to that exact spot in the lesson. You decide when one is sorted out, or that it wasn't a mistake. The list comes from your own answers in your chats (`mistakes.py`), so deleting a chat removes its mistakes too.
 
+**Same idea?** One idea can get saved under two names ("critical angle" and "זווית קריטית"), which splits your answers. Every concept therefore has one permanent id and any number of names. 🧠 → **Same idea?** finds doubles and you decide; joining works out your mastery again from all the answers, and can be undone. During a lesson the tutor sees similar names before it adds a new one, and joins them only when it's sure. A similarity score never joins anything by itself.
+
 **Browsing:** **Memory map** in 🧠 shows your memory as a **3D neural cloud**: each course is a glowing cluster of neurons in its own colour, reasoning chains are the dendrites inside it, and faint curved filaments bridge courses. Your mastery tints each neuron (bright = solid, warm = shaky, dim = untested). It rotates slowly; drag to orbit, scroll to zoom, click a neuron to fly to it.
 
 **Watch your memory fire.** Whenever the tutor recalls memory for your message, the recalled neurons light up (the direct matches first, then what they're linked to) and pulses travel along the links between them: the graph-RAG walk, made visible. If the 🧠 view is closed, the 🧠 button pulses and the firing replays when you open it.
@@ -324,6 +326,7 @@ Everything is plain files in `data/` that you can open, edit, back up or sync:
 data/
   profile.yaml                  how you like to be taught
   learner.json                  how well YOU hold each concept (mastery, misconceptions, reviews, exams)
+  concepts.json                 the concept list: other names for one idea, and what you decided about them
   brain/graph.json              the knowledge graph: propositions + reasoning chains, all courses
   courses/<course>/
     conventions.md              your lecturer's notation, always in context
@@ -406,6 +409,7 @@ The tutor builds each turn's context from the active study mode, learner profile
 | `tools/brain_tools.py` | `brain_search`, `brain_add`, `brain_node`, `brain_import`, `begin_probe`, `probe_done` |
 | `search.py` | BM25 + trigram similarity used by materials and the brain |
 | `prompts/probe.md` | The probe rules |
+| `concepts.py` | One list of concepts: permanent ids, other names, joining and undoing, finding doubles |
 | `tools/learner.py` | Learner model + spaced repetition |
 | `tools/session_tools.py` | Plan, parking lot, locked practice answers, mode switching, wrap-up |
 | `prompts/base.md` | The teaching approach: edit it to change how it teaches everywhere |

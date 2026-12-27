@@ -13,7 +13,8 @@ import threading
 import time
 
 from .session import Session
-from .store import read_json, slugify, write_json
+from .concepts import ConceptBook
+from .store import read_json, write_json
 
 STATUSES = ("open", "done", "not_mine")
 ANSWER = re.compile(r"^\[Answer to (q\d+)\]\s*")
@@ -124,24 +125,24 @@ def _all(cfg) -> list[dict]:
 
 def listing(cfg) -> list[dict]:
     """The mistakes, newest first, each with what the learner decided and whether they've since got that topic right."""
-    marks, everything = read_json(cfg.data_dir / "mistakes.json", {}), _all(cfg)
+    marks, everything, key = read_json(cfg.data_dir / "mistakes.json", {}), _all(cfg), ConceptBook.of(cfg.data_dir).key
     out = []
     for x in everything:
         if not x["wrong"]:
             continue
         same = [y for y in everything if not y["wrong"] and y["course"] == x["course"] and y["asked"] > x["asked"]
-                and ((x["topic"] and y["topic"] == x["topic"]) or (x["node"] and y["session"] == x["session"] and y["node"] == x["node"]))]
+                and ((x["topic"] and y["topic"] and key(y["topic"]) == key(x["topic"])) or (x["node"] and y["session"] == x["session"] and y["node"] == x["node"]))]
         mark = marks.get(f"{x['session']}:{x['qid']}") or {}
-        out.append({**{k: v for k, v in x.items() if k not in ("wrong", "node")}, "status": mark.get("status", "open"), "right_since": bool(same)})
+        out.append({**{k: v for k, v in x.items() if k not in ("wrong", "node")}, "concept": key(x["topic"]) if x["topic"] else "", "status": mark.get("status", "open"), "right_since": bool(same)})
     return sorted(out, key=lambda x: -x["asked"])
 
 
 def about(cfg, concept: str) -> list[dict]:
-    """The learner's graded answers on one concept (its slug), right and wrong, newest first."""
+    """The learner's graded answers on one concept (its id), right and wrong, newest first."""
     missed = {(m["session"], m["qid"]): m for m in listing(cfg)}
-    out = []
+    out, key = [], ConceptBook.of(cfg.data_dir).key
     for x in _all(cfg):
-        if slugify(x["topic"]) != concept:
+        if key(x["topic"]) != concept:
             continue
         m = missed.get((x["session"], x["qid"]), {})
         if m.get("status") != "not_mine":

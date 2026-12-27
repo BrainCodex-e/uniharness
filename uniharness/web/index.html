@@ -456,6 +456,8 @@ body.bmis #bsvg,body.bmis #b3d,body.bmis .blayers,body.bmis .blegend,body.bmis .
 .bviews{display:flex;gap:2px;border:1px solid var(--line);border-radius:10px;padding:2px}
 .bviews button{border:0;background:none;color:var(--muted);font:inherit;font-size:14px;padding:4px 11px;border-radius:8px;cursor:pointer}
 .bviews button.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
+body.bsame #bScope,body.bsame #bQuery{display:none}
+.pair{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap} .pair>div{flex:1 1 220px;padding:10px 12px;border:1px solid var(--line);border-radius:10px} .pair .muted{font-size:13px;margin-top:4px}
 #bMis h3{margin:22px 0 8px;font-size:17px} #bMis h3 .n{color:var(--muted);font-weight:400;font-size:13px}
 .mk{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:12px 16px;margin:10px 0}
 .mk .mkh{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted)} .mk .mkh b{color:var(--ink);font-size:14px}
@@ -722,7 +724,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
     <div id="brainView">
       <div class="bwrap">
         <div class="bbar">
-          <span class="bviews" id="bViews"><button data-v="mistakes">My mistakes</button><button data-v="map">Memory map</button></span>
+          <span class="bviews" id="bViews"><button data-v="mistakes">My mistakes</button><button data-v="map">Memory map</button><button data-v="same">Same idea?</button></span>
           <select id="bScope"></select>
           <input id="bQuery" placeholder="Search your memory… (e.g. stability, enzyme, contract)">
           <button class="btn" id="bImport" title="Read this subject's files into the brain">⤓ Read files into memory</button>
@@ -1442,8 +1444,8 @@ function openBrain(opts = {}){
   B.focus = opts.focus ? (opts.focus.includes(":") ? opts.focus : "fact:" + opts.focus) : null;
   brainPage(opts.focus || opts.session ? "map" : localStorage.getItem("uh_brainpage") || "mistakes");
 }
-function brainPage(v){  // the brain has two pages: what you got wrong, and the map of everything
-  document.body.classList.toggle("bmis", v === "mistakes");
+function brainPage(v){  // the brain's pages: what you got wrong, the map of everything, and names that may be one idea
+  document.body.classList.toggle("bmis", v !== "map"); document.body.classList.toggle("bsame", v === "same");
   $("#bViews").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
   $("#bQuery").placeholder = v === "mistakes" ? "Search your mistakes…" : "Search your memory… (e.g. stability, enzyme, contract)";
   loadBrain();
@@ -1489,7 +1491,7 @@ async function loadMistakes(){
   const r = await fetch("/api/mistakes"), box = $("#bMis"); if (!r.ok) return;
   const all = (await r.json()).filter(x => (v === "all" || (v === "session" ? x.session === state.sid : x.course === v.slice(2)))
     && (!words || [x.topic, x.question, x.yours, x.why].join(" ").toLowerCase().includes(words)));
-  if (!document.body.classList.contains("bmis")) return;
+  if (!document.body.classList.contains("bmis") || document.body.classList.contains("bsame")) return;
   const open = all.filter(x => x.status === "open"), done = all.filter(x => x.status !== "open"), list = MK.done ? done : open;
   box.innerHTML = `<div><div class="bviews" style="width:max-content"><button data-d="0" class="${MK.done ? "" : "on"}">To look at again · ${open.length}</button><button data-d="1" class="${MK.done ? "on" : ""}">Sorted out · ${done.length}</button></div></div>`;
   const page = box.firstChild;
@@ -1502,13 +1504,39 @@ async function loadMistakes(){
     of.forEach(x => page.appendChild(mistakeCard(x)));
   }
 }
+/* ---- the same idea under two names: you decide, and can undo it ---- */
+async function loadSame(said){
+  const r = await fetch("/api/concepts/same"), box = $("#bMis"); if (!r.ok || !document.body.classList.contains("bsame")) return;
+  const d = await r.json(), post = (u, b) => fetch(u, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(b || {}) });
+  const side = x => `<div><b class="md">${mathTitle(x.name)}</b><div class="muted">${x.answers ? (x.answers === 1 ? "1 answer" : `${x.answers} answers`) : "No answers yet"}</div></div>`;
+  box.innerHTML = `<div><p class="muted">Sometimes one idea gets saved under two names, and your answers are split between them. Join the ones that mean the same thing. You can always undo it.</p>
+    <button class="btn" id="sameFind">Look for the same idea twice</button> <span class="muted" id="sameSaid"></span></div>`;
+  const page = box.firstChild; if (said) $("#sameSaid").textContent = said;
+  $("#sameFind").onclick = async e => { e.target.disabled = true; $("#sameSaid").textContent = "Reading the list… this takes about half a minute.";
+    const f = await post("/api/concepts/same/find"); loadSame(!f.ok ? "That didn't work. Try again in a moment." : (await f.json()).found ? "" : "Nothing new found."); };
+  for (const x of d.asks){
+    const c = document.createElement("div"); c.className = "mk";
+    c.innerHTML = `<div class="pair">${side(x.a)}${side(x.b)}</div>${x.why ? `<p class="md">${renderMd(x.why)}</p>` : ""}<div class="mkb"><button class="btn primary" data-s="1">Same idea</button><button class="btn" data-s="">Different ideas</button></div>`;
+    c.querySelectorAll(".md").forEach(dirFix);
+    c.querySelectorAll("[data-s]").forEach(b => b.onclick = async () => { c.querySelectorAll("button").forEach(y => y.disabled = true); await post(`/api/concepts/same/${x.id}`, { same: !!b.dataset.s }); loadSame(); });
+    page.appendChild(c);
+  }
+  if (!d.joined.length) return;
+  const h = document.createElement("h3"); h.textContent = "Joined"; page.appendChild(h);
+  for (const m of d.joined){
+    const c = document.createElement("div"); c.className = "mk isdone";
+    c.innerHTML = `<b class="md">${mathTitle(m.name)}</b> <span class="muted">${m.by === "tutor" ? "The tutor joined this with" : "Joined with"}</span> <span class="md">${mathTitle(m.other)}</span><div class="mkb"><button class="btn">Undo</button></div>`;
+    c.querySelector("button").onclick = async () => { const u = await post(`/api/concepts/joined/${m.id}/undo`); loadSame(u.ok ? "" : "Undo the newer change to this concept first."); };
+    page.appendChild(c);
+  }
+}
 function closeBrain(){ document.body.classList.remove("brain"); if (B.sim) B.sim.stop(); if (G3.graph) G3.graph.pauseAnimation(); }
 function renderLayers(counts){
   $("#bLayers").innerHTML = LAYERS.map(([t, l]) => `<label class="${B.layers.has(t) ? "on" : ""}"><input type="checkbox" data-t="${t}" ${B.layers.has(t) ? "checked" : ""}>${l} <span class="n">${counts[t] || 0}</span></label>`).join("");
   $("#bLayers").querySelectorAll("input").forEach(i => i.onchange = () => { i.checked ? B.layers.add(i.dataset.t) : B.layers.delete(i.dataset.t); loadBrain(); });
 }
 async function loadBrain(){
-  if (document.body.classList.contains("bmis")){ if (B.sim) B.sim.stop(); if (G3.graph) G3.graph.pauseAnimation(); return loadMistakes(); }
+  if (document.body.classList.contains("bmis")){ if (B.sim) B.sim.stop(); if (G3.graph) G3.graph.pauseAnimation(); return document.body.classList.contains("bsame") ? loadSame() : loadMistakes(); }
   const v = $("#bScope").value, q = $("#bQuery").value.trim();
   const params = new URLSearchParams({ types:[...B.layers].join(",") });
   if (v.startsWith("c:")) params.set("course", v.slice(2));
@@ -1901,7 +1929,7 @@ function conceptPanel(n, box){
   const row = x => `<span class="lnk" data-id="${esc(x.id)}">${x.type === "concept" ? `<span class="st" style="color:${MCOL[x.status] || "var(--faint)"}">${x.status ? HELD[x.status][0] : "Not checked yet"}</span>` : ""}<bdi>${renderMd(x.label).replace(/^<p[^>]*>|<\/p>\s*$/g, "")}</bdi></span>`;
   const list = (title, xs) => xs && xs.length ? `<h5>${title}</h5>${xs.map(row).join("")}` : "";
   const right = ans.filter(a => !a.wrong).length;
-  box.innerHTML = `<div class="stmt md">${renderMd(n.label)}</div>${states}
+  box.innerHTML = `<div class="stmt md">${renderMd(n.label)}</div>${(n.names || []).length ? `<div class="muted" style="margin-bottom:8px"><span>Also called</span> <bdi>${esc(n.names.join(" · "))}</bdi></div>` : ""}${states}
     <div class="cnext"><p>${next[0]}</p><button class="btn primary">${next[3] ? own(next[1]) : esc(next[1])}</button></div>
     ${ans.length ? `<h5>Your answers</h5><div class="muted" style="font-size:13px;margin-bottom:6px">${right} of ${ans.length} right</div>${ans.slice(0, 6).map((a, i) => `<span class="lnk ans" data-ans="${i}"><b style="color:${a.wrong ? "var(--bad)" : "var(--good)"}">${a.wrong ? "✗" : "✓"}</b><span class="md">${renderMd(a.question.split("\n").find(l => l.trim()) || "")}</span></span>`).join("")}` : ""}
     ${list("Learn these first", links["←needed_for"])}${list("This opens the way to", links["needed_for→"])}${list("Facts about it", links["←about"])}
@@ -1966,7 +1994,7 @@ async function showNode(id){
   $("#bDetail").innerHTML = head + body + (acts.length ? `<h5>Do something with it</h5><div style="display:flex;gap:6px;flex-wrap:wrap">${acts.map(([a, l]) => `<button class="btn" data-act="${a}">${l}</button>`).join("")}</div>` : "");
   $("#bDetail").querySelectorAll(".lnk").forEach(a => a.onclick = () => showNode(a.dataset.id));
   if (n.type === "misconception"){
-    const mine = (await (await fetch("/api/mistakes")).json()).filter(x => x.course === n.course && x.topic === n.concept && x.status !== "not_mine");
+    const mine = (await (await fetch("/api/mistakes")).json()).filter(x => x.course === n.course && ("concept:" + x.concept) === n.concept_id && x.status !== "not_mine");
     if (B.focus !== id) return;
     if (mine.length){ const h = document.createElement("h5"); h.textContent = "The questions you missed"; $("#bDetail").append(h, ...mine.map(mistakeCard)); }
   }

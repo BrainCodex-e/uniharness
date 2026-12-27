@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 
+from ..concepts import note_new
 from ..plan import KINDS, OUTCOMES, QTYPES, PlanError, build_plan, describe, focus, node, progress
 from . import Tool, ToolContext, ToolResult, obj
 
@@ -28,6 +29,7 @@ def t_init(args, ctx: ToolContext) -> ToolResult:
     except PlanError as e:
         return ToolResult(f"Plan rejected: {e}. Fix and call plan_init again.", is_error=True, summary="plan invalid")
     first = s.plan is None
+    note = note_new(ctx, [n.get("concept") for n in plan["nodes"]])
     s.plan = plan
     # The map's edges between concepts are durable knowledge about the subject: keep them in memory.
     concept_of = {n["id"]: n["concept"] for n in plan["nodes"] if n.get("concept")}
@@ -45,7 +47,7 @@ def t_init(args, ctx: ToolContext) -> ToolResult:
     else:
         nxt = "Map updated (learner already approved the plan; no need to re-confirm). Carry on teaching."
     return ToolResult(
-        f"Plan v{plan['version']} saved: {p['total']} nodes, goal '{plan['goal_id']}'. {nxt}",
+        f"Plan v{plan['version']} saved: {p['total']} nodes, goal '{plan['goal_id']}'. {nxt}{note}",
         summary=("plan drawn" if first else f"plan redrawn (v{plan['version']})"),
         state_changed=True,
     )

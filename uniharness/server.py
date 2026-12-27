@@ -574,6 +574,49 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
             raise HTTPException(400, str(e))
         return {"ok": True}
 
+    @app.get("/api/concepts/same")
+    def same_ideas():
+        """Pairs of names that may be one idea, waiting for the learner, and what was joined so far."""
+        from .concepts import known
+
+        lm = LearnerModel.shared(cfg.learner_path)
+        book, have = lm.book, known(lm, brain())
+        count: dict[str, int] = {}
+        for c in lm.data["courses"].values():
+            for k, v in c.get("concepts", {}).items():
+                count[k] = count.get(k, 0) + len(v.get("evidence", []))
+        side = lambda n: {"name": n, "id": book.key(n), "answers": count.get(book.key(n), 0)}  # noqa: E731
+        return {"asks": [{"id": x["id"], "a": side(x["a"]), "b": side(x["b"]), "why": x["why"]} for x in book.asks if book.key(x["a"]) in have and book.key(x["b"]) in have],
+                "joined": [{k: m[k] for k in ("id", "name", "other", "by", "t")} for m in reversed(book.merges)]}
+
+    @app.post("/api/concepts/same/find")
+    def same_find():
+        from .concepts import find_doubles
+
+        return find_doubles(brain_llm(), LearnerModel.shared(cfg.learner_path), brain())
+
+    @app.post("/api/concepts/same/{aid}")
+    async def same_decide(aid: str, request: Request):
+        lm = LearnerModel.shared(cfg.learner_path)
+        x = next((x for x in lm.book.asks if x["id"] == aid), None)
+        if not x:
+            raise HTTPException(404)
+        if (await request.json()).get("same"):
+            lm.book.join(x["a"], x["b"], lm)
+        else:
+            lm.book.keep_apart(x["a"], x["b"])
+        return {"ok": True}
+
+    @app.post("/api/concepts/joined/{mid}/undo")
+    def same_undo(mid: str):
+        lm = LearnerModel.shared(cfg.learner_path)
+        try:
+            if not lm.book.undo(mid, lm):
+                raise HTTPException(404)
+        except ValueError as e:
+            raise HTTPException(409, str(e))
+        return {"ok": True}
+
     @app.get("/api/brain/node/{nid}")
     def brain_node(nid: str):
         d = brain().node_detail(nid)

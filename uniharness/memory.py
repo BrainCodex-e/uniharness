@@ -41,7 +41,6 @@ from collections import defaultdict
 from datetime import datetime
 
 from .search import BM25, similarity
-from .store import read_json, slugify
 
 W = {
     "because": 1.0,
@@ -89,7 +88,7 @@ class MemoryGraph:
         except OSError:
             sess = 0
         return (self.brain.version, len(self.brain.nodes), len(self.brain.chains), len(self.brain.concept_links),
-                getattr(self.learner, "version", 0), sess)
+                getattr(self.learner, "version", 0), self.learner.book.version, sess)
 
     def ensure(self) -> "MemoryGraph":
         with self._lock:
@@ -112,7 +111,7 @@ class MemoryGraph:
         with self._vector_lock:
             self._vector_generation += 1
         self.nodes, self.edges = {}, []
-        learner = self.learner.data.get("courses", {})
+        learner, book = self.learner.data.get("courses", {}), self.learner.book
         course_names = {c["slug"]: c["name"] for c in self.materials.courses()}
 
         # courses
@@ -125,7 +124,8 @@ class MemoryGraph:
             for key, v in c.get("concepts", {}).items():
                 cid = f"concept:{key}"
                 node = self.nodes.get(cid) or self.nodes.setdefault(
-                    cid, {"id": cid, "type": "concept", "label": v.get("name", key), "text": v.get("name", key), "per_course": {}}
+                    cid, {"id": cid, "type": "concept", "label": v.get("name", key), "text": " · ".join([v.get("name", key), *book.other_names(key, v.get("name", key))]),
+                          "names": book.other_names(key, v.get("name", key)), "per_course": {}}
                 )
                 node["per_course"][slug] = {
                     "status": v.get("status"), "mastery": v.get("mastery"), "next_review": v.get("next_review"),
@@ -133,7 +133,7 @@ class MemoryGraph:
                 }
                 self._edge(f"course:{slug}", cid, "covers")
                 for i, m in enumerate(v.get("misconceptions", [])):
-                    mid = self._add(f"mis:{slug}:{key}:{i}", "misconception", m[:80], m, course=slug, concept=v.get("name", key))
+                    mid = self._add(f"mis:{slug}:{key}:{i}", "misconception", m[:80], m, course=slug, concept=v.get("name", key), concept_id=cid)
                     self._edge(mid, cid, "mistake")
                 for ev in v.get("evidence", []):
                     if ev.get("s"):
@@ -168,7 +168,7 @@ class MemoryGraph:
         for n in self.brain.nodes.values():
             fid = self._add(f"fact:{n['id']}", "fact", n["statement"][:90], n["statement"], kind=n["kind"], courses=n["courses"], brain_id=n["id"])
             for con in n.get("concepts", []):
-                cid = f"concept:{slugify(con)}"
+                cid = f"concept:{book.key(con)}"
                 if cid not in self.nodes:  # a topic the brain knows but the learner model hasn't tested yet
                     self._add(cid, "concept", con, con, per_course={})
                 self._edge(fid, cid, "about")
@@ -187,7 +187,7 @@ class MemoryGraph:
             for p in c["premises"]:
                 self._edge(f"fact:{p}", f"fact:{c['conclusion']}", "because")
         for link in self.brain.concept_links.values():
-            a, b = f"concept:{slugify(link['from'])}", f"concept:{slugify(link['to'])}"
+            a, b = f"concept:{book.key(link['from'])}", f"concept:{book.key(link['to'])}"
             for x, name in ((a, link["from"]), (b, link["to"])):
                 if x not in self.nodes:
                     self._add(x, "concept", name, name, per_course={})

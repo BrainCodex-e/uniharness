@@ -20,6 +20,10 @@ window.UI = (() => {
     "See what you already know with a few questions.":"כמה שאלות יראו מה כבר ידוע לך.", "Check me on this":"בדיקה קצרה בנושא", "It's been a while. A few questions will keep it fresh.":"עבר זמן. כמה שאלות ישמרו את זה טרי.", "Review it now":"חזרה עכשיו",
     "You hold this well. Try something harder.":"זה יושב טוב. אפשר לנסות משהו קשה יותר.", "Practise it a little more to make it stick.":"עוד קצת תרגול וזה יישאר.",
     "Your answers":"התשובות שלך", "{n} of {n} right":"{} מתוך {} נכונות", "Learn these first":"כדאי לדעת קודם", "This opens the way to":"זה פותח את הדרך אל", "More ways to work on it":"עוד דרכים לעבוד על זה", "Lessons and details":"שיעורים ופרטים",
+    // the same idea under two names
+    "Same idea?":"אותו רעיון?", "Look for the same idea twice":"חיפוש רעיונות כפולים", "Same idea":"אותו רעיון", "Different ideas":"רעיונות שונים", "Joined":"אוחדו", "Joined with":"אוחד עם", "The tutor joined this with":"המורה איחד עם", "Also called":"נקרא גם",
+    "Sometimes one idea gets saved under two names, and your answers are split between them. Join the ones that mean the same thing. You can always undo it.":"לפעמים רעיון אחד נשמר בשני שמות, והתשובות שלך מתחלקות ביניהם. כאן מאחדים שמות שמתכוונים לאותו דבר. תמיד אפשר לבטל.",
+    "{n} answers":"{} תשובות", "1 answer":"תשובה אחת", "No answers yet":"אין עדיין תשובות", "Reading the list… this takes about half a minute.":"קורא את הרשימה… זה לוקח בערך חצי דקה.", "Nothing new found.":"לא נמצא משהו חדש.", "That didn't work. Try again in a moment.":"זה לא הצליח. כדאי לנסות שוב עוד רגע.", "Undo the newer change to this concept first.":"צריך לבטל קודם את השינוי החדש יותר ברעיון הזה.",
     // my mistakes
     "My mistakes":"הטעויות שלי", "Memory map":"מפת הזיכרון", "Search your mistakes…":"חיפוש בטעויות…", "To look at again · {n}":"לחזור עליהן · {}", "Sorted out · {n}":"טופלו · {}",
     "Your answer":"התשובה שלך", "Show the right answer":"הצגת התשובה הנכונה", "What went wrong":"מה השתבש", "What the tutor told you":"מה המורה הסביר",
