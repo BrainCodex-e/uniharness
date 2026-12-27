@@ -86,7 +86,7 @@ class Library:
         return out
 
     def chat_files(self, slug: str) -> list[dict]:
-        """Files attached in this subject's chats. They go when the chat is deleted, unless kept in the subject."""
+        """Files attached in this subject's chats. `kept`: the subject's own copy of the same file, if it has one."""
         own = [(rel, self.mats.root / slug / rel) for rel in (self.mats.files(slug) if self.mats.exists(slug) else [])]
         out, seen = [], []
         for s in self._index():
@@ -101,7 +101,7 @@ class Library:
                 kept, twin = same(own), same(seen)
                 seen.append((p.name, p))
                 out.append({"path": f"chat/{s['id']}/{p.name}", "name": p.name, "size": st.st_size, "modified": st.st_mtime,
-                            "session": s["id"], "title": s.get("title", ""), "kept": Path(kept).name if kept else None, "same_as": twin})
+                            "session": s["id"], "title": s.get("title", ""), "kept": kept, "same_as": twin, "readable": p.suffix.lower() in READABLE})
         return out
 
     def chat_file_path(self, slug: str, rel: str) -> Path:
@@ -147,10 +147,15 @@ class Library:
 
     def sessions(self) -> list[dict]:
         _, by_session = self._origin_counts()
+        rows = self._index()
+        loose: dict[str, int] = {}  # files that only live in a chat: what deleting it would take away from the subject
+        for slug in {s.get("course") or OPEN for s in rows if s.get("uploads")}:
+            for f in self.chat_files(slug):
+                loose[f["session"]] = loose.get(f["session"], 0) + (not f["kept"])
         out = []
-        for s in self._index():
+        for s in rows:
             p = self.cfg.sessions_dir / f"{s['id']}.json"
-            out.append({**s, "facts": by_session.get(s["id"], 0), "size": _size(p) + _size(self.cfg.sessions_dir / f"{s['id']}_files")})
+            out.append({**s, "loose": loose.get(s["id"], 0), "facts": by_session.get(s["id"], 0), "size": _size(p) + _size(self.cfg.sessions_dir / f"{s['id']}_files")})
         return out
 
     def memory_items(self) -> list[dict]:
@@ -419,30 +424,38 @@ class Library:
         s.title = " ".join(title.split())[:80] or s.title
         s.save(self.cfg.sessions_dir, touch=False)
 
-    def delete_session(self, sid: str, forget: bool = False) -> dict:
+    def delete_session(self, sid: str, forget: bool = False, drop_files: bool = False) -> dict:
+        """Memory belongs to the subject, not to the chat: a chat in a subject leaves its facts and lesson summary behind,
+        and its files too unless `drop_files`. `forget` is only for chats without a subject."""
         with _lock:
             p = self.cfg.sessions_dir / f"{sid}.json"
             if slugify(sid) != sid or not p.is_file():
                 raise LibraryError("No such session.")
-            title = next((s["title"] for s in Session.list(self.cfg.sessions_dir, 100_000) if s["id"] == sid), sid)
+            row = next((s for s in self._index() if s["id"] == sid), {})
+            title, slug = row.get("title") or sid, row.get("course") or OPEN
+            in_subject = slug != OPEN and self.mats.exists(slug)
+            if in_subject and not drop_files:
+                self.keep_files(slug, [f["path"] for f in self.chat_files(slug) if f["session"] == sid])
             d, m = self._new_entry("session", title)
             m["session"] = sid
-            if forget:
+            if forget and not in_subject:
                 m["memory"] = self._take_out(self._facts_only_from("session", sid))
             with self.learner.lock:
-                m["summaries"] = [[slug, x] for slug, c in self.learner.data["courses"].items() for x in c.get("sessions", []) if x.get("session") == sid]
-                for c in self.learner.data["courses"].values():
+                m["summaries"] = [[slug, x] for slug, c in self.learner.data["courses"].items() for x in c.get("sessions", []) if x.get("session") == sid and slug == OPEN]
+                for c in [c for slug, c in self.learner.data["courses"].items() if slug == OPEN]:
                     c["sessions"] = [x for x in c.get("sessions", []) if x.get("session") != sid]
             d.mkdir(parents=True)
             write_json(d / "manifest.json", m)
             sessmod.DELETED.add(sid)  # background work that is still finishing must not write it back
-            self.agents.pop(sid, None)
+            live = self.agents.pop(sid, None)
             shutil.move(p, d / p.name)
             if (f := self.cfg.sessions_dir / f"{sid}_files").exists():
                 shutil.move(f, d / f.name)
             Session.forget(self.cfg.sessions_dir, sid)
             self.learner.save()
             self.brain.save()
+            if live and in_subject:  # the newest teaching may not be in memory yet: save it to the subject, in the background
+                threading.Thread(target=live.wrap_up, daemon=True).start()
             return {"facts": len((m.get("memory") or {}).get("facts", {})), "trash": m["id"]}
 
     # ------------------------------------------------------------------ subjects
@@ -610,7 +623,7 @@ def register(app, cfg, *, agents: dict, locks: dict, brain, learner, materials, 
         if b.get("action") == "delete" and ids:
             if any(locks.get(i) and locks[i].locked() for i in ids):
                 raise HTTPException(409, "The tutor is still answering in one of these. Wait for it to finish.")
-            res = [guard(L.delete_session, i, bool(b.get("forget"))) for i in ids]
+            res = [guard(L.delete_session, i, bool(b.get("forget")), bool(b.get("drop_files"))) for i in ids]
             return {"deleted": len(res), "facts": sum(r["facts"] for r in res), "trash": [r["trash"] for r in res]}
         raise HTTPException(400, "unknown action")
 

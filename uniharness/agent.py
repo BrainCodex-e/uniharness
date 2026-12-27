@@ -485,7 +485,8 @@ class Agent:
                 w = self.brain_llm.structured("Summarise a tutoring session for the learner's own records, briefly and concretely.",
                                               text[-24000:], self.WRAP_SCHEMA)
                 out.update(w)
-                if s.course and s.id not in DELETED:
+                # a deleted chat still leaves its summary with its subject: memory belongs to the subject
+                if s.course and (s.id not in DELETED or (s.course != self.GENERAL and self.materials.exists(s.course))):
                     c = self.learner.course(s.course)
                     entry = {"date": datetime.now().strftime("%Y-%m-%d"), "session": s.id, "summary": w.get("summary", ""),
                              "next_steps": w.get("next_steps", "")}
