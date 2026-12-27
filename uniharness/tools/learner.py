@@ -237,6 +237,25 @@ class LearnerModel:
                 lines.append(f"Planned next: {last['next_steps']}")
         return "\n".join(lines)
 
+    def brief(self, slug: str, names: int = 40) -> str:
+        """What every message needs to know about a course: dates, what's due, where the last lesson stopped, and the exact
+        concept names in use. Misconceptions come with the memory that is relevant to the message; learner_overview has it all."""
+        c = self.course(slug)
+        lines = [f"Exam: {e['date']} — {e.get('topics', '')}" for e in c["exams"]]
+        due = self.due(slug)
+        if due:
+            lines.append("Due for review: " + ", ".join(d["name"] for d in due[:5]) + (f" (+{len(due) - 5})" if len(due) > 5 else ""))
+        by = {}
+        for v in sorted(c["concepts"].values(), key=lambda v: -v.get("last_seen", 0))[:names]:
+            by.setdefault(v["status"], []).append(v["name"])
+        lines += [f"{k.capitalize()}: {'; '.join(by[k])}" for k in ("shaky", "learning", "solid") if k in by]
+        if not c["concepts"]:
+            lines.append("No concepts recorded yet for this course.")
+        if c["sessions"]:
+            last = c["sessions"][-1]
+            lines.append(f"Last session ({last['date']}): {last['summary']}" + (f" Planned next: {last['next_steps']}" if last.get("next_steps") else ""))
+        return "\n".join(lines)
+
     def overview(self) -> dict:
         """For the UI sidebar."""
         out = {}

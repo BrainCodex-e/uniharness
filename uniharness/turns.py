@@ -399,7 +399,9 @@ def claude_handover(session, content: list[dict]) -> tuple[str | None, list[dict
     """Claude Code keeps its own copy of the conversation. Resume it only if it has seen every message so far; otherwise
     (another agent answered in between, or the conversation started elsewhere) start fresh with the whole history."""
     n_before = len(session.messages) - 1  # everything before the new user message
-    if session.sdk_session_id and session.sdk_synced == n_before:
+    from .digest import upto
+
+    if session.sdk_session_id and session.sdk_synced == n_before and session.sdk_from == upto(session):  # (a newer summary: start again from it)
         return session.sdk_session_id, content
     hist = render_history(session) if n_before > 0 else ""
     if not hist:
@@ -414,21 +416,19 @@ HISTORY_HEAD = 0.2  # when trimming, this share of the budget keeps the start (t
 RESULT_CHARS = 400  # how much of each tool result an agent taking over sees
 
 
-def _result_text(block: dict) -> str:
+def _result_text(block: dict, limit: int) -> str:
     c = block.get("content")
     if isinstance(c, list):
         c = " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text")
     c = " ".join(str(c or "").split())
-    return c[:RESULT_CHARS] + ("…" if len(c) > RESULT_CHARS else "")
+    return c[:limit] + ("…" if len(c) > limit else "")
 
 
-def render_history(session, max_chars: int = HISTORY_CHARS) -> str:
-    """Earlier conversation as plain text, for stateless agents that get the whole context each turn, and for an
-    agent taking over from another one. Text, tool calls with the start of their results, and a line where the agent
-    changed. Reasoning (thinking / redacted_thinking blocks, session.thinking) is never passed on.
-    Over budget, whole messages are dropped from the middle: the start and the most recent part are kept."""
-    msgs = session.messages[:-1]  # the newest user message is sent separately
-    results = {b.get("tool_use_id"): b for m in msgs if m["role"] == "user" and isinstance(m["content"], list)
+def render_messages(session, start: int, end: int, result_chars: int = RESULT_CHARS) -> list[str]:
+    """Messages start..end as plain text, one entry each: text, tool calls with the start of their results, and a line where
+    the agent changed. Reasoning (thinking / redacted_thinking blocks, session.thinking) is never passed on."""
+    msgs = session.messages[:end]
+    results = {b.get("tool_use_id"): b for m in session.messages if m["role"] == "user" and isinstance(m["content"], list)
                for b in m["content"] if b.get("type") == "tool_result"}
     changes: dict[int, list[str]] = {}
     for c in getattr(session, "agent_log", None) or []:
@@ -437,6 +437,8 @@ def render_history(session, max_chars: int = HISTORY_CHARS) -> str:
                                                    f"to {c.get('agent') or 'another agent'} here —]")
     lines = []
     for i, m in enumerate(msgs):
+        if i < start:
+            continue
         lines.extend(changes.get(i, []))
         blocks = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]
         if m["role"] == "user":
@@ -455,12 +457,25 @@ def render_history(session, max_chars: int = HISTORY_CHARS) -> str:
                     meta = session.tool_meta.get(b["id"], {})
                     line = f"[used {b['name']}{': ' + meta['summary'] if meta.get('summary') else ''}"
                     r = results.get(b["id"])
-                    out = _result_text(r) if r else ""
+                    out = _result_text(r, result_chars) if r else ""
                     parts.append(line + (f" → {out}]" if out else "]"))
             if parts:
                 lines.append("TUTOR: " + "\n".join(parts))
-    for at in sorted(k for k in changes if k >= len(msgs)):  # switched just before the newest message
-        lines.extend(changes[at])
+    if end >= len(session.messages) - 1:
+        for at in sorted(k for k in changes if k >= len(msgs)):  # switched just before the newest message
+            lines.extend(changes[at])
+    return lines
+
+
+def render_history(session, max_chars: int = HISTORY_CHARS) -> str:
+    """Earlier conversation as plain text, for stateless agents that get the whole context each turn, and for an
+    agent taking over from another one. A long chat starts with its summary (digest.py).
+    Over budget, whole messages are dropped from the middle: the start and the most recent part are kept."""
+    from .digest import lead, upto
+
+    lines = render_messages(session, upto(session), len(session.messages) - 1)  # the newest user message is sent separately
+    if summary := lead(session):
+        lines.insert(0, summary)
     text = "\n\n".join(lines)
     if len(text) <= max_chars:
         return text

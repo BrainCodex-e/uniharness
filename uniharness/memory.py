@@ -330,13 +330,13 @@ class MemoryGraph:
             frontier = nxt
         return act
 
-    def retrieve(self, query: str, course: str | None = None, quotas: dict | None = None) -> dict[str, list[str]]:
+    def retrieve(self, query: str, course: str | None = None, quotas: dict | None = None, least: float = 0.02) -> dict[str, list[str]]:
         self.ensure()
         q = quotas or {"fact": 10, "concept": 6, "misconception": 4, "session": 3, "source": 4, "exam": 2}
         seeds = self.seeds(query, course)
         act = self.spread(seeds)
         self._record_fire(seeds, act, query)
-        cut = 0.02 * max(act.values(), default=1)  # relative: keep what's meaningfully connected
+        cut = least * max(act.values(), default=1)  # relative: keep what's meaningfully connected
         by_type: dict[str, list[tuple[str, float]]] = defaultdict(list)
         for nid, a in act.items():
             n = self.nodes.get(nid)
@@ -360,15 +360,31 @@ class MemoryGraph:
         }
 
     # -------------------------------------------------------------- context
-    def context_for(self, query: str, course: str | None = None) -> str:
-        r = self.retrieve(query, course)
+    BRIEF = {"fact": 5, "concept": 4, "misconception": 3, "session": 2, "source": 2, "exam": 1}
+    BRIEF_CUT = 0.12  # and only what's clearly connected to the message: brain_search finds the rest
+
+    def around(self, names: list[str]) -> list[str]:
+        """The concepts a step is about, then what they build on: always relevant, whatever the words of the message match."""
+        self.ensure()
+        ids = [i for i in dict.fromkeys(f"concept:{self.learner.book.key(n)}" for n in names if n) if i in self.nodes]
+        return list(dict.fromkeys(ids + [a for a, b, k in self.edges if k == "needed_for" and b in ids]))
+
+    def context_for(self, query: str, course: str | None = None, step: list[str] | None = None) -> str:
+        """step=None: everything related (brain_search). A list: the short version for each message, built around the concepts of
+        the current step."""
+        brief = step is not None
+        r = self.retrieve(query, course, self.BRIEF, self.BRIEF_CUT) if brief else self.retrieve(query, course)
+        if brief and (near := self.around(step)):
+            r["concept"] = list(dict.fromkeys(near[:4] + r.get("concept", [])))[:5]
+            mine = [m for c in near for m, k, _ in self.adj.get(c, []) if k == "mistake"]
+            r["misconception"] = list(dict.fromkeys(mine + r.get("misconception", [])))[:3]
         if not r:
             return ""
         out = []
         facts = r.get("fact", [])
         if facts:
             ids = [self.nodes[f]["brain_id"] for f in facts]
-            nodes, chains = self.brain.expand(ids, limit=len(ids) + 8)
+            nodes, chains = self.brain.expand(ids, limit=len(ids) + (3 if brief else 8))
             out.append("## Facts already in their memory\n" + self.brain.describe(nodes, chains, self.learner.mastery_map()))
         cons = r.get("concept", [])
         if cons:

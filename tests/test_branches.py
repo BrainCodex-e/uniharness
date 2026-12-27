@@ -4,6 +4,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import note_of
+
 from uniharness.branches import close_branch, make_branch, returned_prompt
 from uniharness.config import Config
 from uniharness.llm import FakeLLM
@@ -97,9 +99,9 @@ def test_branch_and_back_over_the_api(cfg):
 
     events(c.post(f"/api/sessions/{sid}/chat", data={"text": "ok, where were we?"}))
     sys = llm.calls[2]["system"][1]["text"]
-    assert "Saw why branches start at open-loop poles" in sys and "JUST come back" in sys
+    assert "Saw why branches start at open-loop poles" in note_of(llm.calls[2]) and "JUST come back" in sys + note_of(llm.calls[2])
     assert "You're in a branch" not in sys
-    assert "why K=0" not in json.dumps(llm.calls[2]["messages"])  # the branch's chat stays in the branch
+    assert "why K=0" not in json.dumps(llm.calls[2]["messages"]).replace(json.dumps(note_of(llm.calls[2])), "")  # the branch's chat stays in the branch
 
 
 def test_branch_in_the_library(cfg):

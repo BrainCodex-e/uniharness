@@ -3830,7 +3830,7 @@ semantic = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=0.40" },
-    { name = "claude-agent-sdk", specifier = ">=0.2" },
+    { name = "claude-agent-sdk", specifier = ">=0.2.200" },
     { name = "control" },
     { name = "cryptography", specifier = ">=42" },
     { name = "fastapi", specifier = ">=0.110" },

@@ -36,7 +36,7 @@ def test_question_card_round_trip_with_autocheck(cfg):
     card = next(e for e in evs if e["type"] == "tool_end")["question"]
     assert card["kind"] == "choice" and "correct" not in card and card["thinking"] and card["confidence"]
     evs = list(a.send("", answer={"qid": card["id"], "choice": "A", "thinking": "e^{pt} decays when Re p < 0", "confidence": 4}))
-    msg = [b for b in llm.calls[-1]["messages"][-1]["content"] if b.get("type") == "text"]
+    msg = [b for b in llm.calls[-1]["messages"][-1]["content"] if b.get("type") == "text"][1:]  # after the context note
     assert msg[0]["text"].startswith("[Answer to q1] A) Open left half-plane") and "e^{pt} decays" in msg[0]["text"] and "4/5" in msg[0]["text"]
     assert msg[1]["text"].startswith("[tutor-only] Auto-check: correct")
     t = a.transcript()

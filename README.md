@@ -220,13 +220,17 @@ Click 🤖 at the top to pick which agent answers **in this conversation**: Clau
 
 Claude Code keeps its own copy of a conversation. If another agent answered in between, UniHarness starts it a fresh session with the full history instead of resuming its outdated copy.
 
-What the new agent gets: every message, each tool call with the start of its result (e.g. what `run_python` printed), a line where each switch happened, and a note that it is the same tutor continuing, so it keeps the plan and the level instead of starting over. The plan map, probe assessment, open problems and memory are part of every agent's instructions anyway. Very long conversations (over ~40k tokens of text) keep their opening and their most recent part, and the middle is dropped. API agents get the conversation as real messages.
+What the new agent gets: every message, each tool call with the start of its result (e.g. what `run_python` printed), a line where each switch happened, and a note that it is the same tutor continuing, so it keeps the plan and the level instead of starting over. The plan map, probe assessment, open problems and memory are part of every agent's instructions anyway. Long conversations are passed on as a summary plus the most recent part (see [below](#model-effort-and-context)). API agents get the conversation as real messages.
 
 ### Tools load when needed
 
 Every message carries a small core of tools (question cards, Python, memory, materials, modes). The rest come in groups (plan map, practice panels, circuits, optics, slides, homework/exams, web), each with its own instructions. A group loads when the mode needs it, when your message is clearly about it ("RC circuit", "עדשה"), when your subject or the current plan step is about it (optics and circuits), or when the tutor asks for it (`more_tools`). Once loaded, a group stays for the rest of the session. In a fresh session this roughly halves the fixed per-message overhead (tool descriptions plus system prompt, measured in characters).
 
 ## Model, effort and context
+
+**Long chats stay light.** An agent rereads the whole chat with every message, PDFs and pictures included. Once a chat's context passes 60k tokens (`UNIHARNESS_COMPACT_TOKENS`), its older part is summarised in the background, and from the next message every agent gets the summary plus your last five or more messages with their replies, word for word. You still see the whole chat, and the tutor can look things up in it. What changes from message to message (the time, relevant memory, your progress, the plan) travels beside your newest message, and Claude Code is only told what's new, so the rest can be reused from the cache.
+
+**The next move is worked out in code** (`coach.py`): repair a miss before moving on, check weak ground before building on it, go on when a step has landed, bring back what's due. The tutor sees it as a suggestion; what you ask for comes first.
 
 - In the 🤖 menu, **Model & effort** sets these for this conversation only. Use a faster model or lower effort for quick questions, and raise it for proofs and debugging. Claude Code and the Anthropic API support Low to Max; Codex Low to XHigh; OpenAI-style endpoints Low to High; Gemini CLI has no effort setting. For **Codex** the model list is the one your ChatGPT plan offers, read from Codex's own cache (`~/.codex/models_cache.json`, refreshed whenever Codex runs); *Default* shows the model in `~/.codex/config.toml`, and the context meter uses that model's real window. The default effort for new conversations is in *Default agent & settings…*.
 - If a model refuses an effort level, the reply uses the model's default, you're told once, and that level isn't sent again for that model.
@@ -409,6 +413,8 @@ The tutor builds each turn's context from the active study mode, learner profile
 | `tools/brain_tools.py` | `brain_search`, `brain_add`, `brain_node`, `brain_import`, `begin_probe`, `probe_done` |
 | `search.py` | BM25 + trigram similarity used by materials and the brain |
 | `prompts/probe.md` | The probe rules |
+| `digest.py` | Summaries of long chats: when, what they keep, what agents get instead of the older part |
+| `coach.py` | The next teaching move, from the plan, the answers and what's due |
 | `concepts.py` | One list of concepts: permanent ids, other names, joining and undoing, finding doubles |
 | `tools/learner.py` | Learner model + spaced repetition |
 | `tools/session_tools.py` | Plan, parking lot, locked practice answers, mode switching, wrap-up |
@@ -467,7 +473,7 @@ Prefer a pay-as-you-go API key instead? `export UNIHARNESS_BACKEND=api` plus `AN
 
 This is for running on **your own** account, for yourself. Anthropic doesn't allow products that let *other people* log in with their claude.ai accounts, so don't host it for others.
 
-Other settings (environment variables): `UNIHARNESS_MAX_STEPS`, `UNIHARNESS_PY_TIMEOUT`, `UNIHARNESS_MAX_TOKENS`, `UNIHARNESS_KEEP_TOOL_RESULTS`.
+Other settings (environment variables): `UNIHARNESS_MAX_STEPS`, `UNIHARNESS_PY_TIMEOUT`, `UNIHARNESS_MAX_TOKENS`, `UNIHARNESS_KEEP_TOOL_RESULTS`, `UNIHARNESS_COMPACT_TOKENS`.
 
 ## Notes
 

@@ -48,7 +48,7 @@ def test_homework_flow_and_deadline_link(cfg):
     assert cards and "HW 3: Fourier" in cards[0]["card"] and "check everything" in cards[0]["card"]
     st = a._state_event()["state"]
     assert st["homework"][0]["total"] == 2 and st["deadlines"][0]["homework"] == "hw-hw-3-fourier"
-    assert "Upcoming deadlines" in llm.calls[-1]["system"][1]["text"]
+    assert "Deadlines in the next 14 days" in a.context_note()[0]
     chat(a, "done both")
     st = a._state_event()["state"]
     assert st["homework"] == [] and st["deadlines"] == []

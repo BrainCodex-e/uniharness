@@ -88,6 +88,23 @@ class LLM(Protocol):
     def structured(self, system: str, prompt: str, schema: dict) -> dict: ...
 
 
+def cache_marks(messages: list[dict]) -> list[dict]:
+    """Mark the end of the chat before the learner's newest message (reused by their next one: the note beside the newest message
+    is gone by then) and the very end (reused by the next step of this reply)."""
+    messages = [m if isinstance(m["content"], list) else {**m, "content": [{"type": "text", "text": m["content"]}]} for m in messages]
+    newest = max((i for i, m in enumerate(messages) if m["role"] == "user" and any(b.get("type") != "tool_result" for b in m["content"])), default=0)
+    out = list(messages)
+    for i in {newest - 1, len(messages) - 1}:
+        if i < 0:
+            continue
+        content = list(out[i]["content"])
+        j = next((j for j in range(len(content) - 1, -1, -1) if content[j].get("type") not in ("thinking", "redacted_thinking")), None)
+        if j is not None:
+            content[j] = {**content[j], "cache_control": {"type": "ephemeral"}}
+            out[i] = {**out[i], "content": content}
+    return out
+
+
 class AnthropicLLM:
     agent_kind = "anthropic-api"
 
@@ -110,9 +127,8 @@ class AnthropicLLM:
         """model/effort: this conversation's choice for this turn (the backend is shared, so never stored on it).
         thinking: ask for summarized adaptive thinking; it streams as ("thinking", delta) and the final content keeps
         the signed thinking blocks, which must go back unchanged on the next call."""
-        # Cache the stable prefix (tools + first system block) so long sessions stay cheap.
-        if tools:
-            tools = [*tools[:-1], {**tools[-1], "cache_control": {"type": "ephemeral"}}]
+        # The system blocks carry cache marks (they cover the tools too); the chat gets two, so long sessions stay cheap.
+        messages = cache_marks(messages)
         kw = dict(model=model or self.model, max_tokens=max_tokens, system=system, messages=messages, tools=tools)
         if effort:  # sent as raw body so older SDK versions without the typed parameter still work
             kw["extra_body"] = {"output_config": {"effort": effort}}

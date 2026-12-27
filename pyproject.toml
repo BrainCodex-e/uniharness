@@ -9,7 +9,7 @@ description = "A personal teaching agent for anything you want to learn: teach, 
 requires-python = ">=3.10"
 dependencies = [
   "anthropic>=0.40",
-  "claude-agent-sdk>=0.2",
+  "claude-agent-sdk>=0.2.200",
   "httpx",
   "starlette",
   "fastapi>=0.110",

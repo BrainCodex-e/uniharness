@@ -46,7 +46,7 @@ def test_core_always_grouped_absent_by_default(cfg):
     offered = set(a.tools)
     assert CORE <= offered
     assert not (offered & G.GROUPED)  # fresh session, no skill: no grouped tool
-    assert set(a.all_tools) - offered == G.GROUPED  # everything still known
+    assert set(a.all_tools) - offered == G.GROUPED | {"search_this_chat"}  # everything still known
     a.session.skill = "presentation"
     assert CORE <= set(a.tools)
 
