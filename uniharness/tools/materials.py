@@ -331,6 +331,16 @@ def t_search(args, ctx: ToolContext) -> ToolResult:
     for h in hits:
         snippet = " ".join(h["text"].split())[:900]
         out.append(f"[{h['course']}/{h['file']} p.{h['page']} score {h['score']}]\n{snippet}")
+    if course and course != "general":
+        from ..links import Connections, describe
+
+        try:
+            more = describe(Connections(ctx.materials).of([(course, h["file"], h["page"]) for h in hits]))
+        except Exception as e:  # the search result is what matters
+            print(f"Connections: {e}")
+            more = ""
+        if more:
+            out.append(more)
     return ToolResult("\n\n".join(out), summary=f"{len(hits)} match(es)")
 
 
@@ -343,6 +353,21 @@ def t_read(args, ctx: ToolContext) -> ToolResult:
     except (FileNotFoundError, ValueError) as e:
         return ToolResult(f"Can't read: {e}. Use list_courses to see files.", is_error=True)
     return ToolResult([{"type": "text", "text": text}, *images] if images else text, summary=args["file"])
+
+
+def t_save_connection(args, ctx: ToolContext) -> ToolResult:
+    from ..links import Connections
+
+    course = _course_or_active(args, ctx)
+    if not course:
+        return ToolResult("No active course.", is_error=True)
+    related = bool(args["related"])
+    try:
+        Connections(ctx.materials).decide((course, args["file"], int(args["page"])), (args["other_course"], args["other_file"], int(args["other_page"])),
+                                          related, str(args.get("same") or ""), str(args.get("different") or ""))
+    except ValueError as e:
+        return ToolResult(str(e), is_error=True)
+    return ToolResult("Saved." if related else "Removed: it won't be suggested again.", summary="connected" if related else "not related")
 
 
 def t_save_note(args, ctx: ToolContext) -> ToolResult:
@@ -433,6 +458,28 @@ TOOLS = [
         ),
         t_read,
         label="Reading",
+    ),
+    Tool(
+        "save_connection",
+        "Record how a page of this subject relates to a page of another subject, after reading both: what is the same, and what is "
+        "different (the same tool is often used differently). related: false removes a wrong suggestion for good. It never changes "
+        "what the learner is marked as knowing.",
+        obj(
+            {
+                "file": {"type": "string"},
+                "page": {"type": "integer"},
+                "other_course": {"type": "string"},
+                "other_file": {"type": "string"},
+                "other_page": {"type": "integer"},
+                "related": {"type": "boolean"},
+                "same": {"type": "string", "description": "The shared idea, one or two sentences"},
+                "different": {"type": "string", "description": "What changes between the two subjects, one or two sentences"},
+                "course": {"type": "string", "description": "Defaults to the active course"},
+            },
+            ["file", "page", "other_course", "other_file", "other_page", "related"],
+        ),
+        t_save_connection,
+        label="Connecting subjects",
     ),
     Tool(
         "save_note",
