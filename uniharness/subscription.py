@@ -79,6 +79,7 @@ class SubscriptionBackend:
         opts = dict(
             tools=[],  # no built-in Claude Code tools (shell, edits, web): only UniHarness tools
             setting_sources=[],  # don't pull in your global CLAUDE.md / settings
+            strict_mcp_config=True,  # nor the connectors of your Claude account: hundreds of unrelated tools, ~280k tokens a time
             permission_mode="default",
             # Claude Code echoes whole messages back (PDFs, photos, plots in tool results); the SDK's 1 MB default
             # makes a single big attachment fail the turn with "JSON message exceeded maximum buffer size".

@@ -123,6 +123,7 @@ def test_options_disable_builtin_tools(cfg, monkeypatch):
     list(a.send("hello"))
     o = captured["options"]
     assert o.tools == ["WebSearch", "WebFetch"] and o.setting_sources == []  # read-only web, no shell/edits
+    assert o.strict_mcp_config and list(o.mcp_servers) == ["uh"]  # no connectors from the learner's Claude account
     assert "WebSearch" in o.allowed_tools and "Bash" not in o.allowed_tools
     assert "mcp__uh__run_python" in o.allowed_tools and "mcp__uh__brain_add" in o.allowed_tools
     assert "The probe: measuring before teaching" in o.system_prompt
