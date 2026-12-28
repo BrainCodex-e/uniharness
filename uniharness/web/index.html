@@ -414,7 +414,13 @@ body.paged #pagePane{display:flex} body.paged main{margin-inline-end:min(640px,4
 #pgBody{flex:1;overflow:auto;padding:12px;background:var(--bg)} #pgBody img{width:100%;display:block;border-radius:6px;background:#fff}
 .pglink{color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 @media (max-width:820px){ #pagePane{width:100%} body.paged main{margin-inline-end:0} }
-#askAside{position:absolute;z-index:31;display:none}
+#askAside,#sayIt{position:absolute;z-index:31;display:none}
+#readBtn.on{color:var(--accent);background:var(--accent-soft)}#talkBtn,#readBtn{font-size:13px;width:auto;padding:0 8px;white-space:nowrap}body.talking #talkBtn{color:var(--accent)}
+#talkBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:760px;margin:0 auto 8px;padding:9px 14px;border:1px solid var(--accent);border-radius:12px;font-size:14px}#talkBar[hidden]{display:none}
+#talkBar .tdot{width:11px;height:11px;border-radius:50%;background:var(--muted);transition:transform .08s}#talkBar .tdot.on{background:var(--accent)}#talkBar .tstate.bad{color:var(--bad)}#talkBar select,.podcard select{width:auto;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px;padding:5px}#talkBar option,.podcard option{color:#111}
+.wrow{display:flex;align-items:center;gap:8px;padding:7px 0;flex-wrap:wrap}.wrow+.wrow{border-top:1px solid var(--line)}.wtext{flex:1;min-width:130px}.wheard{font-size:13px;color:var(--muted)}.wheard.ok{color:var(--good)}
+.podcard audio{width:100%;margin:10px 0 6px}.podcard progress{width:100%;accent-color:var(--accent)}.pact{display:flex;gap:12px;align-items:center;font-size:13px}.pact a{text-decoration:none;color:inherit}.pact label{white-space:nowrap}.podcard details{margin-top:8px;font-size:14px}.pscript .B{padding-inline-start:14px;border-inline-start:2px solid var(--accent)}
+.readbtn{display:inline-block;cursor:pointer;color:var(--muted);padding:2px 9px;font-size:12.5px;font-weight:400;letter-spacing:0;text-transform:none;border:1px solid var(--line);border-radius:99px;margin-inline-start:6px}.readbtn:hover,.readbtn.on{color:var(--accent);border-color:var(--accent)}
 #branchHere{position:absolute;z-index:31;display:none}
 #branchBar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13.5px}
 #branchBar[hidden]{display:none}
@@ -746,7 +752,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
         <div id="mathPreview" class="mathpreview" hidden></div>
         <textarea id="input" rows="1" placeholder="Ask anything, or type / for modes…  (drop or paste photos & PDFs)"></textarea>
         <div class="crow">
-          <span><button class="iconbtn" id="attachBtn" title="Attach photo / PDF">📎</button><button class="iconbtn eqbtn" id="eqBtn" title="Insert an equation (Ctrl+M or Alt+=)">∑</button><button class="iconbtn" id="drawBtn" title="Draw a sketch, circuit or diagram">🖊</button><button class="iconbtn micbtn" id="micBtn" title="Dictate (click to start/stop)">🎤</button><button class="iconbtn" id="langBtn" title="Dictation language" style="font-size:12px">EN</button><input type="file" id="fileInput" multiple hidden accept="image/*,.pdf,.txt,.md,.py,.m,.csv,.tex"></span>
+          <span><button class="iconbtn" id="attachBtn" title="Attach photo / PDF">📎</button><button class="iconbtn eqbtn" id="eqBtn" title="Insert an equation (Ctrl+M or Alt+=)">∑</button><button class="iconbtn" id="drawBtn" title="Draw a sketch, circuit or diagram">🖊</button><button class="iconbtn micbtn" id="micBtn" title="Dictate (click to start/stop)">🎤</button><button class="iconbtn" id="langBtn" title="Dictation language" style="font-size:12px">EN</button><button class="iconbtn" id="talkBtn" title="Talk with the tutor out loud">🎧 <span>Talk</span></button><button class="iconbtn" id="readBtn" aria-pressed="false" title="Read every reply out loud">🔊 <span>Read to me</span></button><input type="file" id="fileInput" multiple hidden accept="image/*,.pdf,.txt,.md,.py,.m,.csv,.tex"></span>
           <span class="hint" id="hint">Enter to send · Shift+Enter new line</span>
           <span class="cright"><span class="ctxm" id="ctxMeter" hidden></span><button class="send" id="sendBtn">Send</button></span>
         </div>
@@ -837,6 +843,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
   <div class="sin"><input id="sideInput" placeholder="Quick question… (doesn't derail the lesson)"><button class="btn primary" id="sideSend">Ask</button></div></div>
 <button class="btn" id="askAside">💬 Ask aside</button>
 <button class="btn" id="branchHere">🌿 Branch</button>
+<button class="btn" id="sayIt">🔊 Say it</button>
 <div id="branchPanel"><b>🌿 Dig into something new</b>
   <div class="muted" style="font-size:12.5px">Opens its own conversation that knows the whole lesson. The lesson stays exactly where you left it; come back any time with ↩.</div>
   <div class="quote" id="branchQuote" hidden></div>
@@ -1024,7 +1031,12 @@ function userBubble(text, nAtt){
   $("#thread").appendChild(d);
   return d;
 }
-function byLine(x){ const d = document.createElement("div"); d.className = "replyby"; d.textContent = `🤖 ${[x.agent, x.model].filter(Boolean).join(" · ")}`; return d; }
+function byLine(x){ const d = document.createElement("div"); d.className = "replyby"; d.textContent = `🤖 ${[x.agent, x.model].filter(Boolean).join(" · ")}`;
+  d.append(" ", readButton(() => d.closest(".msg"))); return d; }
+function readButton(what){  // reads one message or one question; a second click stops it
+  const s = document.createElement("span"); s.className = "readbtn"; s.setAttribute("role", "button"); s.tabIndex = 0; s.textContent = UI.t("🔊 Read");
+  s.onclick = e => { e.stopPropagation(); Talk.readAloud(what(), s); };
+  s.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); s.click(); } }; return s; }
 function aiBubble(){
   const d = document.createElement("div"); d.className = "msg ai";
   $("#thread").appendChild(d); return d;
@@ -1051,6 +1063,7 @@ function planCardEl(p){
 function placeTool(bubble, before, p){ // quiet tools collect into one muted row
   if (p.question && !p.pending){ const c = questionCard(p.question); before ? bubble.insertBefore(c, before) : bubble.appendChild(c); return c; }
   if (p.circuit && !p.pending){ const c = circuitCard(p.circuit); before ? bubble.insertBefore(c, before) : bubble.appendChild(c); return c; }
+  if (p.audio && !p.pending){ const c = Talk.card(p.audio); before ? bubble.insertBefore(c, before) : bubble.appendChild(c); return c; }
   if (p.demo && !p.pending){ const c = demoCard(p.demo); before ? bubble.insertBefore(c, before) : bubble.appendChild(c); return c; }
   if (p.name === "plan_init" && !p.pending && p.ok !== false){ const c = planCardEl(p); before ? bubble.insertBefore(c, before) : bubble.appendChild(c); return c; }
   if (p.card){ const c = cardEl(p.card); before ? bubble.insertBefore(c, before) : bubble.appendChild(c); return c; }
@@ -1099,11 +1112,12 @@ function renderTranscript(tr){
       const b = aiBubble(), qs = [];
       for (const p of m.parts){
         if (p.kind === "thinking"){ if (p.text) b.appendChild(thinkChip(p.text, p.secs)); }
-        else if (p.kind === "text"){ const t = document.createElement("div"); t.className = "md"; t.innerHTML = renderMd(p.text); dirFix(t); b.appendChild(t); }
+        else if (p.kind === "text"){ const t = document.createElement("div"); t.className = "md"; t.innerHTML = renderMd(p.text); t._md = p.text; dirFix(t); b.appendChild(t); }
         else { const el = placeTool(b, null, p); if (p.question && el) qs.push(el); }
       }
       qs.forEach(el => b.appendChild(el));  // as it was shown live: the explanation first, then the question
       if (m.by) b.appendChild(byLine(m.by));
+      else if (m.parts.some(p => p.kind === "text" && p.text.trim())){ const d = document.createElement("div"); d.className = "replyby"; d.appendChild(readButton(() => b)); b.appendChild(d); }  // from before replies kept their author
     }
   }
   scrollDown(true);
@@ -1316,16 +1330,16 @@ function paintPicks(){
   document.querySelectorAll(".pickgo").forEach(b => b.hidden = !have.length);
 }
 async function loadSkills(){
-  const ORDER = ["teach-me","homework","practice","mock-exam","presentation","grill-me","teach-and-grill","verify","quick","unstuck","research","explain-lecture","exam-plan","code-training","flashcards","feynman","intuition","cheatsheet"];
+  const ORDER = ["teach-me","homework","practice","mock-exam","presentation","grill-me","teach-and-grill","verify","quick","unstuck","research","explain-lecture","exam-plan","code-training","flashcards","feynman","intuition","conversation","podcast","hands-free","cheatsheet"];
   state.skills = (await (await fetch("/api/skills")).json()).sort((a, b) => {
     const ia = ORDER.indexOf(a.name), ib = ORDER.indexOf(b.name);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.name.localeCompare(b.name); });
-  const icons = {"presentation":"🎞","homework":"📥","mock-exam":"📝","code-training":"💻","flashcards":"🃏","research":"🌐","teach-me":"📖","grill-me":"🔥","teach-and-grill":"⚔️","practice":"🏋️","verify":"✅","explain-lecture":"🎓","exam-plan":"📅","quick":"⚡","feynman":"🗣️","unstuck":"🪜","cheatsheet":"📝","intuition":"💡"};
+  const icons = {"presentation":"🎞","homework":"📥","mock-exam":"📝","code-training":"💻","flashcards":"🃏","research":"🌐","teach-me":"📖","grill-me":"🔥","teach-and-grill":"⚔️","practice":"🏋️","verify":"✅","explain-lecture":"🎓","exam-plan":"📅","quick":"⚡","feynman":"🗣️","unstuck":"🪜","cheatsheet":"📝","intuition":"💡","conversation":"💬","podcast":"🎙","hands-free":"🚶"};
   state.skills.forEach(s => s.icon = icons[s.name] || "✨");
   $("#modes").innerHTML = state.skills.map(s =>
     `<button class="mode" data-name="${s.name}" data-cmd="${s.command}" title="${esc(s.description)}"><span class="mname">${icons[s.name] || "✨"} ${esc(s.name.replace(/-/g," "))}</span><span class="mblurb">${esc((s.blurb || "").replace(/\*/g, ""))}</span><small>/${s.command}</small></button>`).join("");
   document.querySelectorAll(".mode").forEach(b => b.onclick = () => {
-    const needsTopic = !["quick","verify","exam","homework","mock"].includes(b.dataset.cmd);
+    const needsTopic = !["quick","verify","exam","homework","mock","walk","podcast"].includes(b.dataset.cmd);
     if (needsTopic) setInput(`/${b.dataset.cmd} `); else send(`/${b.dataset.cmd}`);
   });
 }
@@ -1357,6 +1371,7 @@ async function send(textOverride, opts = {}){
   if (textOverride == null){ $("#input").value = ""; autosize(); updateMathPreview(); }
   state.files = []; renderAtts();
   const empty = $("#thread .empty"); if (empty) empty.remove();
+  if (window.Talk) Talk.hush();  // you've moved on: stop reading the last reply
   userBubble(opts.label ? UI.say(opts.label) : text, files.length);
   const bubble = aiBubble();
   const typing = document.createElement("div"); typing.className = "typing"; typing.innerHTML = "<i></i><i></i><i></i>"; bubble.appendChild(typing);
@@ -1364,10 +1379,11 @@ async function send(textOverride, opts = {}){
 
   const fd = new FormData(); fd.append("text", text); files.forEach(f => fd.append("files", f));
   if (opts.answer) fd.append("answer", JSON.stringify(opts.answer));
+  if (window.Talk && Talk.voice) fd.append("voice", Talk.voice);
   let cur = null, buf = "", raf = 0; const chips = {};
   let dock = null;  // new question cards wait here, below the reply, until it's finished: explanation first, then the question
   const toDock = el => { if (!dock){ dock = document.createElement("div"); dock.className = "qdock"; dock.hidden = true; bubble.appendChild(dock); } dock.appendChild(el); };
-  const flush = () => { raf = 0; if (cur){ cur.innerHTML = renderMd(buf); dirFix(cur); } scrollDown(); };
+  const flush = () => { raf = 0; if (cur){ cur.innerHTML = renderMd(buf); cur._md = buf; dirFix(cur); } scrollDown(); };
   const textEl = () => { if (!cur){ cur = document.createElement("div"); cur.className = "md"; buf = ""; bubble.insertBefore(cur, typing); } return cur; };
   let think = null;  // the open live reasoning block of the current step: { el, body, text }
   const endThink = secs => { if (!think) return; const c = thinkChip(think.text, secs); think.el.replaceWith(c); think = null; };
@@ -1382,6 +1398,7 @@ async function send(textOverride, opts = {}){
         const line = pending.slice(0, i); pending = pending.slice(i + 2);
         if (!line.startsWith("data: ")) continue;
         const ev = JSON.parse(line.slice(6));
+        if (window.Talk) Talk.onEvent(ev);
         if (ev.type === "thinking"){
           if (!think){  // a new step: text after this goes in a fresh block below the reasoning
             if (raf){ cancelAnimationFrame(raf); flush(); } cur = null;
@@ -1400,7 +1417,7 @@ async function send(textOverride, opts = {}){
           const c = chips[ev.id];
           const q = c && { ...c.ev, ...ev };
           if (q && q.question && q.ok){ const n = questionCard(q.question); c.el.remove(); c.el = n; toDock(n); }
-          else if (c){ const p = { ...c.ev, ...ev, pending:false }; const n = (p.question && p.ok) ? questionCard(p.question) : (p.demo && p.ok) ? demoCard(p.demo) : (p.circuit && p.ok) ? circuitCard(p.circuit) : (p.name === "plan_init" && p.ok) ? planCardEl(p) : p.card ? cardEl(p.card) : QUIET.has(p.name) ? quietTag(p) : toolChip(p); c.el.replaceWith(n); c.el = n; }
+          else if (c){ const p = { ...c.ev, ...ev, pending:false }; const n = (p.question && p.ok) ? questionCard(p.question) : (p.demo && p.ok) ? demoCard(p.demo) : (p.circuit && p.ok) ? circuitCard(p.circuit) : (p.audio && p.ok) ? Talk.card(p.audio) : (p.name === "plan_init" && p.ok) ? planCardEl(p) : p.card ? cardEl(p.card) : QUIET.has(p.name) ? quietTag(p) : toolChip(p); c.el.replaceWith(n); c.el = n; }
           scrollDown();
         } else if (ev.type === "answered"){ const qc = document.querySelector(`.qcard[data-qid="${ev.qid}"]`);
           if (ev.exam){ if (qc){ const f = qc.querySelector(".qfoot"); f && f.insertAdjacentHTML("afterbegin", `<span class="examsaved">✓ saved, graded when you submit</span>`); } }
@@ -1418,6 +1435,7 @@ async function send(textOverride, opts = {}){
     scrollDown();
     if (!bubble.children.length) bubble.remove();
     state.busy = false; $("#sendBtn").disabled = false; $("#input").focus();
+    if (window.Talk) Talk.replyDone();
   }
 }
 
@@ -2116,7 +2134,9 @@ function startCard(q){
   return c;
 }
 const ROLE = { probe:"Where are you?", predict:"Predict first", check:"Check", review:"Review" };
-function questionCard(q){
+function questionCard(q){ const c = makeQuestionCard(q); c._q = q;
+  const h = c.querySelector(".qhead"); if (h && !q.in_text) h.append(" ", readButton(() => c)); return c; }
+function makeQuestionCard(q){
   if (["parsons","fill","predict"].includes(q.kind)) return codeTrainCard(q);
   if (q.kind === "solve") return solveCard(q);
   if (q.kind === "start") return startCard(q);
@@ -2893,11 +2913,13 @@ function demoCard(d){
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let dictLang = localStorage.getItem("uh_dict_lang") || (UI.he ? "he-IL" : "en-US");
 function attachDictation(btn, target){
-  if (!SR){ btn.hidden = true; return; }
+  if (!SR && !navigator.mediaDevices){ btn.hidden = true; return; }
   let rec = null;
   btn.onclick = e => {
     e.preventDefault();
     if (rec){ rec.stop(); return; }
+    if (window.Talk && Talk.dictate(btn, target, dictLang.slice(0, 2))) return;  // the local voice, when it's set up
+    if (!SR) return toast("Set up 🎧 Talk first: dictation in this browser uses it.");
     rec = new SR(); rec.lang = dictLang; rec.continuous = true; rec.interimResults = true;
     const base = target.value ? target.value.replace(/\s*$/, " ") : "";
     let finalText = "";
@@ -2911,7 +2933,7 @@ function attachDictation(btn, target){
 }
 attachDictation($("#micBtn"), $("#input"));
 $("#langBtn").textContent = dictLang.startsWith("he") ? "HE" : "EN";
-if (!SR) $("#langBtn").hidden = true;
+if (!SR && !navigator.mediaDevices) $("#langBtn").hidden = true;
 $("#langBtn").onclick = () => { dictLang = dictLang.startsWith("he") ? "en-US" : "he-IL"; localStorage.setItem("uh_dict_lang", dictLang); $("#langBtn").textContent = dictLang.startsWith("he") ? "HE" : "EN"; };
 
 /* ---------------- side questions ---------------- */
@@ -2936,14 +2958,15 @@ $("#sideClose").onclick = () => document.body.classList.remove("sideopen");
 $("#sideSend").onclick = () => { const v = $("#sideInput").value.trim(); $("#sideInput").value = ""; askSide(v); };
 $("#sideInput").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("#sideSend").click(); } });
 document.addEventListener("mouseup", e => {   // select text in the lesson -> ask aside about it
-  const b = $("#askAside"), bh = $("#branchHere"); if (e.target === b || e.target === bh || $("#branchPanel").contains(e.target)) return;
+  const b = $("#askAside"), bh = $("#branchHere"), sy = $("#sayIt"); if (e.target === b || e.target === bh || e.target === sy || $("#branchPanel").contains(e.target)) return;
   const sel = window.getSelection(), t = sel && sel.toString().trim();
   if (t && t.length > 2 && t.length < 400 && $("#thread").contains(sel.anchorNode)){
     const r = sel.getRangeAt(0).getBoundingClientRect(); b.style.display = "block"; b.style.left = (r.left + window.scrollX) + "px"; b.style.top = (r.bottom + window.scrollY + 6) + "px";
-    b.onclick = () => { b.style.display = "none"; bh.style.display = "none"; askSide(UI.say(`About "${t}": explain briefly.`)); };
+    b.onclick = () => { b.style.display = "none"; bh.style.display = "none"; sy.style.display = "none"; askSide(UI.say(`About "${t}": explain briefly.`)); };
     bh.style.display = "block"; bh.style.left = (r.left + window.scrollX + b.offsetWidth + 6) + "px"; bh.style.top = b.style.top;
-    bh.onclick = () => { b.style.display = "none"; bh.style.display = "none"; openBranchPanel(t); };
-  } else { b.style.display = "none"; bh.style.display = "none"; }
+    bh.onclick = () => { b.style.display = "none"; bh.style.display = "none"; sy.style.display = "none"; openBranchPanel(t); };
+    sy.style.display = "block"; sy.style.left = (r.left + window.scrollX + b.offsetWidth + bh.offsetWidth + 12) + "px"; sy.style.top = b.style.top; sy.onclick = () => Talk.sayText(t);
+  } else { b.style.display = "none"; bh.style.display = "none"; sy.style.display = "none"; }
 });
 
 /* ---------------- branches ---------------- */
@@ -3381,6 +3404,7 @@ $("#agentSave").onclick = async () => {
 </script>
 <script src="/library.js"></script>
 <script src="/hubmap.js"></script>
+<script src="/voice.js"></script>
 <script src="/setup.js"></script>
 </body>
 </html>

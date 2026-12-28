@@ -85,6 +85,10 @@ In 🧠, the **Light size** and **Glow** sliders control how the 3D view looks.
 | `/intuition <topic>` | Plots and physical pictures for things you can compute but don't *feel* |
 | `/cheatsheet <topic>` | A verified formula sheet in your course's notation |
 
+| `/talk <language, scene>` | Practise a language out loud: the tutor plays the waiter, the clerk, the friend |
+| `/podcast <topic or file>` | An audio lesson with two hosts, recorded on your computer |
+| `/walk` | A short spoken review for when you can't look at the screen |
+
 Other commands: `/subject <name>`, `/park <thought>`, `/break`, `/normal`, `/done` (saves a summary so next session picks up where you stopped), `/help`.
 
 You don't have to use commands; asking "quiz me on root locus" switches modes by itself.
@@ -140,7 +144,7 @@ The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the mo
 - **Side questions.** Use 💬 **Aside**, or select any text in the lesson and click *Ask aside*. You get a quick answer in a side panel, and the lesson's flow and plan stay as they were.
 - **Branches.** For more than a quick question, use 🌿 **Branch** (top bar, or select text and click *🌿 Branch*). It opens a new conversation about that topic. The tutor there knows the whole lesson so far, so you can go as deep as you like, with checks. The lesson stays exactly where you left it. **↩ Back to lesson** returns you there, and the lesson's tutor gets a short summary of what you covered so it can build on it. Branches show up in the lesson as a marker you can click to reopen.
 - **Explanation first, then the next question.** When you answer a card, the tutor's feedback is shown first and the next question card appears below it once the reply is finished.
-- **Dictation.** The 🎤 button sits on the composer and on every reasoning box. **EN/HE** switches the language. This needs Chrome or Edge; the button hides itself when the browser has no speech recognition.
+- **Dictation.** The 🎤 button sits on the composer and on every reasoning box. **EN/HE** switches the language. Once 🎧 Talk is set up it runs on your own computer, in any browser. Before that it uses the browser's speech recognition (Chrome or Edge).
 - **Drawing pad.** 🖊 opens a canvas for circuits, diagrams and handwritten math, with pens, colours, an eraser and undo (Ctrl+Z). The sketch is attached to your next message as an image. **Optics stamps** let you sketch a setup in seconds: an optical axis, object/image arrows, rays (Shift for horizontal), dashed virtual rays, converging/diverging lenses, concave/convex/plane mirrors, stops, screens and labelled points (F, F′, C). Stamps snap onto the axis.
 - **🧮 Engineering calculator** (top bar). Type like you would on paper; units are tracked and checked:
   - `10 kΩ * 2 mA` → `20 V`, `12 V * 12 V / 8 Ω in W` → `18 W`, `c / 2.4 GHz in cm`, and `5 V + 2 A` gives an error (a voltage plus a current).
@@ -166,6 +170,27 @@ The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the mo
 - **Practice from memory.** In 🧠, open any fact, concept or mistake, then click **＋ Practice set**. **🏋️ Practise N selected →** starts a practice session on exactly those.
 
 Guard rails: during the opening probe, the tutor can only ask questions. It can't plan, teach or write to memory until it has finished assessing you. It can't finish with fewer than two questions, and it can't ask its first teaching question until the map is drawn. The app refuses these itself, whichever agent runs the tutor. Until you confirm the plan, it can't start teaching from it. Extracted memory runs through an **identity auditor**, which checks that "the same fact" really is the same fact before merging.
+
+## 🎧 Talk: a tutor you can speak with
+
+Click **🎧 Talk** under the message box and speak. It answers when you pause, and you can interrupt it. It's the same tutor, with the same check, map and memory. Questions are read out, and your spoken answer goes into the box: say "B", a number, or a whole explanation.
+
+- **Only listen:** 🔊 **Read to me** reads every reply and question out loud while you type and click as usual. The microphone stays off. It stays on until you click it again.
+- **Hear a word:** select any text and click **🔊 Say it**, or click **🔊 Read** on any message or question to hear just that one (click again to stop). In a language lesson the tutor gives you words to hear, hear slowly, and say back.
+- **Audio lessons:** `/podcast` turns a topic, a lesson or your files into a conversation between two hosts. You get an MP3 to download and the script to read along.
+- **Languages:** English, Spanish and Hebrew, also mixed in one sentence.
+- **It runs on your computer.** Free, no key, and the sound never leaves it.
+
+Install it once with `uv sync --inexact --extra voice` (add `--extra voice-gpu` for faster Hebrew listening on an NVIDIA card), then click 🎧 Talk and **Download**: about 0.6 GB for English and Spanish, 2 GB more for Hebrew. Python 3.11 or newer is needed for the Hebrew voice.
+
+| Part | Model | Measured on a laptop (8 threads, MX450) |
+|---|---|---|
+| Listening, English and Spanish | Whisper small | about 1.2 s a sentence |
+| Listening, Hebrew | ivrit.ai Whisper large-v3-turbo | about 2.6 s on the graphics card, 5 s without |
+| Speaking, English and Spanish | Kokoro | about 3× faster than speech |
+| Speaking, Hebrew | Phonikud + Piper | about 12× faster than speech |
+
+The Hebrew voices and `phonikud-tts` are for **non-commercial** use.
 
 ## Getting things done: homework, exams, Moodle, phone
 
@@ -426,6 +451,7 @@ The tutor builds each turn's context from the active study mode, learner profile
 | `tools/session_tools.py` | Plan, parking lot, locked practice answers, mode switching, wrap-up |
 | `prompts/base.md` | The teaching approach: edit it to change how it teaches everywhere |
 | `skills/*.md`, `skills/<name>/SKILL.md` | The modes; a folder mode carries its own files (`skills/anatomy/`: the Anatomy kit, references and examples) |
+| `voice.py`, `podcast.py`, `tools/voice_tools.py`, `web/voice.js` | Voice: listening and speaking on this computer, audio lessons, words to hear, the 🎧 Talk bar |
 | `tools/figure_tools.py` | The figure workspace for `/anatomy`: read the kit, write and edit the build script, `run_node`, show the page |
 | `server.py`, `web/index.html` | Local web app (FastAPI + server-sent events, KaTeX math, 3D memory view with three.js + 3d-force-graph, d3 maps, all bundled offline) |
 

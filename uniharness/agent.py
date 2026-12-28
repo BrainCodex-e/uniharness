@@ -95,6 +95,10 @@ _OFFER = re.compile(r"^(do you |would you |if you )?(want|like|prefer|shall|shou
                     r"|^(רוצה|להמשיך|נמשיך|מוכן|מוכנה|זה בסדר|שנמשיך|יש עוד)", re.I)
 
 
+def voice_name(lang: str) -> str:
+    return {"en": "English", "es": "Spanish", "he": "Hebrew"}.get(lang, lang)
+
+
 def asked_in_text(text: str) -> str:
     """The question a reply ends on, or '' when it doesn't end on one worth a box."""
     parts = [p.strip() for p in text.strip().split("\n\n") if p.strip()]
@@ -310,6 +314,14 @@ class Agent:
         query = " ".join(filter(None, [self._last_user_text(), plan.get("goal", ""), cur.get("title"), (s.assessment or {}).get("goal", "")]))
         if query.strip() and (ctx := self.memory.context_for(query, s.course, step=[cur.get("concept") or ""])):
             out[self.MEMORY] = ctx
+        if s.talking == "stopped":
+            out["Talking out loud"] = "They're back to typing: write as usual."
+        elif s.talking:
+            out["Talking out loud"] = (
+                "They are speaking to you, and your reply is read out loud. Talk: short sentences, at most about 80 words, one idea, then one question. No "
+                "headings, lists, tables or symbols; formulas in words, with the written form on a card or picture if it matters. Cards and pictures still show, "
+                "and question cards are read out for them. Their words come from speech recognition, so read past odd spellings and near-miss words; if it "
+                f"makes no sense, ask them to say it again. They're speaking {voice_name(s.talking)}.")
         if pic := picture_move(s):
             out["Suggested next move for the picture"] = pic
         if move := next_move(s, self.learner):
@@ -461,8 +473,8 @@ class Agent:
         return None, say(f"Unknown command `/{cmd}`. Type `/help`.")
 
     # -------------------------------------------------------------------- loop
-    def send(self, text: str, attachments: list[dict] | None = None, answer: dict | None = None) -> Iterator[Event]:
-        """Process one user message. Yields events:
+    def send(self, text: str, attachments: list[dict] | None = None, answer: dict | None = None, voice: str = "") -> Iterator[Event]:
+        """Process one user message (voice: the language it was spoken in, when they're talking instead of typing). Yields events:
         text {text} · tool_start {id,name,label,secret} · tool_end {id,ok,summary,images,secret}
         thinking {text: delta} · thinking_done {secs} (only with the show_thinking setting on)
         state {...} · error {message} · done {}
@@ -471,6 +483,7 @@ class Agent:
         self._turn_began = time.time()
         self.session.settle_modes(self.skills())  # chats from before helpers existed
         self.session.touch_focus()
+        self.session.talking = voice or ("stopped" if self.session.talking not in ("", "stopped") else "")
         try:
             yield from self._send(text, attachments or [], answer)
         except GeneratorExit:  # the browser went away mid-reply: still save, just don't talk to it
@@ -749,6 +762,8 @@ class Agent:
     def _box_for_question(self, since: int) -> Iterator[Event]:
         """The tutor ended on a question in plain text: give it an answer box, like every other question."""
         s, last = self.session, self.session.messages[-1]
+        if s.skill == "conversation":  # playing a scene in another language: the questions are part of it
+            return
         if s.channel == "phone" or self.exam_active() or len(s.messages) <= since or last["role"] != "assistant":
             return
         if s.plan and not s.plan.get("confirmed"):  # it's asking whether the map is right
@@ -848,7 +863,7 @@ class Agent:
                     "input": None if (tool and tool.secret) else _preview(u["input"]),
                 }
                 r = self._run_tool(tool, u)
-                s.tool_meta[u["id"]] = {"summary": r.summary, "images": r.images, "card": r.card, "question": r.question, "demo": r.demo, "circuit": r.circuit}
+                s.tool_meta[u["id"]] = {"summary": r.summary, "images": r.images, "card": r.card, "question": r.question, "demo": r.demo, "circuit": r.circuit, "audio": r.audio}
                 results.append(
                     {
                         "type": "tool_result",
@@ -867,6 +882,7 @@ class Agent:
                     "question": r.question,
                     "demo": r.demo,
                     "circuit": r.circuit,
+                    "audio": r.audio,
                     "secret": bool(tool and tool.secret),
                 }
                 if r.state_changed:
@@ -1137,6 +1153,7 @@ class Agent:
                                 "card": meta.get("card", ""),
                                 "demo": meta.get("demo"),
                                 "circuit": meta.get("circuit"),
+                                "audio": meta.get("audio"),
                                 "question": self._public_question(meta.get("question")),
                                 "images": meta.get("images", []),
                             }

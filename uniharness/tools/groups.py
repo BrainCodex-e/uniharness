@@ -53,6 +53,13 @@ GROUPS: dict[str, dict] = {
         "triggers": r"\b(isometric|anatomy figure|explainer figure)\b",
         "prompt": "# Isometric figures\n- The figure tools (`figure_read`, `figure_write`, `figure_edit`, `run_node`, `figure_show`) build an idea as an interactive isometric machine with the Anatomy kit. They follow the /anatomy mode's method, so when the learner wants such a figure and that mode isn't active, add it (`load_skill` anatomy) instead of improvising one; the lesson keeps its own mode.",
     },
+    "voice": {
+        "about": "words to hear and say back (say_words), audio lessons with two hosts (make_podcast)",
+        "tools": ["say_words", "make_podcast"],
+        "skills": ["podcast", "conversation"],
+        "triggers": r"\b(podcast|audio|pronounc\w*|pronunciation|out loud|listen|spanish|vocabulary|español)\b|how (do|would) (you|i) say|פודקאסט|הקלטה|להקליט|לשמוע|הגייה|להגות|איך אומרים|ספרדית|אוצר מילים",
+        "prompt": "# Sound\n- **Words to hear** (`say_words`): teaching a language, or a term that's hard to say? Let them hear it and say it back instead of only spelling it out.\n- **Audio lesson** (`make_podcast`): when they want a podcast or something to listen to. Load the podcast mode's instructions first (`load_skill`).",
+    },
     "coursework": {
         "about": "homework plans and deadlines, past-exam analysis and timed mock exams",
         "tools": ["homework_setup", "homework_update", "homework_list", "exam_analysis_save", "mock_exam_start"],

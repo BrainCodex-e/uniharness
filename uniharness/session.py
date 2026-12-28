@@ -76,6 +76,7 @@ class Session:
     ended: bool = False
     wrapped_upto: int = 0  # messages before this index have been wrapped up (memory + summary)
     channel: str | None = None  # "phone" for the Telegram buddy's session
+    talking: str = ""  # the language they're speaking in (🎧 Talk); "stopped" once they type again
     exam: dict | None = None  # timed mock exam in progress: {started, minutes, ends, questions, submitted}
 
     def lead_with(self, name: str) -> None:

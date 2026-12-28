@@ -23,6 +23,7 @@ class ToolResult:
     question: dict | None = None  # an interactive question card (public part only)
     demo: dict | None = None  # an interactive demo to embed
     circuit: dict | None = None  # a circuit-lab card: {url, title, height}
+    audio: dict | None = None  # something to hear: {kind: words|podcast, …}
     state_changed: bool = False  # plan/course/parking lot changed -> UI refresh
 
 
@@ -57,7 +58,7 @@ def obj(properties: dict, required: list[str] | None = None) -> dict:
 
 
 def all_tools() -> list[Tool]:
-    from . import brain_tools, deck_tools, figure_tools, interaction_tools, learner, materials, optics_tools, plan_tools, python_exec, session_tools, study_tools, web_tools
+    from . import brain_tools, deck_tools, figure_tools, interaction_tools, learner, materials, optics_tools, plan_tools, python_exec, session_tools, study_tools, voice_tools, web_tools
 
     return [
         *interaction_tools.TOOLS,
@@ -65,6 +66,7 @@ def all_tools() -> list[Tool]:
         *study_tools.TOOLS,
         *deck_tools.TOOLS,
         *figure_tools.TOOLS,
+        *voice_tools.TOOLS,
         *plan_tools.TOOLS,
         *brain_tools.TOOLS,
         *web_tools.TOOLS,

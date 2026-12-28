@@ -248,7 +248,7 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
         return a._state_event()["state"]
 
     @app.post("/api/sessions/{sid}/chat")
-    async def chat(sid: str, text: str = Form(""), answer: str = Form(""), files: list[UploadFile] = File(default=[])):
+    async def chat(sid: str, text: str = Form(""), answer: str = Form(""), voice: str = Form(""), files: list[UploadFile] = File(default=[])):
         a = get_agent(sid)
         attachments, names, pdfs = [], [], []
         work = cfg.sessions_dir / f"{sid}_files"
@@ -294,7 +294,7 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
 
         def stream():
             try:
-                for ev in a.send(text, attachments, ans):
+                for ev in a.send(text, attachments, ans, voice=voice if voice in ("en", "es", "he") else ""):
                     if ev["type"] != "noop":
                         yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
             finally:
@@ -523,6 +523,71 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
                 "Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:",
             })
         return FileResponse(p)
+
+    # ------------------------------------------------------------ voice (voice.py): everything runs on this computer
+    from . import podcast, voice as V
+
+    @app.get("/api/voice")
+    def voice_status():
+        return V.VOICE.status()
+
+    @app.post("/api/voice/get/{pack}")
+    def voice_get(pack: str):
+        if pack not in V.PACKS:
+            raise HTTPException(404)
+        V.VOICE.start_download(pack)
+        return V.VOICE.status()
+
+    @app.post("/api/voice/warm")
+    def voice_warm(lang: str):
+        if lang in V.VOICE.languages():
+            threading.Thread(target=V.VOICE.warm, args=(lang,), daemon=True).start()
+        return {"ok": True}
+
+    @app.post("/api/voice/hear")
+    async def voice_hear(request: Request, lang: str):
+        """Raw 16-bit mono samples at 16 kHz → the words."""
+        import asyncio
+
+        if lang not in V.LANGS:
+            raise HTTPException(400, "unknown language")
+        limit, data = V.MAX_SECS * V.HEAR_RATE * 2, bytearray()
+        async for part in request.stream():
+            data += part
+            if len(data) > limit + 65536:
+                raise HTTPException(413, "That was too long. Say it in shorter parts.")
+        try:
+            return {"text": await asyncio.to_thread(V.VOICE.hear, V.pcm16(bytes(data)), lang)}
+        except V.NotReady:
+            raise HTTPException(409, "Voice isn't set up for this language yet.")
+
+    @app.post("/api/voice/say")
+    async def voice_say(request: Request):
+        import asyncio
+
+        b = await request.json()
+        lang = b.get("lang") if b.get("lang") in V.LANGS else "en"
+        text = V.speakable(str(b.get("text") or "")[:4000], lang)
+        try:
+            audio = await asyncio.to_thread(V.VOICE.say, text, lang, "A", bool(b.get("slow")))
+        except V.NotReady:
+            raise HTTPException(409, "Voice isn't set up for this language yet.")
+        return Response(V.as_file(audio), media_type="audio/wav") if len(audio) else Response(status_code=204)
+
+    @app.get("/api/sessions/{sid}/podcast/{n}")
+    def podcast_status(sid: str, n: int):
+        folder = cfg.sessions_dir / f"{slugify(sid)}_files"
+        if not podcast.script_path(folder, n).is_file():
+            raise HTTPException(404)
+        return podcast.status(folder, n)
+
+    @app.post("/api/sessions/{sid}/podcast/{n}")
+    def podcast_again(sid: str, n: int):
+        podcast_status(sid, n)
+        folder = cfg.sessions_dir / f"{slugify(sid)}_files"
+        if not podcast.status(folder, n)["ready"]:
+            podcast.start(V.VOICE, folder, n)
+        return podcast.status(folder, n)
 
     @app.get("/api/courses/{slug}/glossary")
     def glossary_get(slug: str):
@@ -1289,6 +1354,10 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     @app.get("/i18n.js")
     def i18n_js():
         return FileResponse(WEB / "i18n.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/voice.js")
+    def voice_js():
+        return FileResponse(WEB / "voice.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     @app.get("/hubmap.js")
     def hubmap_js():
