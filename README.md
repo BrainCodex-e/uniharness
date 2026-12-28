@@ -286,11 +286,11 @@ So asking about the distribution of X+Y in Probability also brings back the conv
 
 **Same idea?** One idea can get saved under two names ("critical angle" and "זווית קריטית"), which splits your answers. Every concept therefore has one permanent id and any number of names. 🧠 → **Same idea?** finds doubles and you decide; joining works out your mastery again from all the answers, and can be undone. During a lesson the tutor sees similar names before it adds a new one, and joins them only when it's sure. A similarity score never joins anything by itself.
 
-**Browsing:** **Memory map** in 🧠 shows your memory as a **3D neural cloud**: each course is a glowing cluster of neurons in its own colour, reasoning chains are the dendrites inside it, and faint curved filaments bridge courses. Your mastery tints each neuron (bright = solid, warm = shaky, dim = untested). It rotates slowly; drag to orbit, scroll to zoom, click a neuron to fly to it.
+**Browsing:** **Memory map** in 🧠 puts your memory in the middle and a coloured circle for each subject around it, with its main ideas as dots (the ones that need work first). Click a subject and it moves to the middle, with its own ideas around it; click any dot to see how well you know it and what to do next. A filled dot is something you've been tested on, brighter when you know it well; a red ring means it needs work. (`web/hubmap.js`)
 
 **Watch your memory fire.** Whenever the tutor recalls memory for your message, the recalled neurons light up (the direct matches first, then what they're linked to) and pulses travel along the links between them: the graph-RAG walk, made visible. If the 🧠 view is closed, the 🧠 button pulses and the firing replays when you open it.
 
-Prefer a flat map? The **2D** button switches (it remembers your choice). The 3D view needs WebGL, which any laptop GPU (including integrated graphics) handles; without WebGL it falls back to 2D automatically.
+The **3D** button shows the same memory as a 3D cloud that slowly turns: drag to orbit, scroll to zoom, click a dot to fly to it (the app remembers your choice). 3D needs WebGL; without it you stay on the map.
 
 The memory graph view also lets you toggle layers (facts, concepts, mistakes, lessons, sources, deadlines, courses), filter by course or session, search, and click any node. Concepts show your mastery per course and their mistakes and prerequisites; lessons can be reopened or turned into a recap quiz; mistakes have *Check if I still think this*.
 

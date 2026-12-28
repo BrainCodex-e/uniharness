@@ -1290,6 +1290,10 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     def i18n_js():
         return FileResponse(WEB / "i18n.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
+    @app.get("/hubmap.js")
+    def hubmap_js():
+        return FileResponse(WEB / "hubmap.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
     @app.get("/setup.js")
     def setup_js():
         return FileResponse(WEB / "setup.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
