@@ -4,7 +4,7 @@ import re
 import claude_agent_sdk as sdk
 import pytest
 
-from uniharness import digest
+from uniharness import older
 from uniharness.agent import Agent
 from uniharness.branches import make_branch
 from uniharness.config import Config
@@ -99,24 +99,38 @@ def test_notes_only_say_what_is_new(cfg, monkeypatch):
     assert be.turns[4]["resume"] is None and "n1 sin θ1" in be.turns[4]["content"][0]["text"]
 
 
-def test_a_long_chat_goes_on_from_its_summary(cfg, monkeypatch):
+def settle(a):
+    for _ in range(200):
+        if not getattr(a, "_shortening", False):
+            return
+        __import__("time").sleep(.02)
+
+
+def taught(statement):
+    return {"propositions": [{"key": "p1", "statement": statement, "kind": "fact", "concepts": ["waves"]}], "chains": []}
+
+
+def test_a_long_chat_goes_on_from_the_brain(cfg, monkeypatch):
     be = Backend(monkeypatch)
-    a = Agent(cfg, be, brain_llm=FakeLLM([], structured_script=[{"summary": "Goal: understand waves. " + "Covered: k = nω/c. " * 6}]))
+    reader = FakeLLM([], structured_script=[taught("In a medium the wave number is k = nω/c.")])
+    a = Agent(cfg, be, brain_llm=reader)
     lesson(a)
+    a.session.messages[0] = U("I want to understand waves for my exam")
+    a.learner.record("optics", "Wave number", "wrong", evidence="wrote k = c/ω", session=a.session.id)
+    a.learner.record("optics", "Lasers", "wrong", evidence="from another chat", session="other")
     a.session.sdk_session_id, a.session.sdk_synced = "old", 24
     a.session.context = {"used": 90_000}
     before = [dict(m) for m in a.session.messages]
     list(a.send("go on"))
     assert be.turns[0]["resume"] == "old"
-    for _ in range(100):
-        if a.session.digest and not a._shortening:
-            break
-        __import__("time").sleep(.02)
-    assert a.session.digest["upto"] == 16 and a.session.messages[:24] == before  # the chat itself is untouched
+    settle(a)
+    assert a.session.older["upto"] == 16 and a.session.messages[:24] == before  # the chat itself is untouched
+    assert len(reader.structured_calls) == 1  # reading it into the brain: nothing is spent on a summary
     list(a.send("and now?"))
     turn = be.turns[1]
     sent = " ".join(b["text"] for b in turn["content"])
-    assert turn["resume"] is None and "Goal: understand waves" in sent and "answer 9" in sent and "question 3 " not in sent
+    assert turn["resume"] is None and "k = nω/c" in sent and "wrote k = c/ω" in sent and "I want to understand waves for my exam" in sent
+    assert "answer 9" in sent and "answer 3 " not in sent and "from another chat" not in a.session.older["text"]
     list(a.send("fine"))
     assert be.turns[2]["resume"] == "s2" and a.session.sdk_from == 16  # and then it simply continues
     assert "search_this_chat" in a.tools
@@ -124,47 +138,73 @@ def test_a_long_chat_goes_on_from_its_summary(cfg, monkeypatch):
     assert "question 3 " in r.content
 
 
-def test_when_a_chat_is_summarised(cfg):
+def test_nothing_is_left_out_before_the_brain_has_it(cfg):
+    class Broken(FakeLLM):
+        def structured(self, *a, **k):
+            raise RuntimeError("offline")
+
+    a = Agent(cfg, FakeLLM([]), brain_llm=Broken([]))
+    lesson(a)
+    a.session.context = {"used": 90_000}
+    a._maybe_shorten()
+    settle(a)
+    assert a.session.older == {} and "question 0" in render_history(a.session)
+    a.brain_llm, a.session.brain_upto, a._shorten_after = object(), 24, 0
+    a._maybe_shorten()
+    assert a.session.older == {}  # read, but nothing was kept: there'd be nothing to look up
+    a.brain.add_node("Waves add as fields.", concepts=["waves"], course="optics", source={"type": "session", "ref": a.session.id})
+    a._maybe_shorten()  # no model is needed at all
+    assert a.session.older["upto"] == 14
+
+
+def test_a_branch_waits_for_its_lesson(cfg):
+    a = Agent(cfg, FakeLLM([]))
+    lesson(a)
+    a.brain.add_node("Waves add as fields.", concepts=["waves"], course="optics", source={"type": "session", "ref": a.session.id})
+    child = make_branch(a.session, "why?")
+    a.session.save(cfg.sessions_dir)
+    b = Agent(cfg, FakeLLM([]), session=child)
+    child.context = {"used": 90_000}
+    b._maybe_shorten()
+    assert child.older == {}  # the lesson's own part isn't in the brain yet
+    a.session.brain_upto = 24
+    a.session.save(cfg.sessions_dir)
+    b._shorten_after = 0
+    b._maybe_shorten()
+    assert child.older["upto"] == 14 and "Waves add as fields." in child.older["text"]
+
+
+def test_when_a_chat_is_shortened(cfg):
     a = Agent(cfg, FakeLLM([]))
     lesson(a)
     s = a.session
-    assert digest.cut_for(s, 80_000) == 0  # short enough
+    assert older.cut_for(s, 80_000) == 0  # short enough
     s.context = {"used": 90_000}
-    assert digest.cut_for(s, 80_000) == 14  # the last five exchanges stay as they are
+    assert older.cut_for(s, 80_000) == 14  # the last five exchanges stay as they are
     assert s.messages[14]["role"] == "user"
-    s.digest = {"text": "t", "upto": 14}
-    assert digest.cut_for(s, 80_000) == 0  # still big, but too little is new: every refresh costs a full reread
+    s.older = {"text": "t", "upto": 14}
+    assert older.cut_for(s, 80_000) == 0  # still big, but too little is new: every refresh costs a full reread
     s.messages += [U("a"), T("b")] * 5
-    assert digest.cut_for(s, 80_000) == 24
-    s.digest, s.messages = {}, s.messages[:8]
-    assert digest.cut_for(s, 80_000) == 0
+    assert older.cut_for(s, 80_000) == 24
+    s.older, s.messages = {}, s.messages[:8]
+    assert older.cut_for(s, 80_000) == 0
     lesson(a, 12, 20_000)
     s.context = {}
-    assert digest.cut_for(s, 80_000) == 14  # agents that don't report their context: judged by the text
+    assert older.cut_for(s, 80_000) == 14  # agents that don't report their context: judged by the text
 
 
-def test_a_bad_summary_is_not_used(cfg):
+def test_every_agent_gets_the_older_part_from_the_brain(cfg):
     a = Agent(cfg, FakeLLM([]))
     lesson(a)
-    assert not digest.write(FakeLLM([], structured_script=[{"summary": "ok"}]), a.session, 14) and a.session.digest == {}
-    llm = FakeLLM([], structured_script=[{"summary": "N" * 100}])
-    a.session.digest = {"text": "the earlier note", "upto": 4}
-    assert digest.write(llm, a.session, 14)
-    assert "the earlier note" in llm.structured_calls[0] and "question 1 " not in llm.structured_calls[0] and "question 6 " in llm.structured_calls[0]
-
-
-def test_every_agent_gets_the_summary(cfg):
-    a = Agent(cfg, FakeLLM([]))
-    lesson(a)
-    a.session.digest = {"text": "Goal: waves.", "upto": 14}
+    a.session.older = {"text": "Goal: waves.", "upto": 14}
     a.session.messages.append(U("next"))
     h = render_history(a.session)
-    assert h.startswith("[Summary") and "Goal: waves." in h and "question 7" in h and "question 6" not in h and "next" not in h
+    assert h.startswith("Goal: waves.") and "question 7" in h and "question 6" not in h and "next" not in h
     msgs = a._trimmed_messages("<app_context>\nnow\n</app_context>")
     assert "Goal: waves." in msgs[0]["content"][0]["text"] and "question 7" in msgs[0]["content"][1]["text"]
     assert [b["text"] for b in msgs[-1]["content"]] == ["<app_context>\nnow\n</app_context>", "next"]
     child = make_branch(a.session, "why?")
-    assert child.digest == a.session.digest and digest.upto(child) == 14
+    assert child.older == a.session.older and older.upto(child) == 14
     assert claude_handover(child, [])[0] is None
 
 

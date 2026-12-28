@@ -39,15 +39,16 @@ class Session:
     # leading messages are the lesson's, copied in as context (hidden in its transcript, never extracted again).
     branches: list = field(default_factory=list)  # [{"id", "topic", "at", "status": "open|back", "summary"?, "back_at"?}]
     parent: str | None = None
+    lineage: list = field(default_factory=list)  # on a branch: the lessons its copied messages come from
     branch_topic: str = ""
     branch_quote: str = ""
     branch_from: int = 0
     uploads: list = field(default_factory=list)  # names of the files the learner attached in this chat (kept in <id>_files/)
     sdk_session_id: str | None = None  # Claude Code session this conversation continues (subscription backend)
     sdk_synced: int = 0  # how many of our messages that Claude Code session has seen (anything newer came from another agent)
-    sdk_from: int = 0  # the summary that Claude Code session started from (digest["upto"]; 0: it saw the whole chat)
+    sdk_from: int = 0  # where the chat began for that Claude Code session (older["upto"]; 0: it saw the whole chat)
     sent: dict = field(default_factory=dict)  # what that session was already told in context notes (Agent.context_note)
-    digest: dict = field(default_factory=dict)  # summary of the older part of a long chat (digest.py)
+    older: dict = field(default_factory=dict)  # the older part of a long chat, looked up in the brain (older.py)
     tool_groups: list = field(default_factory=list)  # tool groups loaded in this session (see tools/groups.py)
     agent: str | None = None  # the agent chosen for this conversation (None: the default from settings)
     agent_log: list = field(default_factory=list)  # [{"at": message index, "agent": label}] where the agent changed

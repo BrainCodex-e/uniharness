@@ -128,13 +128,13 @@ def t_reset_focus(args, ctx: ToolContext) -> ToolResult:
 
 
 def t_search_chat(args, ctx: ToolContext) -> ToolResult:
-    from .. import digest
+    from .. import older
     from ..search import BM25
     from ..turns import render_messages
 
-    lines = render_messages(ctx.session, 0, digest.upto(ctx.session), 3000)
+    lines = render_messages(ctx.session, 0, older.upto(ctx.session), 3000)
     if not lines:
-        return ToolResult("Nothing was summarised: the whole conversation is in front of you.", summary="nothing older")
+        return ToolResult("The whole conversation is in front of you.", summary="nothing older")
     scores = BM25(lines).scores(args["query"])
     best = sorted(sorted(range(len(lines)), key=lambda i: -scores[i])[:4])
     hits = [lines[i][:3000] for i in best if scores[i] > 0]
@@ -165,7 +165,7 @@ def t_more_tools(args, ctx: ToolContext) -> ToolResult:
 TOOLS = [
     Tool(
         "search_this_chat",
-        "Find the exact wording in the earlier part of this conversation, which you only have as a summary: what the learner wrote, "
+        "Find the exact wording in the earlier part of this conversation, which is no longer in front of you: what the learner wrote, "
         "a derivation, what a tool returned. Use words that would appear in it.",
         obj({"query": {"type": "string"}}, ["query"]),
         t_search_chat,

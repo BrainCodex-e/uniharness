@@ -399,9 +399,9 @@ def claude_handover(session, content: list[dict]) -> tuple[str | None, list[dict
     """Claude Code keeps its own copy of the conversation. Resume it only if it has seen every message so far; otherwise
     (another agent answered in between, or the conversation started elsewhere) start fresh with the whole history."""
     n_before = len(session.messages) - 1  # everything before the new user message
-    from .digest import upto
+    from .older import upto
 
-    if session.sdk_session_id and session.sdk_synced == n_before and session.sdk_from == upto(session):  # (a newer summary: start again from it)
+    if session.sdk_session_id and session.sdk_synced == n_before and session.sdk_from == upto(session):  # (more of it is left to the brain now: start again)
         return session.sdk_session_id, content
     hist = render_history(session) if n_before > 0 else ""
     if not hist:
@@ -469,13 +469,13 @@ def render_messages(session, start: int, end: int, result_chars: int = RESULT_CH
 
 def render_history(session, max_chars: int = HISTORY_CHARS) -> str:
     """Earlier conversation as plain text, for stateless agents that get the whole context each turn, and for an
-    agent taking over from another one. A long chat starts with its summary (digest.py).
+    agent taking over from another one. A long chat starts with what the brain holds of its older part (older.py).
     Over budget, whole messages are dropped from the middle: the start and the most recent part are kept."""
-    from .digest import lead, upto
+    from .older import lead, upto
 
     lines = render_messages(session, upto(session), len(session.messages) - 1)  # the newest user message is sent separately
-    if summary := lead(session):
-        lines.insert(0, summary)
+    if earlier := lead(session):
+        lines.insert(0, earlier)
     text = "\n\n".join(lines)
     if len(text) <= max_chars:
         return text

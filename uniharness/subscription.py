@@ -107,10 +107,10 @@ class SubscriptionBackend:
         sess = agent.session
         from .turns import claude_handover
 
-        from .digest import upto
+        from .older import upto
 
         resume, content = claude_handover(sess, content)
-        started_from = upto(sess)  # a summary written while this reply runs is for the next one
+        started_from = upto(sess)  # if the older part is left to the brain while this reply runs, that's for the next one
         note, told = agent.context_note(sess.sent if resume else {})
         content = [{"type": "text", "text": note}, *content] if note else content
         model, effort = self.turn_model_effort(agent)

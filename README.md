@@ -228,7 +228,7 @@ Every message carries a small core of tools (question cards, Python, memory, mat
 
 ## Model, effort and context
 
-**Long chats stay light.** An agent rereads the whole chat with every message, PDFs and pictures included. Once a chat's context passes 60k tokens (`UNIHARNESS_COMPACT_TOKENS`), its older part is summarised in the background, and from the next message every agent gets the summary plus your last five or more messages with their replies, word for word. You still see the whole chat, and the tutor can look things up in it. What changes from message to message (the time, relevant memory, your progress, the plan) travels beside your newest message, and Claude Code is only told what's new, so the rest can be reused from the cache.
+**Long chats stay light.** An agent rereads the whole chat with every message, PDFs and pictures included. Once a chat's context passes 60k tokens (`UNIHARNESS_COMPACT_TOKENS`), its older part is left to the brain: from the next message every agent gets what the brain holds of this chat (the facts taught, your answers, what you asked for in your own words) plus your last five or more messages with their replies, word for word. No model writes a summary; anything the brain hasn't read yet is read into it first. You still see the whole chat, and the tutor can look things up in it and in the brain. What changes from message to message (the time, relevant memory, your progress, the plan) travels beside your newest message, and Claude Code is only told what's new, so the rest can be reused from the cache.
 
 **The next move is worked out in code** (`coach.py`): repair a miss before moving on, check weak ground before building on it, go on when a step has landed, bring back what's due. The tutor sees it as a suggestion; what you ask for comes first.
 
@@ -413,7 +413,7 @@ The tutor builds each turn's context from the active study mode, learner profile
 | `tools/brain_tools.py` | `brain_search`, `brain_add`, `brain_node`, `brain_import`, `begin_probe`, `probe_done` |
 | `search.py` | BM25 + trigram similarity used by materials and the brain |
 | `prompts/probe.md` | The probe rules |
-| `digest.py` | Summaries of long chats: when, what they keep, what agents get instead of the older part |
+| `older.py` | Long chats: when the older part is left to the brain, and what agents get from it instead |
 | `coach.py` | The next teaching move, from the plan, the answers and what's due |
 | `concepts.py` | One list of concepts: permanent ids, other names, joining and undoing, finding doubles |
 | `tools/learner.py` | Learner model + spaced repetition |

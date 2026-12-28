@@ -26,7 +26,8 @@ def make_branch(parent: Session, topic: str, quote: str = "") -> Session:
     n = len(child.messages)
     child.parent, child.branch_topic, child.branch_quote, child.branch_from = parent.id, topic, quote.strip()[:400], n
     child.brain_upto = child.wrapped_upto = n  # the lesson's part belongs to the lesson's memory, not the branch's
-    child.digest = dict(parent.digest)
+    child.older = dict(parent.older)
+    child.lineage = [*parent.lineage, parent.id]
     child.tool_groups = list(parent.tool_groups)
     child.agent, child.model, child.effort = parent.agent, parent.model, parent.effort
     parent.branches.append({"id": child.id, "topic": topic, "at": len(parent.messages), "status": "open", "started": time.time()})

@@ -125,7 +125,7 @@ class Agent:
 
         act = self.active_groups()
         allowed = {t for k in act for t in G.GROUPS[k]["tools"]}
-        short = bool(self.session.digest)  # part of the chat is only there as a summary
+        short = bool(self.session.older)  # part of the chat is left to the brain
         return {n: t for n, t in self.all_tools.items() if (n not in G.GROUPED or n in allowed) and (n != "search_this_chat" or short)}
 
     def _learner_turns(self) -> int:
@@ -318,12 +318,12 @@ class Agent:
 
     # --------------------------------------------------------------- messages
     def _trimmed_messages(self, note: str = "") -> list[dict]:
-        """Old tool outputs and images are the bulk of context; keep only recent ones in full. A long chat starts with its summary
-        (digest.py), and the context note goes with the learner's newest message.
+        """Old tool outputs and images are the bulk of context; keep only recent ones in full. A long chat starts with what the brain
+        holds of its older part (older.py), and the context note goes with the learner's newest message.
         Things are dropped several at a time: dropping one per message would change the old part, and so its cache, every time."""
-        from . import digest
+        from . import older
 
-        msgs = copy.deepcopy(self.session.messages[digest.upto(self.session):])
+        msgs = copy.deepcopy(self.session.messages[older.upto(self.session):])
         tool_results = [
             (i, j) for i, m in enumerate(msgs) if m["role"] == "user" and isinstance(m["content"], list)
             for j, b in enumerate(m["content"]) if b.get("type") == "tool_result"
@@ -348,8 +348,8 @@ class Agent:
                 m["content"] = [b for b in m["content"] if b.get("type") not in ("thinking", "redacted_thinking")]
         if note and last_user >= 0:
             msgs[last_user]["content"].insert(0, {"type": "text", "text": note})
-        if summary := digest.lead(self.session):
-            msgs.insert(0, {"role": "user", "content": [{"type": "text", "text": summary}]})
+        if earlier := older.lead(self.session):
+            msgs.insert(0, {"role": "user", "content": [{"type": "text", "text": earlier}]})
         return well_formed(msgs)
 
     # ----------------------------------------------------------- slash commands
@@ -467,30 +467,54 @@ class Agent:
         threading.Thread(target=work, daemon=True).start()
 
     def _maybe_shorten(self) -> None:
-        """A chat that has grown long: summarise its older part in the background, for the next message (digest.py)."""
-        from . import digest
+        """A chat that has grown long: leave its older part to the brain from the next message on (older.py). Whatever the brain
+        hasn't read yet is read first, in the background; until that has worked, the whole chat stays."""
+        from . import older
 
-        if getattr(self, "_shortening", False) or not hasattr(self.brain_llm, "structured"):
-            return
         s = self.session
-        cut = digest.cut_for(s, self.cfg.compact_tokens)
-        if not cut or len(s.messages) < getattr(self, "_shorten_after", 0):
+        if getattr(self, "_shortening", False) or len(s.messages) < getattr(self, "_shorten_after", 0):
             return
-        self._shortening = True
+        if not (cut := older.cut_for(s, self.cfg.compact_tokens)):
+            return
+        if not self._lesson_in_brain(s):
+            self._shorten_after = len(s.messages) + 4  # the lesson itself is read when it goes on or is wrapped up
+            return
+        if older.in_brain(s, cut):
+            if older.look_up(s, self.brain, self.learner, cut):
+                s.save(self.cfg.sessions_dir, touch=False)
+            return
+        if not hasattr(self.brain_llm, "structured"):
+            return
+        self._shortening, course = True, s.course
 
         def work():
             try:
-                if digest.write(self.brain_llm, s, cut):
-                    s.save(self.cfg.sessions_dir, touch=False)
-                else:
-                    self._shorten_after = len(s.messages) + 10  # don't pay for a failing summary after every message
+                meta = self.materials.meta(course) if course else {}
+                extract_session(self.brain_llm, self.brain, s, min_chars=1, subject_hint=meta.get("name", ""), course=course)
+                if older.in_brain(s, cut):  # not when another reading of this chat was already running: next message, then
+                    older.look_up(s, self.brain, self.learner, cut)
+                s.save(self.cfg.sessions_dir, touch=False)
             except Exception:
-                self._shorten_after = len(s.messages) + 10
+                self._shorten_after = len(s.messages) + 10  # don't pay for a failing job after every message
                 traceback.print_exc()
             finally:
                 self._shortening = False
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _lesson_in_brain(self, s: Session) -> bool:
+        """A branch counts its lesson's messages as read, but it's the lesson that reads them. Has it?"""
+        from . import older
+
+        while s.parent:
+            try:
+                parent = Session.load(self.cfg.sessions_dir, s.parent)
+            except FileNotFoundError:  # deleted: nothing more will come from it
+                return True
+            if not older.in_brain(parent, s.branch_from, spare=200):  # wrap_up leaves less than this unread
+                return False
+            s = parent
+        return True
 
     def exam_active(self) -> bool:
         e = self.session.exam

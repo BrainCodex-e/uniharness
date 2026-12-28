@@ -44,7 +44,7 @@ class Config:
     # How many recent tool results keep their full text in context; older ones are trimmed.
     keep_tool_results: int = field(default_factory=lambda: _env_int("UNIHARNESS_KEEP_TOOL_RESULTS", 10))
 
-    # A chat whose context has grown past this is continued from a summary plus its recent messages (digest.py).
+    # A chat whose context has grown past this goes on from the brain plus its recent messages (older.py).
     compact_tokens: int = field(default_factory=lambda: _env_int("UNIHARNESS_COMPACT_TOKENS", 60_000))
 
     # --- derived paths -------------------------------------------------
