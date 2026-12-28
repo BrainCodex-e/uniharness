@@ -1313,11 +1313,11 @@ function paintPicks(){
   document.querySelectorAll(".pickgo").forEach(b => b.hidden = !have.length);
 }
 async function loadSkills(){
-  const ORDER = ["teach-me","homework","practice","mock-exam","presentation","grill-me","verify","quick","unstuck","research","explain-lecture","exam-plan","code-training","flashcards","feynman","intuition","cheatsheet"];
+  const ORDER = ["teach-me","homework","practice","mock-exam","presentation","grill-me","teach-and-grill","verify","quick","unstuck","research","explain-lecture","exam-plan","code-training","flashcards","feynman","intuition","cheatsheet"];
   state.skills = (await (await fetch("/api/skills")).json()).sort((a, b) => {
     const ia = ORDER.indexOf(a.name), ib = ORDER.indexOf(b.name);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.name.localeCompare(b.name); });
-  const icons = {"presentation":"🎞","homework":"📥","mock-exam":"📝","code-training":"💻","flashcards":"🃏","research":"🌐","teach-me":"📖","grill-me":"🔥","practice":"🏋️","verify":"✅","explain-lecture":"🎓","exam-plan":"📅","quick":"⚡","feynman":"🗣️","unstuck":"🪜","cheatsheet":"📝","intuition":"💡"};
+  const icons = {"presentation":"🎞","homework":"📥","mock-exam":"📝","code-training":"💻","flashcards":"🃏","research":"🌐","teach-me":"📖","grill-me":"🔥","teach-and-grill":"⚔️","practice":"🏋️","verify":"✅","explain-lecture":"🎓","exam-plan":"📅","quick":"⚡","feynman":"🗣️","unstuck":"🪜","cheatsheet":"📝","intuition":"💡"};
   state.skills.forEach(s => s.icon = icons[s.name] || "✨");
   $("#modes").innerHTML = state.skills.map(s =>
     `<button class="mode" data-name="${s.name}" data-cmd="${s.command}" title="${esc(s.description)}"><span class="mname">${icons[s.name] || "✨"} ${esc(s.name.replace(/-/g," "))}</span><span class="mblurb">${esc((s.blurb || "").replace(/\*/g, ""))}</span><small>/${s.command}</small></button>`).join("");
