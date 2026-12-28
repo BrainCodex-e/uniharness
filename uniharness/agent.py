@@ -663,8 +663,8 @@ class Agent:
                              "next_steps": w.get("next_steps", "")}
                     c["sessions"] = ([x for x in c["sessions"] if x.get("session") != s.id] + [entry])[-20:]
                     self.learner.save()
-                if s.title in ("New session", "") and w.get("title"):
-                    s.title = w["title"][:80]
+                if (s.title in ("New session", "") or s.title_auto) and w.get("title"):
+                    s.title, s.title_auto = " ".join(w["title"].split())[:80], False
             except Exception:
                 traceback.print_exc()
         s.wrapped_upto = max(s.wrapped_upto, upto)
@@ -744,6 +744,7 @@ class Agent:
         s.messages.append({"role": "user", "content": content})
         if s.title == "New session" and text:
             s.title = text[:60] + ("…" if len(text) > 60 else "")
+            s.title_auto = True  # often pasted text or "help me with this": the wrap-up names it from what was studied
         yield from self._respond()
 
     def _respond(self) -> Iterator[Event]:

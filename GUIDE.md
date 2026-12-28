@@ -302,11 +302,22 @@ Everything UniHarness remembers is **one graph**, which it calls the brain:
 
 They're linked by typed edges: *because* (reasoning chains between facts), *about* (fact → concept), *mistake* (misconception → concept), *needed for* (concept → concept, **learned from your plan maps**), *taught* / *practised* (lesson → fact / concept), *from* (fact → source), *tests* (deadline → concept), and course links.
 
-**Retrieval is graph RAG.** On every message, a lexical search (BM25 + fuzzy trigrams) finds matching nodes of *any* type. Activation then spreads three steps along the weighted links, normalised so course hubs don't flood everything. The best nodes of each type go to the tutor as a structured brief:
+**Retrieval is graph RAG.** On every message, a word search (BM25 + fuzzy trigrams, with Hebrew's one-letter prefixes like ה and ו also stripped) and, when the multilingual-e5-small model is installed, a meaning search find matching nodes of *any* type; their two rankings are merged by place. Activation then spreads three steps along the weighted links, normalised so course hubs don't flood everything. The best nodes of each type go to the tutor as a structured brief:
 
 > *Facts already in your memory* (with their reasoning) · *your state on these concepts* (and what they build on) · *misconceptions caught before* · *past lessons on this* · *sources to cite* · *related deadlines*
 
 So asking about the distribution of X+Y in Probability also brings back the convolution facts you learned in Signals (via a "needed for" link), the misconception you had last week, the lesson where you did flip-and-slide, the lecture page to cite, and the midterm that tests it.
+
+**It stays in the subject you're studying.** Every memory knows its subjects (a concept takes those of its facts, lessons, mistakes and plans). A search in a subject looks at another subject's memories only when the two are known to be connected:
+
+- a memory they share, such as a concept used in both;
+- a plan in one that builds on a concept of the other (the Signals → Probability example above);
+- a page connection the tutor read and explained (*save_connection*);
+- a link you confirmed: the tutor proposes it ("Italian builds on your Spanish") and saves it with *link_subjects* once you agree.
+
+Similar wording alone never opens another subject, and a match there counts less than one in the subject itself. A new subject with nothing in it yet gets no memory note at all. `brain_search` follows the same rule, unless you ask it to look at all your subjects.
+
+**Checking it:** `scripts/memory_bench.py` runs your own questions (`data/memory_bench.json`) through the same retrieval and reports, for each, which expected memories came back, any from an unconnected subject, and the note's size in tokens.
 
 **How it fills up:** the tutor writes facts as steps land (`brain_add`); a background extractor reads what was taught (in long sessions and at `/done`); course files and web pages can be imported; the learner model, lessons, plans and deadlines join automatically.
 

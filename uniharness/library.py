@@ -422,6 +422,7 @@ class Library:
         a = self.agents.get(sid)
         s = a.session if a else Session.load(self.cfg.sessions_dir, sid)
         s.title = " ".join(title.split())[:80] or s.title
+        s.title_auto = False  # their own name for it stays
         s.save(self.cfg.sessions_dir, touch=False)
 
     def delete_session(self, sid: str, forget: bool = False, drop_files: bool = False) -> dict:

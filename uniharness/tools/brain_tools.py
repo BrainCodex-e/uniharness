@@ -16,7 +16,8 @@ def t_search(args, ctx: ToolContext) -> ToolResult:
     from ..memory import memory_for
 
     mem = memory_for(ctx.cfg, ctx.brain, ctx.learner, ctx.materials)
-    text = mem.context_for(args["query"], ctx.session.course)
+    course = None if args.get("scope") == "all" else ctx.session.course
+    text = mem.context_for(args["query"], course)
     if not text:
         return ToolResult("Nothing in memory matches yet.", summary="no matches")
     n = text.count("\n- ") + text.count("\n[")
@@ -30,6 +31,20 @@ def t_add(args, ctx: ToolContext) -> ToolResult:
     msg = f"{len(r['created'])} new, {len(r['reused'])} already known, {len(r['chains'])} chain(s)."
     ids = ", ".join(r["created"] + r["reused"])
     return ToolResult(f"{msg} Node ids: {ids}{note}", summary=f"+{len(r['created'])} to brain", state_changed=True)
+
+
+def t_link_subjects(args, ctx: ToolContext) -> ToolResult:
+    here = args.get("course") or ctx.session.course
+    if not here:
+        return ToolResult("No subject in this chat: name both subjects.", is_error=True)
+    try:
+        ctx.brain.link_courses(here, args["other"], args.get("why", ""), remove=bool(args.get("remove")))
+    except ValueError as e:
+        return ToolResult(str(e), is_error=True)
+    if args.get("remove"):
+        return ToolResult(f"{here} and {args['other']} are no longer linked.", summary="subjects unlinked", state_changed=True)
+    return ToolResult(f"Linked {here} ↔ {args['other']}: memory search in either now also looks at the other.",
+                      summary="subjects linked", state_changed=True)
 
 
 def t_node(args, ctx: ToolContext) -> ToolResult:
@@ -155,14 +170,14 @@ CHAIN_ITEM = EXTRACT_SCHEMA["properties"]["chains"]["items"]
 TOOLS = [
     Tool(
         "brain_search",
-        "Search the learner's whole memory graph (all courses): facts with their reasoning chains, their mastery of the "
-        "concepts involved, misconceptions caught before, past lessons on it, the sources, related deadlines. Retrieval follows "
-        "links a few steps out, so it surfaces connected things too. Use it to find what they know, what tripped them up, and "
-        "bridges to other courses.",
+        "Search the learner's memory graph: facts with their reasoning chains, their mastery of the concepts involved, "
+        "misconceptions caught before, past lessons on it, the sources, related deadlines. Retrieval follows links a few steps "
+        "out, so it surfaces connected things too. By default it searches this subject and the subjects known to be connected "
+        "to it. Use scope 'all' only when the learner asks about their other subjects or wants to connect them.",
         obj(
             {
                 "query": {"type": "string"},
-                "scope": {"type": "string", "enum": ["all", "course"], "default": "all"},
+                "scope": {"type": "string", "enum": ["all", "course"], "default": "course"},
                 "k": {"type": "integer", "default": 10},
             },
             ["query"],
@@ -186,6 +201,23 @@ TOOLS = [
         ),
         t_add,
         label="Adding to your brain",
+    ),
+    Tool(
+        "link_subjects",
+        "Link two subjects so memory search in one also looks at the other (and remove: true to undo). Memory search never "
+        "looks at another subject without a known connection, so this is how a connection the learner sees becomes one, e.g. "
+        "'Italian builds on my Spanish'. Propose it in a sentence and call it only after the learner agrees.",
+        obj(
+            {
+                "other": {"type": "string", "description": "the other subject's slug"},
+                "why": {"type": "string", "description": "one sentence: what connects them"},
+                "course": {"type": "string", "description": "this subject's slug (default: the chat's subject)"},
+                "remove": {"type": "boolean"},
+            },
+            ["other"],
+        ),
+        t_link_subjects,
+        label="Linking subjects",
     ),
     Tool(
         "brain_node",

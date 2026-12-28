@@ -19,8 +19,19 @@ STOP = set(
 )
 
 
+# Hebrew writes "the", "and", "in", "to", "from", "that" and "like" as one letter glued to the next word: הקריטית is
+# ה + קריטית. A word that starts with one (or a common pair, וה) is also indexed without it, if three letters are left.
+HEB_PREFIX = re.compile(r"^(?:וה|שה|בה|לה|מה|כה|וב|ול|ומ|וש|[הובלמשכ])(?=[\u05d0-\u05ea]{3,}$)")
+
+
 def tokenize(text: str) -> list[str]:
-    return [t for t in TOKEN.findall(text.lower()) if len(t) > 1 and t not in STOP]
+    out = []
+    for t in TOKEN.findall(text.lower()):
+        if len(t) > 1 and t not in STOP:
+            out.append(t)
+            if m := HEB_PREFIX.match(t):
+                out.append(t[m.end():])
+    return out
 
 
 def trigrams(text: str) -> set[str]:

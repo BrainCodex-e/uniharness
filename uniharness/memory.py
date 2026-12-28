@@ -23,9 +23,14 @@ Edges (weights steer retrieval)
 The files stay the source of truth (brain/graph.json, learner.json, sessions/, courses/); this module
 joins them into one graph, cached until any of them changes.
 
-Retrieval = seeds + spreading activation:
+Retrieval = seeds + spreading activation, inside the subject being studied:
+  0. every memory knows its subjects (a concept: those of its facts, lessons, mistakes and plans). A search in a subject
+     uses that subject's memories, and another subject's only when the two are known to be connected: a memory they
+     share, a plan in one building on a concept of the other, an explained page connection, or a link the learner
+     confirmed. Similar wording alone never opens another subject: that's what leaked EEG facts into optics.
   1. lexical search and, when installed, multilingual embeddings find seed nodes of any type
-  2. activation spreads three steps along typed, weighted edges (normalised by degree so hubs don't flood)
+  2. activation spreads three steps along typed, weighted edges (normalised by degree so hubs don't flood); stepping
+     into a connected subject passes less
   3. the best nodes per type become a structured context: facts with their reasoning, your state on the
      concepts involved (mastery, misconceptions, due reviews), past sessions on it, and the sources
 """
@@ -41,6 +46,7 @@ from collections import defaultdict
 from datetime import datetime
 
 from .search import BM25, similarity
+from .store import read_json
 
 W = {
     "because": 1.0,
@@ -56,6 +62,9 @@ W = {
     "in": 0.15,
 }
 TYPES = ("fact", "concept", "misconception", "session", "source", "course", "exam")
+GENERAL = "general"  # chats with no subject are kept here (Agent.GENERAL): they search all of memory
+OTHER_SEED = 0.4  # a match in a connected subject counts less than one in the subject itself
+OTHER_STEP = 0.5  # and so does the step along a link into that subject
 
 
 class MemoryGraph:
@@ -80,15 +89,22 @@ class MemoryGraph:
         self._vector_generation = 0
         self.fired: dict | None = None  # the last recall, for the UI to replay as neurons firing
         self.fire_seq = 0
+        self.home: dict[str, set[str]] = {}  # node -> the subjects it belongs to
+        self.bridges: dict[str, set[str]] = {}  # subject -> the subjects it is known to be connected to
+        self._scopes: dict[str, tuple[set, set]] = {}
+        self._page_links_path = cfg.data_dir / "brain" / "links.json"
 
     # ------------------------------------------------------------------ build
     def _signature(self):
-        try:
-            sess = (self.cfg.sessions_dir / "_index.json").stat().st_mtime
-        except OSError:
-            sess = 0
+        def mtime(p):
+            try:
+                return p.stat().st_mtime
+            except OSError:
+                return 0
+
         return (self.brain.version, len(self.brain.nodes), len(self.brain.chains), len(self.brain.concept_links),
-                getattr(self.learner, "version", 0), self.learner.book.version, sess)
+                len(self.brain.course_links), getattr(self.learner, "version", 0), self.learner.book.version,
+                mtime(self.cfg.sessions_dir / "_index.json"), mtime(self._page_links_path))
 
     def ensure(self) -> "MemoryGraph":
         with self._lock:
@@ -186,11 +202,13 @@ class MemoryGraph:
         for c in self.brain.chains.values():
             for p in c["premises"]:
                 self._edge(f"fact:{p}", f"fact:{c['conclusion']}", "because")
+        planned = defaultdict(set)  # concept -> subjects whose plans use it
         for link in self.brain.concept_links.values():
             a, b = f"concept:{book.key(link['from'])}", f"concept:{book.key(link['to'])}"
             for x, name in ((a, link["from"]), (b, link["to"])):
                 if x not in self.nodes:
                     self._add(x, "concept", name, name, per_course={})
+                planned[x] |= set(link.get("courses") or [])
             self._edge(a, b, "needed_for")
 
         # exams test the concepts their topics name (fuzzy: "sums of random variables" ~ "sum of random variables")
@@ -205,11 +223,59 @@ class MemoryGraph:
         for a, b, k in self.edges:
             self.adj[a].append((b, k, W[k]))
             self.adj[b].append((a, k, W[k]))
+        self._place(planned)
         self._ids = list(self.nodes)
         self._bm25 = BM25([self.nodes[i]["text"] for i in self._ids]) if self._ids else None
         with self._vector_lock:
             texts = {n["text"] for n in self.nodes.values() if n["type"] != "course"}
             self._vectors = {t: v for t, v in self._vectors.items() if t in texts}
+
+    def _place(self, planned: dict[str, set]) -> None:
+        """Which subjects each memory belongs to, and which subjects are known to be connected."""
+        home: dict[str, set[str]] = {}
+        for nid, n in self.nodes.items():
+            t = n["type"]
+            if t == "course":
+                home[nid] = {nid.split(":", 1)[1]}
+            elif t == "fact":
+                home[nid] = set(n.get("courses") or [])
+            elif t in ("misconception", "exam", "session"):
+                home[nid] = {n["course"]} if n.get("course") else set()
+            elif t == "concept":
+                home[nid] = set(n.get("per_course") or {}) | planned.get(nid, set())
+            else:
+                home[nid] = set()
+        # a concept also belongs where its facts, lessons and mistakes are; a source where its facts are
+        fixed = {nid: set(h) for nid, h in home.items()}
+        for a, b, k in self.edges:
+            if k in ("about", "practised", "mistake", "from") and self.nodes[b]["type"] in ("concept", "source"):
+                home[b] |= fixed[a]
+        bridges: dict[str, set[str]] = defaultdict(set)
+
+        def join(cs):
+            for c in cs:
+                bridges[c] |= set(cs) - {c}
+
+        for h in home.values():  # a memory two subjects share
+            if len(h) > 1:
+                join(h)
+        for link in self.brain.course_links.values():  # a link the learner confirmed
+            join(link.get("courses") or [])
+        for link in read_json(self._page_links_path, {}).values():  # pages the tutor read and explained as related
+            if link.get("status") == "explained":
+                join({p.get("course") for p in link.get("pages", []) if p.get("course")})
+        self.home, self.bridges, self._scopes = home, dict(bridges), {}
+
+    def scope(self, course: str | None) -> tuple[set[str], set[str]] | None:
+        """(this subject's memories, memories of subjects known to be connected to it). None: no subject, search everything."""
+        if not course or course == GENERAL:
+            return None
+        if course not in self._scopes:
+            near = self.bridges.get(course, set())
+            own = {n for n, h in self.home.items() if course in h}
+            other = {n for n, h in self.home.items() if h & near} - own
+            self._scopes[course] = (own, other)
+        return self._scopes[course]
 
     def _vector_key(self, text: str) -> str:
         return hashlib.sha1(f"{self.embedder.ID}\n{text}".encode()).hexdigest()
@@ -281,8 +347,12 @@ class MemoryGraph:
 
     # -------------------------------------------------------------- retrieval
     def seeds(self, query: str, course: str | None = None, k: int = 12, types=None) -> dict[str, float]:
+        """The best matches for the query. In a subject, only among its memories and those of subjects connected to it."""
         if not self._bm25 or not query.strip():
             return {}
+        sc = self.scope(course)
+        allowed = None if sc is None else sc[0] | sc[1]
+        weight = (lambda nid: 1.0) if sc is None else (lambda nid: 1.0 if nid in sc[0] else OTHER_SEED)
         scores = {}
         for nid, s in zip(self._ids, self._bm25.scores(query)):
             n = self.nodes[nid]
@@ -290,40 +360,42 @@ class MemoryGraph:
                 continue
             if n["type"] in ("course",):
                 continue  # hubs are reached by walking, not by matching
+            if allowed is not None and nid not in allowed:
+                continue
             if s <= 0:
                 s = max(0.0, similarity(query, n["text"][:300]) - 0.3) * 3
             if s > 0:
-                if course and (course in (n.get("courses") or []) or n.get("course") == course or course in (n.get("per_course") or {})):
-                    s *= 1.25
-                scores[nid] = s
+                scores[nid] = s * weight(nid)
         ids = [nid for nid in self._ids if self.nodes[nid]["type"] != "course" and
-               (not types or self.nodes[nid]["type"] in types)]
+               (not types or self.nodes[nid]["type"] in types) and (allowed is None or nid in allowed)]
         meaning = self._semantic(query, ids)
         if meaning:
             combined: dict[str, float] = defaultdict(float)
             for ranking in (sorted(scores, key=scores.get, reverse=True)[:50], meaning):
                 for rank, nid in enumerate(ranking):
                     combined[nid] += 1 / (61 + rank)
-            for nid in combined:
-                n = self.nodes[nid]
-                if course and (course in (n.get("courses") or []) or n.get("course") == course or course in (n.get("per_course") or {})):
-                    combined[nid] *= 1.25
-            scores = combined
+            scores = {nid: v * weight(nid) for nid, v in combined.items()}
         top = sorted(scores.items(), key=lambda x: -x[1])[:k]
         mx = top[0][1] if top else 1
         return {nid: s / mx for nid, s in top}
 
-    def spread(self, seeds: dict[str, float], steps: int = 3, decay: float = 0.85) -> dict[str, float]:
+    def spread(self, seeds: dict[str, float], steps: int = 3, decay: float = 0.85, course: str | None = None) -> dict[str, float]:
+        """Activation along the links. In a subject it stays among the memories that subject may use (see scope)."""
+        sc = self.scope(course)
         act = dict(seeds)
         frontier = dict(seeds)
         for _ in range(steps):
             nxt: dict[str, float] = defaultdict(float)
             for nid, a in frontier.items():
                 nbrs = self.adj.get(nid, [])
+                if sc is not None:
+                    nbrs = [x for x in nbrs if x[0] in sc[0] or x[0] in sc[1]]
                 if not nbrs:
                     continue
                 norm = math.sqrt(len(nbrs))
                 for m, _k, w in nbrs:
+                    if sc is not None and nid in sc[0] and m not in sc[0]:
+                        w *= OTHER_STEP  # the step that crosses into a connected subject
                     nxt[m] += a * w * decay / norm
             for m, a in nxt.items():
                 act[m] = act.get(m, 0) + a
@@ -334,7 +406,7 @@ class MemoryGraph:
         self.ensure()
         q = quotas or {"fact": 10, "concept": 6, "misconception": 4, "session": 3, "source": 4, "exam": 2}
         seeds = self.seeds(query, course)
-        act = self.spread(seeds)
+        act = self.spread(seeds, course=course)
         self._record_fire(seeds, act, query)
         cut = least * max(act.values(), default=1)  # relative: keep what's meaningfully connected
         by_type: dict[str, list[tuple[str, float]]] = defaultdict(list)
@@ -432,7 +504,7 @@ class MemoryGraph:
         self.ensure()
         types = set(types or TYPES)
         if query:
-            act = self.spread(self.seeds(query, course, k=20))
+            act = self.spread(self.seeds(query, course, k=20), course=course)
             keep = {n for n, a in sorted(act.items(), key=lambda x: -x[1])[:150] if a > 0.01}
         elif session:
             sid = f"session:{session}"
