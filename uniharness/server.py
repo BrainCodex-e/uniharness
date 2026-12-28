@@ -190,6 +190,49 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     def get_session(sid: str):
         return payload(get_agent(sid))
 
+    def session_files(a: Agent) -> list[dict]:
+        """Every file the tutor may mention in this chat: this subject's first, then the other subjects'."""
+        m, slug, seen = a.materials, a.session.course, {}
+        for f in [*m.all_files(slug, a.session), *m.all_files(None, a.session)]:
+            seen.setdefault((f["course"] if not f["file"].startswith("chat/") else "", f["file"]), f)
+        return list(seen.values())
+
+    @app.get("/api/sessions/{sid}/pages")
+    def page_files(sid: str):
+        """The names that become links when the tutor mentions them."""
+        return [{"file": f["file"], "course": f["course"] or "", "name": f["path"].name} for f in session_files(get_agent(sid))]
+
+    @app.get("/api/sessions/{sid}/page")
+    def page_view(sid: str, file: str, course: str = "", n: int = 1):
+        """One page of a file, as a picture (PDFs, photos) or as text."""
+        from urllib.parse import quote
+
+        from .docindex import page_count, page_images
+        from .tools.materials import IMAGE_EXT, TEXT_EXT
+
+        f = next((f for f in session_files(get_agent(sid)) if f["file"] == file and (f["course"] or "") == course), None)
+        if not f:  # only listed files, so no path can lead anywhere else
+            raise HTTPException(404, "This file is no longer here.")
+        p, suf = f["path"], f["path"].suffix.lower()
+        url = (f"/files/{quote(file.split('/')[1])}/{quote(p.name)}" if file.startswith("chat/")
+               else f"/api/library/file?subject={quote(course)}&path={quote(file, safe='')}")
+        out = {"name": p.name, "n": 1, "total": 1, "url": url}
+        if suf in TEXT_EXT:
+            pages = Materials(cfg.courses_dir).index.entry(p)["pages"] or [""]
+            n = max(1, min(n, len(pages)))
+            return {**out, "n": n, "total": len(pages), "text": pages[n - 1]}
+        if suf != ".pdf" and suf not in IMAGE_EXT:
+            return out  # nothing to draw: the page offers the file itself
+        try:
+            if suf == ".pdf":
+                total = page_count(p.read_bytes())
+                n = max(1, min(n, total))
+                out.update(n=n, total=total, url=f"{url}#page={n}")
+            img = page_images(p, [n], side=1700)[0]["source"]
+        except Exception:
+            return out
+        return {**out, "image": f"data:{img['media_type']};base64,{img['data']}"}
+
     @app.post("/api/sessions/{sid}/skills")
     async def session_skills(sid: str, request: Request):
         """Choose this session's modes, the leading one first. No message is sent and no agent runs."""
@@ -1037,6 +1080,16 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
             "endpoint_presets": ENDPOINT_PRESETS,
             "managed": managed,
         }
+
+    @app.get("/api/usage")
+    def get_usage(agent: str = ""):
+        """How much of the plan is used, as the agent itself reports it (free). No limits: it can't say."""
+        from . import usage
+
+        kind = agent or B.load_settings(cfg)["agent"]
+        if kind not in B.AGENTS:
+            raise HTTPException(400, "unknown agent")
+        return {"agent": B.AGENTS[kind]["label"], "limits": usage.plan_usage(kind)}
 
     @app.put("/api/agents")
     async def put_agents(request: Request):

@@ -40,6 +40,7 @@ aside{border-inline-end:1px solid var(--line);background:var(--panel);overflow-y
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.primary:hover{opacity:.9;color:#fff}
 .sec h4{margin:0 0 8px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.use{font-size:12.5px;margin-bottom:10px} .use .muted{font-size:11.5px;white-space:nowrap} #useWho{margin-inline-start:6px} .userow{display:flex;justify-content:space-between;gap:8px} .use .bar{margin:4px 0} .use.low .bar i{background:var(--warn)} .use.out .bar i{background:var(--bad)}
 .sec h4 a{color:var(--accent);text-transform:none;letter-spacing:0;font-weight:500;cursor:pointer;font-size:12.5px}
 select{width:100%;font:inherit;font-size:14.5px;padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -407,6 +408,12 @@ body.sideopen #sidePanel{display:flex}
 #sideList .sa{background:var(--bg);border-radius:10px;padding:7px 10px}
 #sidePanel .sin{display:flex;gap:6px;padding:9px;border-top:1px solid var(--line)}
 #sidePanel .sin input{flex:1;border:1px solid var(--line);border-radius:9px;padding:7px 9px;font:inherit;background:var(--bg);color:var(--ink)}
+#pagePane{position:fixed;inset-block:0;inset-inline-end:0;width:min(640px,46vw);display:none;flex-direction:column;background:var(--panel);border-inline-start:1px solid var(--line);z-index:32}
+body.paged #pagePane{display:flex} body.paged main{margin-inline-end:min(640px,46vw)}
+.pgtop,.pgbar{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px} .pgtop b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .pgbar{flex-wrap:wrap} .pgbar .btn{text-decoration:none;font-size:13px} .pgbar a.btn{color:var(--ink)} .pgbar .btn:disabled{opacity:.4;cursor:default}
+#pgBody{flex:1;overflow:auto;padding:12px;background:var(--bg)} #pgBody img{width:100%;display:block;border-radius:6px;background:#fff}
+.pglink{color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+@media (max-width:820px){ #pagePane{width:100%} body.paged main{margin-inline-end:0} }
 #askAside{position:absolute;z-index:31;display:none}
 #branchHere{position:absolute;z-index:31;display:none}
 #branchBar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13.5px}
@@ -660,6 +667,11 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
       <input type="file" id="uploadInput" multiple hidden>
     </div>
 
+    <div class="sec" id="useSec" hidden>
+      <h4>Plan usage <span id="useWho" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h4>
+      <div id="useList"></div>
+    </div>
+
     <div class="sec">
       <h4>Modes <a id="normalLink">normal</a></h4>
       <div class="modes" id="modes"></div>
@@ -815,6 +827,9 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
   <div class="row"><span class="muted" id="mdlMsg" style="margin-inline-end:auto;font-size:12.5px"></span><button class="btn" id="mdlClose">Close</button></div>
 </dialog>
 
+<section id="pagePane" aria-label="Page from your files"><div class="pgtop"><b id="pgName" class="nm" dir="auto"></b><button class="iconbtn" id="pgClose" aria-label="Close">✕</button></div>
+  <div class="pgbar"><button class="btn" id="pgPrev" aria-label="Previous page">‹</button><span id="pgNo"></span><button class="btn" id="pgNext" aria-label="Next page">›</button><span style="flex:1"></span><a class="btn" id="pgFile" target="_blank" rel="noopener">Whole file ↗</a><button class="btn primary" id="pgQuiz" title="Hides the page and asks you about it, so you remember it yourself">Quiz me on this page</button></div>
+  <div id="pgBody"></div></section>
 <div id="sidePanel"><div class="sh"><span>💬 Side questions <span class="muted" style="font-weight:400">· outside the lesson</span></span><button class="iconbtn" id="sideClose">✕</button></div>
   <div id="sideList"></div>
   <div class="sin"><input id="sideInput" placeholder="Quick question… (doesn't derail the lesson)"><button class="btn primary" id="sideSend">Ask</button></div></div>
@@ -919,7 +934,52 @@ function renderMd(src){
   // every block picks its own direction from its first strong letter: Hebrew right-to-left, English left-to-right
   return html.replace(/<(p|li|ul|ol|h[1-6]|blockquote|td|th|dd|dt)(?=[\s>])(?![^>]*\sdir=)/g, '<$1 dir="auto"');
 }
-function dirFix(el){ // containers (lists, quotes) follow their first letter; dir=auto alone skips children that have their own dir
+/* a page the tutor mentions, "lecture5.pdf p.12" or "lecture5 עמוד 12", becomes a link that opens it next to the chat */
+const PG = { key:"", files:[], re:null, at:null };
+const PAGE_NO = "[\\s,:;·()\\[\\]–-]{0,4}(?:pages?|pp?|slides?|עמודים|עמוד|עמ['׳]?|שקפים|שקף|שקופית)\\.?\\s*(\\d{1,4})";
+async function loadPageFiles(st){
+  const key = [st.id, st.course, (st.uploads || []).length, (st.courses || []).map(c => c.slug + c.files).join()].join("|"); if (key === PG.key) return;
+  PG.key = key;
+  try {
+    const r = await fetch(`/api/sessions/${st.id}/pages`), files = r.ok ? await r.json() : []; if (PG.key !== key) return;
+    const names = new Map(); files.forEach((f, i) => { const bare = f.name.replace(/\.[^.]+$/, ""); for (const n of [f.name, ...(bare.length > 4 ? [bare] : [])]) if (!names.has(n.toLowerCase())) names.set(n.toLowerCase(), i); });
+    const quoted = [...names.keys()].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    PG.files = files; PG.names = names; PG.re = quoted.length ? new RegExp(`(?<![\\p{L}\\p{N}])(${quoted.join("|")})(?![\\p{L}\\p{N}])(?:${PAGE_NO})?`, "giu") : null;
+    document.querySelectorAll("#thread .md").forEach(linkPages);
+  } catch (_) { PG.key = ""; }
+}
+function linkPages(el){
+  if (!PG.re) return;
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest(".katex,pre,a,button,textarea,.msg.user") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT }), nodes = [];
+  while (w.nextNode()) nodes.push(w.currentNode);
+  nodes.forEach((t, k) => {
+    const parts = []; let last = 0;
+    for (const m of t.data.matchAll(PG.re)){
+      const i = PG.names.get(m[1].toLowerCase()), whole = m[1].length === PG.files[i].name.length;
+      const after = !m[2] && m.index + m[0].length === t.data.length && nodes[k + 1] ? nodes[k + 1].data.match(new RegExp("^" + PAGE_NO, "iu")) : null;  // `name` in code, then p.12
+      const n = m[2] || (after && after[1]); if (!n && !whole) continue;  // a file called "waves" isn't meant every time the word is used
+      const a = document.createElement("a"); a.className = "pglink"; a.href = "#"; a.dataset.i = i; a.dataset.n = n || 1; a.textContent = m[0];
+      parts.push(t.data.slice(last, m.index), a); last = m.index + m[0].length;
+    }
+    if (parts.length) t.replaceWith(...parts, t.data.slice(last));
+  });
+}
+async function openPage(f, n){
+  const sid = state.sid, r = await fetch(`/api/sessions/${sid}/page?` + new URLSearchParams({ file:f.file, course:f.course, n })), d = await r.json().catch(() => ({}));
+  if (!r.ok){ toast("⚠ " + (d.detail || "That didn't work")); return; }
+  if (sid !== state.sid) return;
+  PG.at = { f, n:d.n, total:d.total, sid };
+  $("#pgName").textContent = d.name; $("#pgNo").textContent = `Page ${d.n} of ${d.total}`; $("#pgFile").href = d.url;
+  $("#pgPrev").disabled = d.n <= 1; $("#pgNext").disabled = d.n >= d.total;
+  const b = $("#pgBody"); b.replaceChildren();
+  if (d.image){ const i = new Image(); i.src = d.image; i.alt = `${d.name} ${d.n}`; b.append(i); }
+  else if (d.text != null){ const t = document.createElement("div"); t.className = "md"; t.innerHTML = renderMd(d.text); b.append(t); dirFix(t); }
+  else b.innerHTML = `<p class="muted">This kind of file can't be shown here. Open the whole file instead.</p>`;
+  b.scrollTop = 0; document.body.classList.add("paged");
+}
+function closePage(){ document.body.classList.remove("paged"); PG.at = null; }
+document.addEventListener("click", e => { const a = e.target.closest && e.target.closest(".pglink"); if (!a) return; e.preventDefault(); openPage(PG.files[+a.dataset.i], +a.dataset.n); });
+function dirFix(el){ linkPages(el); // containers (lists, quotes) follow their first letter; dir=auto alone skips children that have their own dir
   el.querySelectorAll("ul,ol,blockquote").forEach(l => {
     const w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest(".katex,code,pre") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
     let m = null; while (!m && w.nextNode()) m = w.currentNode.data.match(/[A-Za-z\u0590-\u05FF]/);
@@ -1068,6 +1128,26 @@ function emptyState(){
 }
 
 /* ---------------- state / sidebar ---------------- */
+/* how much of the plan is used: the agent reports it, asking is free */
+const USE = { key:null, at:0 };
+function usageHtml(limits){
+  return limits.map(l => {
+    const name = l.window === "5h" ? "5-hour limit" : l.window === "week" ? "Weekly limit" : `${parseInt(l.window)}-hour limit`, d = l.resets ? new Date(l.resets * 1000) : null;
+    const when = d ? d.toLocaleString(UI.lang === "he" ? "he-IL" : undefined, { ...(d.toDateString() === new Date().toDateString() ? {} : { weekday:"short", day:"numeric", month:"short" }), hour:"2-digit", minute:"2-digit" }) : "";
+    return `<div class="use ${l.used >= 95 ? "out" : l.used >= 80 ? "low" : ""}"><div class="userow"><span><span>${name}</span>${l.only ? ` <bdi>(${esc(l.only)})</bdi>` : ""}</span><b>${100 - l.used}% left</b></div>
+      <div class="bar"><i style="width:${l.used}%"></i></div><div class="userow muted"><span>${l.used}% used</span>${when ? `<span><span>resets</span> <bdi>${esc(when)}</bdi></span>` : ""}</div></div>`; }).join("");
+}
+async function loadUsage(st, force){
+  const key = st.agent_own ? st.agent_key : "";
+  if (!force && key === USE.key && Date.now() - USE.at < 60000) return;
+  if (key !== USE.key) $("#useSec").hidden = true;  // never show one agent's numbers under another
+  USE.key = key; USE.at = Date.now();
+  try {
+    const r = await fetch("/api/usage?agent=" + encodeURIComponent(key)); if (!r.ok || USE.key !== key) return;
+    const d = await r.json(); if (USE.key !== key) return;
+    $("#useSec").hidden = !d.limits.length; $("#useWho").textContent = d.agent; $("#useList").innerHTML = usageHtml(d.limits);
+  } catch (_) {}
+}
 function applyState(st){
   state.st = st;
   state.focus = st.focus_minutes;
@@ -1079,6 +1159,7 @@ function applyState(st){
   $("#probeBadge").hidden = st.phase !== "probe";
   $("#brainCount").textContent = (st.brain && st.brain.nodes) || 0;
   if (st.agent) renderAgentLabel(st);
+  loadUsage(st); loadPageFiles(st); if (PG.at && PG.at.sid !== st.id) closePage();
   renderCtx(st);
   if (st.recall) onRecall(st.recall);
   if (st.flashcards) $("#fcCount").textContent = st.flashcards.due;
@@ -2924,6 +3005,10 @@ async function askSide(q){
   const d = await r.json(); if (r.ok) renderSide(d.side); else $("#sideList").lastElementChild.querySelector(".sa").textContent = "⚠ " + (d.detail || "failed");
 }
 $("#sideBtn").onclick = () => { document.body.classList.toggle("sideopen"); renderSide((state.st || {}).side); $("#sideInput").focus(); };
+$("#pgClose").onclick = closePage;
+$("#pgPrev").onclick = () => openPage(PG.at.f, PG.at.n - 1); $("#pgNext").onclick = () => openPage(PG.at.f, PG.at.n + 1);
+$("#pgQuiz").onclick = () => { if (state.busy) return toast("The tutor is still answering. Try again in a moment."); const { f, n } = PG.at; closePage(); send(`Quiz me from memory on ${f.name} p.${n}. One question at a time, and don't show me what it says before I try.`); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && PG.at && !document.querySelector("dialog[open]") && !document.body.classList.contains("lib")) closePage(); });
 $("#sideClose").onclick = () => document.body.classList.remove("sideopen");
 $("#sideSend").onclick = () => { const v = $("#sideInput").value.trim(); $("#sideInput").value = ""; askSide(v); };
 $("#sideInput").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("#sideSend").click(); } });

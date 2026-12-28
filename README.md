@@ -49,12 +49,14 @@ Prefer the terminal? `uv run uniharness cli` (math shows as raw LaTeX there).
 - **Subjects & files:** every subject with its files, sessions and facts. Drag files into the box to add them (or click it to choose), then open, move or delete them; see which ones have been read into memory, and read them in one at a time. Files you attached in a chat are listed too; every session in that subject can search them, whichever agent you use. Memory belongs to the subject: deleting a chat keeps what it taught, and asks whether to keep its files.
 - **Sessions:** which agent and model answered, how much each session taught you, and its size. Rename, move or delete them.
 - **Memory:** everything in the brain as one list. Search, filter (not tested, shaky, not linked to anything…), then delete or move many at once.
-- **Agents:** each agent's type, account, models and status, and where it was used. Every reply in the chat also shows the agent and model that wrote it.
+- **Agents:** each agent's type, account, models and status, where it was used, and how much of your Claude or ChatGPT plan is left (the sidebar shows this for the agent you're using; checking is free). Every reply in the chat also shows the agent and model that wrote it.
 - **Trash:** deleted things stay restorable until you empty it.
 
 ### How the tutor uses your files
 
 It doesn't read everything. For each question it searches page by page and opens only the pages it needs. PDFs over 20 pages that you attach in a chat aren't pasted into the conversation either; they're looked up the same way.
+
+When the tutor mentions a page ("lecture5.pdf p.12"), click it and the page opens next to the chat. **Quiz me on this page** hides it again and asks you about it, so you practise remembering instead of rereading.
 
 - **By words:** always on. Finds exact terms, names and symbols.
 - **By meaning:** finds the right page when you use other words or another language (ask in Hebrew, find the English slide). Install with `uv sync --extra semantic`, then press the button in 📚 Library to download the model once (135 MB). Run the app with `uv run --extra semantic uniharness` to keep the extra installed. It runs on your computer.
