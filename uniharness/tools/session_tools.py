@@ -81,9 +81,9 @@ def t_load_skill(args, ctx: ToolContext) -> ToolResult:
     s = ctx.skills.get(args["name"]) or find_by_command(ctx.skills, args["name"])
     if not s:
         return ToolResult(f"No skill '{args['name']}'. Available: {', '.join(ctx.skills)}", is_error=True)
-    ctx.session.skill = s.name
+    ctx.session.lead_with(s.name)
     if s.probe:
-        ctx.session.phase = "probe"
+        ctx.session.phase, ctx.session.start_card = "probe", None
     return ToolResult(
         f"Switched to {s.name}. Its instructions are now in your system prompt; follow them from your next message.\n\n{s.body}",
         summary=s.name,

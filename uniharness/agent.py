@@ -96,6 +96,7 @@ class Agent:
         self.materials = Materials(cfg.courses_dir)
         self.memory = memory_for(cfg, self.brain, self.learner, self.materials)
         self.all_tools: dict[str, Tool] = {t.name: t for t in all_tools()}
+        self._turn_began = 0.0
         self._loaded_mid: list[str] = []  # groups loaded by a tool during the current turn (never saved)
 
     # ------------------------------------------------------------------ prompt
@@ -108,6 +109,7 @@ class Agent:
 
         s = self.session
         act = set(s.tool_groups) | G.for_skill(s.skill)
+        act = act.union(*(G.for_skill(x) for x in s.extras))
         if s.plan or s.phase or s.assessment or (not s.skill and self._learner_turns() >= 3):
             act.add("plan")  # the probe hands off to plan_init, so a probe (or its result) needs the map too
         if s.exam or self.exam_active():
@@ -211,7 +213,8 @@ class Agent:
                            + "\n".join(f"- {f['file']}" for f in chat[:60]))
         if s.phase == "probe":
             dyn.append(
-                "# PHASE: PROBE\nYou are measuring, not teaching. Follow the probe doctrine. One question at a time. "
+                "# PHASE: PROBE\nYou are measuring, not teaching the topic yet. Follow the probe doctrine: start card first (begin_probe), then one question at a "
+                "time, each with a short explanation above it and clear feedback after it. "
                 "Finish with probe_done when you know where to start."
             )
         from .branches import branch_prompt
@@ -224,6 +227,10 @@ class Agent:
             dyn.append(note)
         if s.skill and s.skill in skills:
             dyn.append(f"# ACTIVE MODE: {s.skill}\nFollow these instructions for this mode:\n\n{skills[s.skill].body}")
+        if also := [x for x in s.extras if x in skills]:
+            dyn.append("# ALSO CHOSEN FOR THIS SESSION\nThe learner added these modes. Bring each one in by yourself when its moment comes; they don't have to "
+                       "ask, and you don't need load_skill for it. The active mode leads: where instructions differ, it wins.\n\n"
+                       + "\n\n".join(f"## MODE: {x}\n{skills[x].body}" for x in also))
 
         return [
             {"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}},
@@ -385,7 +392,7 @@ class Agent:
             moved = self.switch_course(slug)
             return None, say(f"Switched to **{self.materials.meta(slug).get('name', slug)}**." + (f" This session's progress moved along ({moved} concepts)." if moved else ""))
         if cmd == "normal":
-            s.skill = None
+            s.skill, s.extras = None, []
             s.phase = None
             return None, say("Back to normal mode.")
         if cmd == "park":
@@ -407,9 +414,9 @@ class Agent:
             return "I'm done for now. Please wrap up: save where we stopped (end_session) and tell me in two lines what we did and what's next.", []
         sk = find_by_command(skills, cmd)
         if sk:
-            s.skill = sk.name
+            s.lead_with(sk.name)
             if sk.probe:
-                s.phase, s.assessment = "probe", None
+                s.phase, s.assessment, s.start_card = "probe", None, None
             if s.title == "New session":
                 label = rest
                 if rest.startswith(("moodle-", "hw-")):  # a deadline / homework id: title it by its name
@@ -430,6 +437,7 @@ class Agent:
         state {...} · error {message} · done {}
         """
         closed = False
+        self._turn_began = time.time()
         self.session.touch_focus()
         try:
             yield from self._send(text, attachments or [], answer)
@@ -501,6 +509,24 @@ class Agent:
                 self._shortening = False
 
         threading.Thread(target=work, daemon=True).start()
+
+    MAX_SKILLS = 4  # each one's instructions travel with every message
+
+    def choose_skills(self, names: list[str]) -> None:
+        """Set this session's modes without a message: the first one leads, the others are brought in when they fit."""
+        s, known = self.session, self.skills()
+        names = list(dict.fromkeys(names))
+        if unknown := [n for n in names if n not in known]:
+            raise ValueError(f"No such mode: {', '.join(unknown)}")
+        if len(names) > self.MAX_SKILLS:
+            raise ValueError(f"At most {self.MAX_SKILLS} modes at a time.")
+        lead, s.extras = (names[0] if names else None), names[1:]
+        if lead != s.skill:
+            s.skill = lead
+            if lead and known[lead].probe:
+                s.phase, s.assessment, s.start_card = "probe", None, None
+            elif s.phase == "probe":
+                s.phase = None
 
     def _lesson_in_brain(self, s: Session) -> bool:
         """A branch counts its lesson's messages as read, but it's the lesson that reads them. Has it?"""
@@ -639,6 +665,8 @@ class Agent:
             blocks, verdict = answer_message(q, answer, runner=lambda code, tests: run_code(code, tests, self.cfg, s.id))
             q["answer"] = {k: v for k, v in answer.items() if k != "qid"}
             q["verdict"] = verdict
+            if q["kind"] == "start" and answer.get("way") == "teach":  # straight to the plan
+                s.phase, s.assessment = "teach", {"goal": q.get("goal"), "strands": [], "start_from": "the basics (they chose no opening questions)"}
             if self.exam_active():  # exam rules: collect silently, no feedback, no tutor turn
                 q["answered_at"] = time.time()
                 yield {"type": "answered", "qid": q["id"], "verdict": None, "feedback": None, "exam": True}
@@ -836,6 +864,16 @@ class Agent:
                         "start_from) before planning or teaching.")
             if name == "ask_question" and args.get("role") not in (None, "probe"):
                 return "During the probe, questions have role 'probe'."
+            if name == "ask_question":
+                card = s.questions.get(s.start_card or "")
+                if not s.start_card:
+                    return "Call begin_probe first: they get a short intro to the topic and choose how to start before any question."
+                if card and card["asked"] >= self._turn_began:
+                    return "The start card is waiting for their choice. End your turn; no question yet."
+                if not str(args.get("about") or "").strip():
+                    return "Add 'about': 2-3 plain sentences above the question on what it's about and any term they need. Never the answer or a hint."
+                if args.get("correct") not in (None, "") and not str(args.get("explain") or "").strip():
+                    return "Add 'explain': why the right answer is right, in 1-3 plain sentences. The card shows it once they've answered."
         if s.plan and not s.plan.get("confirmed") and not s.plan.get("completed"):
             if name in ("plan_focus", "ask_code", "show_demo") or (name in ("ask_question", "ask_parsons", "ask_fill", "ask_predict", "ask_solve") and args.get("node")):
                 return "The learner hasn't approved the plan yet. Present the approach, ask them to confirm, and wait (plan_confirm when they agree)."

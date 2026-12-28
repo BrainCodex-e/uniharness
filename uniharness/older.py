@@ -76,7 +76,7 @@ def _asked(session, cut: int) -> list[str]:
         if _own(m):
             c = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": str(m["content"])}]
             text = " ".join(b.get("text", "") for b in c if b.get("type") == "text" and not b.get("text", "").startswith("[tutor-only]"))
-            if len(text.strip()) >= 12 and not re.match(r"\[Answer to q\d+\]", text):
+            if len(text.strip()) >= 12 and (not (hit := re.match(r"\[Answer to (q\d+)\]", text)) or session.questions.get(hit.group(1), {}).get("kind") == "start"):
                 said.append(text)
     return [_clip(t, 600 if i == 0 else 240) for i, t in enumerate(said[:1] + said[1:][-(ASKED - 1):])]
 

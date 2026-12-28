@@ -190,6 +190,20 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     def get_session(sid: str):
         return payload(get_agent(sid))
 
+    @app.post("/api/sessions/{sid}/skills")
+    async def session_skills(sid: str, request: Request):
+        """Choose this session's modes, the leading one first. No message is sent and no agent runs."""
+        names = (await request.json()).get("names")
+        if not isinstance(names, list):
+            raise HTTPException(400, "names must be a list")
+        a = get_agent(sid)
+        try:
+            a.choose_skills([str(n) for n in names])
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        a.session.save(cfg.sessions_dir, touch=False)
+        return a._state_event()["state"]
+
     @app.post("/api/sessions/{sid}/chat")
     async def chat(sid: str, text: str = Form(""), answer: str = Form(""), files: list[UploadFile] = File(default=[])):
         a = get_agent(sid)

@@ -27,10 +27,12 @@ class Session:
     title: str = "New session"
     course: str | None = None  # course slug
     skill: str | None = None  # active skill name
+    extras: list = field(default_factory=list)  # more skills the learner added to this session; `skill` leads
     plan: dict | None = None  # {"goal": str, "steps": [{"title": str, "status": "todo|doing|done|skipped"}]}
     problems: dict = field(default_factory=dict)  # practice problems with committed answers
     parked: list = field(default_factory=list)  # tangents parked for later
     phase: str | None = None  # "probe" while measuring what the learner knows, then "teach"
+    start_card: str | None = None  # the start card of this probe (begin_probe); no opening questions before it
     assessment: dict | None = None  # result of the probe: goal, strands, floor, ceiling, start point
     brain_upto: int = 0  # messages before this index have been extracted into the brain
     questions: dict = field(default_factory=dict)  # question cards: public part + hidden answer + learner's answer
@@ -73,6 +75,12 @@ class Session:
     wrapped_upto: int = 0  # messages before this index have been wrapped up (memory + summary)
     channel: str | None = None  # "phone" for the Telegram buddy's session
     exam: dict | None = None  # timed mock exam in progress: {started, minutes, ends, questions, submitted}
+
+    def lead_with(self, name: str) -> None:
+        """Make this skill the leading one. The one it replaces stays in the session if this one was already part of it."""
+        if name in self.extras:
+            self.extras = [x for x in self.extras if x != name] + ([self.skill] if self.skill else [])
+        self.skill = name
 
     # --- persistence -----------------------------------------------------
     def path(self, sessions_dir: Path) -> Path:
@@ -202,6 +210,7 @@ class Session:
             "title": self.title,
             "course": self.course,
             "skill": self.skill,
+            "extras": self.extras,
             "phase": self.phase,
             "assessment": self.assessment,
             "plan": self.plan,

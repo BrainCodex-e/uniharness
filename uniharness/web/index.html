@@ -49,6 +49,14 @@ select{width:100%;font:inherit;font-size:14.5px;padding:7px 9px;border-radius:9p
 .mode .mblurb{display:block;color:var(--muted);font-size:11.5px;line-height:1.3;margin-top:3px}
 .mode{display:flex;flex-direction:column;justify-content:flex-start}
 .mode:hover{border-color:var(--accent)}
+.picker{text-align:start}.pickhelp{font-size:13.5px;margin-bottom:8px}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
+.pick{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;text-align:start;font:inherit;font-size:12.5px;line-height:1.35;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.pick:hover{border-color:var(--accent)}.pick[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.pickn{font-size:14px;font-weight:600}.picklead{font-style:normal;font-size:11px;color:var(--accent);margin-inline-start:6px}
+.startmodes{max-width:640px;margin:26px auto 0}.startmodes h3{font-size:14px;font-weight:600;color:var(--ink);margin:0 0 4px;text-align:start}
+.compact .pickgrid{display:flex;flex-wrap:wrap}.compact .pick{border-radius:999px;padding:5px 12px}.compact .pick>.muted{display:none}.compact .pickn{font-weight:500}
+.pickmsg{color:var(--bad);font-size:13px;min-height:18px;margin-top:4px}
 .mode.on{background:var(--accent-soft);border-color:var(--accent)}
 .plan .goal{font-size:13.5px;color:var(--muted);margin-bottom:6px}
 .bar{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin:4px 0 8px}
@@ -208,6 +216,17 @@ textarea{width:100%;border:none;outline:none;resize:none;background:transparent;
 .qopt b{min-width:18px}
 .qcard textarea,.qcard input[type=text],.qcard input[type=number]{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--bg);color:var(--ink);resize:vertical}
 .qcard textarea.code{font-family:var(--mono);font-size:13.5px;min-height:150px;tab-size:4;white-space:pre}
+.qabout{font-size:14.5px;color:var(--muted);border-inline-start:3px solid var(--accent-soft);padding-inline-start:10px;margin:6px 0 10px}
+.qabout p,.qright p{margin:0 0 4px}
+.qresult{border:1px solid var(--good);background:color-mix(in srgb, var(--good) 9%, var(--panel));border-radius:10px;padding:9px 12px;margin-top:10px;font-size:14.5px}
+.qresult.bad{border-color:var(--bad);background:color-mix(in srgb, var(--bad) 7%, var(--panel))}
+.qresult .qverdict{color:var(--good);font-size:14.5px}.qresult.bad .qverdict{color:var(--bad)}
+.qright{margin-top:6px}.qright b{font-size:12.5px;color:var(--muted)}
+.stitle{font-size:19px;font-weight:650;margin:2px 0 4px}
+.sfocus{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.sf{border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:var(--bg);color:inherit;font:inherit;font-size:14px;cursor:pointer;text-align:start}
+.sf:hover{border-color:var(--accent)}.sf[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.shint{display:block;font-size:13px}
 .qlabel{font-size:12.5px;color:var(--muted);margin:10px 0 4px;display:flex;justify-content:space-between;align-items:center}
 .qconf{display:flex;gap:5px;flex-wrap:wrap}
 .qconf button{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:4px 10px;font-size:13px}
@@ -687,7 +706,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
       <div class="title" id="title">UniHarness</div>
       <span class="badge course" id="courseBadge" hidden></span>
       <span class="badge probe" id="probeBadge" hidden>🔍 measuring what you know</span>
-      <button class="badge" id="modeBadge" hidden title="Click to leave this mode"></button>
+      <button class="badge" id="modeBadge" title="Choose the modes of this chat"></button>
       <button class="btn" id="calcBtn" title="Engineering calculator (units, ||, complex, conversions)">🧮</button>
       <button class="btn" id="labBtn" title="Circuit lab: draw and simulate circuits">🔌</button>
       <button class="btn" id="phoneBtn" title="Phone buddy: reviews, deadlines and questions in Telegram">📱</button>
@@ -772,6 +791,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
   <div class="row"><button class="btn" id="cdCancel">Cancel</button></div>
 </dialog>
 
+<dialog id="modesDlg" aria-labelledby="modesT" style="width:min(640px,92vw)"><h3 id="modesT" style="margin:0 0 4px">Modes for this chat</h3><div class="pickslot"></div><div style="text-align:end;margin-top:12px"><button class="btn primary">Done</button></div></dialog>
 <dialog id="glossDlg">
   <div style="display:flex;justify-content:space-between;align-items:center"><b>🔤 Terms · עברית ↔ English</b><span class="muted" id="glossCourse"></span></div>
   <p class="muted" style="font-size:12.5px;margin:6px 0">So Hebrew lectures and English textbooks line up: the tutor uses these words, and adds new ones as you go.</p>
@@ -1037,7 +1057,12 @@ function emptyState(){
     b.onclick = () => { if (cmd === "@library") openLibrary("subjects"); else if (cmd.endsWith(" ")) { setInput(cmd); } else send(cmd); };
     s.appendChild(b);
   }
-  d.appendChild(s); return d;
+  d.appendChild(s);
+  const box = document.createElement("div"); box.className = "startmodes";
+  box.innerHTML = `<h3>Modes for this chat</h3>`; const p = modePicker(); p.classList.add("compact"); box.appendChild(p);
+  const go = document.createElement("button"); go.className = "btn primary pickgo"; go.textContent = "Start"; go.hidden = true;
+  go.onclick = () => $("#input").value.trim() || state.files.length ? send() : send(`/${state.skills.find(x => x.name === chosen()[0]).command}`);
+  box.appendChild(go); d.appendChild(box); return d;
 }
 
 /* ---------------- state / sidebar ---------------- */
@@ -1047,7 +1072,7 @@ function applyState(st){
   $("#title").innerHTML = mathTitle(st.title || "UniHarness");
   const course = (st.courses || []).find(c => c.slug === st.course);
   $("#courseBadge").hidden = !course || st.course === "general"; if (course) $("#courseBadge").textContent = course.name;
-  $("#modeBadge").hidden = !st.skill; if (st.skill) $("#modeBadge").textContent = st.skill + " ✕";
+  $("#modeBadge").innerHTML = st.skill ? `<span>${esc(st.skill.replace(/-/g, " "))}</span>${st.extras && st.extras.length ? ` <span dir="ltr">+${st.extras.length}</span>` : ""} ▾` : "<span>＋ Modes</span>"; paintPicks();
   $("#branchBar").hidden = !st.branch; if (st.branch) $("#branchText").textContent = `🌿 Branch: ${st.branch.topic} · the lesson is waiting where you left it`;
   $("#probeBadge").hidden = st.phase !== "probe";
   $("#brainCount").textContent = (st.brain && st.brain.nodes) || 0;
@@ -1071,7 +1096,7 @@ function applyState(st){
   $("#filesLink").textContent = `📄 ${(course && course.files) || 0} file${course && course.files === 1 ? "" : "s"}`;
   $("#glossLink").style.display = st.course ? "" : "none";
   // modes
-  document.querySelectorAll(".mode").forEach(b => b.classList.toggle("on", b.dataset.name === st.skill));
+  document.querySelectorAll(".mode").forEach(b => b.classList.toggle("on", b.dataset.name === st.skill || (st.extras || []).includes(b.dataset.name)));
   // plan
   const plan = st.plan, pp = st.plan_progress;
   $("#planSec").hidden = !plan; $("#planBtn").hidden = !plan;
@@ -1185,12 +1210,32 @@ function histMenu(sid, anchor, title){  // pick a course to move a session to
   m.querySelectorAll("[data-c]").forEach(b => b.onclick = async () => { m.remove(); if (await courseChoice(b.dataset.c, { title }) === "move") moveSession(sid, b.dataset.c); });
   setTimeout(() => document.addEventListener("click", function off(e){ if (!m.contains(e.target)){ m.remove(); document.removeEventListener("click", off); } }), 0);
 }
+/* Modes for this chat: pick one or more, no message needed. The first one picked leads. */
+const chosen = () => state.st ? [state.st.skill, ...(state.st.extras || [])].filter(Boolean) : [];
+function modePicker(){
+  const d = document.createElement("div"); d.className = "picker";
+  d.innerHTML = `<div class="muted pickhelp">Pick up to 4. The first one leads, and the tutor brings in the others when they fit.</div>
+    <div class="pickgrid">${state.skills.map(s => `<button class="pick" data-name="${esc(s.name)}" aria-pressed="false" title="${esc((s.blurb || "").replace(/\*/g, ""))}"><span class="pickn">${s.icon} <span>${esc(s.name.replace(/-/g, " "))}</span><em class="picklead" hidden>leads</em></span><span class="muted">${esc((s.blurb || "").replace(/\*/g, ""))}</span></button>`).join("")}</div><div class="pickmsg" role="status"></div>`;
+  d.querySelectorAll(".pick").forEach(b => b.onclick = async () => {
+    const have = chosen(), n = b.dataset.name, next = have.includes(n) ? have.filter(x => x !== n) : [...have, n], msg = d.querySelector(".pickmsg");
+    msg.textContent = ""; if (next.length > 4){ msg.textContent = "That's 4 already. Remove one first."; return; }
+    const r = await fetch(`/api/sessions/${state.sid}/skills`, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ names:next }) });
+    if (r.ok) applyState(await r.json()); else msg.textContent = (await r.json().catch(() => ({}))).detail || "Could not change the modes";
+  });
+  setTimeout(paintPicks); return d;
+}
+function paintPicks(){
+  const have = chosen();
+  document.querySelectorAll(".pick").forEach(b => { b.setAttribute("aria-pressed", have.includes(b.dataset.name)); b.querySelector(".picklead").hidden = !(have.length > 1 && have[0] === b.dataset.name); });
+  document.querySelectorAll(".pickgo").forEach(b => b.hidden = !have.length);
+}
 async function loadSkills(){
   const ORDER = ["teach-me","homework","practice","mock-exam","presentation","grill-me","verify","quick","unstuck","research","explain-lecture","exam-plan","code-training","flashcards","feynman","intuition","cheatsheet"];
   state.skills = (await (await fetch("/api/skills")).json()).sort((a, b) => {
     const ia = ORDER.indexOf(a.name), ib = ORDER.indexOf(b.name);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.name.localeCompare(b.name); });
   const icons = {"presentation":"🎞","homework":"📥","mock-exam":"📝","code-training":"💻","flashcards":"🃏","research":"🌐","teach-me":"📖","grill-me":"🔥","practice":"🏋️","verify":"✅","explain-lecture":"🎓","exam-plan":"📅","quick":"⚡","feynman":"🗣️","unstuck":"🪜","cheatsheet":"📝","intuition":"💡"};
+  state.skills.forEach(s => s.icon = icons[s.name] || "✨");
   $("#modes").innerHTML = state.skills.map(s =>
     `<button class="mode" data-name="${s.name}" data-cmd="${s.command}" title="${esc(s.description)}"><span class="mname">${icons[s.name] || "✨"} ${esc(s.name.replace(/-/g," "))}</span><span class="mblurb">${esc((s.blurb || "").replace(/\*/g, ""))}</span><small>/${s.command}</small></button>`).join("");
   document.querySelectorAll(".mode").forEach(b => b.onclick = () => {
@@ -1407,7 +1452,8 @@ $("#uploadInput").onchange = async e => {
   else alert(d.detail || "Upload failed");
 };
 $("#normalLink").onclick = () => send("/normal");
-$("#modeBadge").onclick = () => send("/normal");
+$("#modeBadge").onclick = () => { const d = $("#modesDlg"); d.querySelector(".pickslot").replaceChildren(modePicker()); d.showModal(); };
+$("#modesDlg .primary").onclick = () => $("#modesDlg").close();
 $("#timer").onclick = () => send("/break");
 $("#focusBtn").onclick = () => { if (innerWidth <= 820) document.body.classList.toggle("side"); else document.body.classList.toggle("focus"); };
 document.addEventListener("keydown", e => {
@@ -2040,27 +2086,58 @@ $("#bImport").onclick = async () => {
 window.addEventListener("resize", () => { if (document.body.classList.contains("brain") && !document.body.classList.contains("bmis") && B.data) drawBrain(B.data); });
 
 /* ---------------- question cards ---------------- */
+/* How a new topic starts: a short intro, what to focus on, and how to begin. */
+function startCard(q){
+  const c = document.createElement("div"), A = q.answer; c.className = "qcard startcard" + (A ? " qdone" : ""); c.dataset.qid = q.id;
+  const focus = new Set((A && A.focus) || []), hint = { check:"2 to 6 short questions, so we skip what you know", overview:"The big picture in a minute, then the questions", teach:"Straight to a lesson plan from the basics" };
+  const icon = { check:"🔍", overview:"📖", teach:"⏩" };
+  c.innerHTML = `<div class="qhead">Before we start</div>${q.goal ? `<div class="stitle" dir="auto">${mathTitle(q.goal)}</div>` : ""}<div class="qprompt md">${renderMd(q.prompt)}</div>
+    ${q.options.length ? `<div class="qlabel">What do you want from it? <span class="muted">(pick any)</span></div><div class="sfocus">${q.options.map(o => `<button class="sf" data-id="${esc(o.id)}" aria-pressed="${focus.has(o.id)}" dir="auto">${mathTitle(o.text)}</button>`).join("")}</div>` : ""}
+    <input type="text" class="sown" dir="auto" placeholder="Something else? Write it here (optional)" value="${esc((A && A.text) || "")}">
+    <div class="qlabel">How do you want to start?</div>
+    <div class="qopts">${q.ways.map(w => `<button class="qopt sway${A && A.way === w.id ? " sel" : ""}" data-id="${esc(w.id)}"><b>${icon[w.id] || "•"}</b><span><strong>${esc(w.text)}</strong><span class="muted shint">${hint[w.id] || ""}</span></span></button>`).join("")}</div>`;
+  const all = c.querySelectorAll("button,input");
+  if (A){ all.forEach(x => x.disabled = true); return c; }
+  c.querySelectorAll(".sf").forEach(b => b.onclick = () => { focus.has(b.dataset.id) ? focus.delete(b.dataset.id) : focus.add(b.dataset.id); b.setAttribute("aria-pressed", focus.has(b.dataset.id)); });
+  c.querySelectorAll(".sway").forEach(b => b.onclick = () => {
+    if (state.busy) return;
+    const ans = { qid:q.id, way:b.dataset.id, focus:[...focus], text:c.querySelector(".sown").value.trim() };
+    q.answer = ans; b.classList.add("sel"); all.forEach(x => x.disabled = true); c.classList.add("qdone");
+    send("", { answer:ans, label:q.ways.find(w => w.id === ans.way).text });
+  });
+  return c;
+}
 const ROLE = { probe:"Where are you?", predict:"Predict first", check:"Check", review:"Review" };
 function questionCard(q){
   if (["parsons","fill","predict"].includes(q.kind)) return codeTrainCard(q);
   if (q.kind === "solve") return solveCard(q);
+  if (q.kind === "start") return startCard(q);
   const c = document.createElement("div"); c.className = "qcard" + (q.answer ? " qdone" : ""); c.dataset.qid = q.id;
   const A = q.answer || {}; let sel = A.choice ?? null, conf = A.confidence ?? null;
   const head = q.kind === "code" ? "💻 Coding question" : (ROLE[q.role] || "Question");
-  let html = `<div class="qhead">${head}</div><div class="qprompt md">${renderMd(q.prompt)}</div>`;
+  let html = `<div class="qhead">${head}</div>${q.about ? `<div class="qabout md">${renderMd(q.about)}</div>` : ""}<div class="qprompt md">${renderMd(q.prompt)}</div>`;
   if (q.kind === "choice") html += `<div class="qopts">${q.options.map(o => `<button class="qopt" data-id="${esc(o.id)}"><b>${esc(o.id)}</b><span class="md">${renderMd(o.text).replace(/^<p>|<\/p>\s*$/g, "")}</span></button>`).join("")}</div>`;
   if (q.kind === "free") html += `<div class="qlabel"><span></span><button class="iconbtn eqmini" data-for="qtext" title="Insert an equation (Ctrl+M)">∑</button></div><textarea class="qtext" rows="3" placeholder="Your answer… (∑ or Ctrl+M for equations)">${esc(A.text || "")}</textarea>`;
   if (q.kind === "number") html += `<div style="display:flex;gap:8px;align-items:center"><input type="text" inputmode="decimal" class="qnum" placeholder="number" value="${esc(A.number ?? "")}" style="max-width:220px"><span class="muted">${esc(q.unit || "")}</span></div>`;
   if (q.kind === "code") html += `<textarea class="code qcode" spellcheck="false">${esc(A.code ?? q.starter ?? "")}</textarea><div class="qrun" hidden></div>`;
   if (q.thinking && q.kind !== "code") html += `<div class="qlabel"><span>Your reasoning <span class="muted">(messy is fine: this is what I learn the most from)</span></span><span><button class="iconbtn eqmini" title="Insert an equation (Ctrl+M)">∑</button><button class="iconbtn micbtn qmic" title="Dictate">🎤</button></span></div><textarea class="qthink" rows="3" placeholder="Why do you think so? What were you unsure about?">${esc(A.thinking || "")}</textarea>`;
   if (q.confidence && q.kind !== "code") html += `<div class="qlabel">How sure are you?</div><div class="qconf">${[1,2,3,4,5].map(n => `<button data-c="${n}" class="${conf == n ? "sel" : ""}">${n}${n === 1 ? " · guess" : n === 5 ? " · certain" : ""}</button>`).join("")}</div>`;
-  const verdict = q.verdict ? `<span class="qverdict" style="color:${q.verdict === "correct" ? "var(--good)" : "var(--bad)"}">${q.verdict === "correct" ? "✓ correct" : "✗ not quite"}</span>` : "";
-  html += `<div class="qfoot">${verdict}${q.kind === "code" ? `<button class="btn qrunbtn">▶ Run tests</button>` : ""}<button class="btn primary qsend" ${q.answer ? "disabled" : ""}>${q.answer ? "Answered" : "Submit"}</button></div>`;
+  html += `<div class="qresult" role="status" hidden></div><div class="qfoot">${q.kind === "code" ? `<button class="btn qrunbtn">▶ Run tests</button>` : ""}<button class="btn primary qsend" ${q.answer ? "disabled" : ""}>${q.answer ? "Answered" : "Submit"}</button></div>`;
   c.innerHTML = html;
   const opts = [...c.querySelectorAll(".qopt")];
   const paint = () => opts.forEach(o => { o.classList.toggle("sel", o.dataset.id == sel);
     if (q.answer && q.verdict && o.dataset.id == sel) o.classList.add(q.verdict === "correct" ? "right" : "wrong"); });
   paint();
+  c.applyFeedback = (verdict, fb) => {
+    if (!verdict) return;
+    q.verdict = verdict; paint();
+    const ok = verdict === "correct", r = c.querySelector(".qresult"); r.hidden = false; r.classList.toggle("bad", !ok);
+    r.innerHTML = `<div class="qverdict">${ok ? "✓ correct" : "✗ not quite"}</div>`
+      + (fb && fb.right && !ok ? `<div class="qright"><b>The right answer</b><div class="md">${renderMd(fb.right)}</div></div>` : "")
+      + (fb && fb.why ? `<div class="qright"><b>Why</b><div class="md">${renderMd(fb.why)}</div></div>` : "");
+    dirFix(r); scrollDown();
+  };
+  if (q.answer && q.verdict) c.applyFeedback(q.verdict, q.feedback);
   if (!q.answer){
     opts.forEach(o => o.onclick = () => { sel = o.dataset.id; paint(); });
     c.querySelectorAll(".qconf button").forEach(b => b.onclick = () => { conf = +b.dataset.c; c.querySelectorAll(".qconf button").forEach(x => x.classList.toggle("sel", x === b)); });

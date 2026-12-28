@@ -14,6 +14,14 @@ from . import Tool, ToolContext, ToolResult, obj
 
 QKINDS = ("choice", "free", "number")
 QROLES = ("probe", "predict", "check", "review")
+# How a new topic can start; the learner picks on the start card (begin_probe). Id -> what they see, what the tutor does.
+WAYS = {
+    "check": ("Quick check first", "Ask the first question now."),
+    "overview": ("Short overview first, then the check", "Give a short overview first (what it is, why it matters, how the parts connect; "
+                 "draw it if it has a shape). Don't give away what you're about to ask. Then ask the first question."),
+    "teach": ("Skip the questions, start teaching", "No opening questions. Judge where to start from the learner model and the brain, "
+              "assume the basics are new where they say nothing, and draw the map with plan_init now."),
+}
 
 
 # --------------------------------------------------------------------------- question cards
@@ -36,9 +44,10 @@ def t_ask(args, ctx: ToolContext) -> ToolResult:
     public = {
         "id": qid, "kind": kind, "role": role, "prompt": args["prompt"], "options": opts,
         "thinking": bool(args.get("ask_thinking", True)), "confidence": bool(args.get("ask_confidence", role in ("probe", "check"))),
-        "node": node, "unit": args.get("unit", ""),
+        "node": node, "unit": args.get("unit", ""), "about": str(args.get("about") or "").strip(),
     }
-    s.questions[qid] = {**public, "correct": args.get("correct"), "tolerance": args.get("tolerance"), "answer": None, "asked": time.time()}
+    s.questions[qid] = {**public, "correct": args.get("correct"), "tolerance": args.get("tolerance"),
+                        "explain": str(args.get("explain") or "").strip(), "answer": None, "asked": time.time()}
     return ToolResult(
         f"Question {qid} is shown to the learner as a card"
         + (" (with a box for their reasoning" + (" and a confidence rating)" if public["confidence"] else ")") if public["thinking"] else "")
@@ -68,6 +77,25 @@ def grade_answer(q: dict, ans: dict) -> str | None:
     return None
 
 
+def right_answer(q: dict) -> str:
+    if q["kind"] == "choice":
+        o = next((o for o in q["options"] if o["id"] == str(q.get("correct"))), None)
+        return f"{o['id']}) {o['text']}" if o else str(q.get("correct"))
+    return f"{q.get('correct')} {q.get('unit') or ''}".strip()
+
+
+def _start_message(q: dict, ans: dict) -> tuple[list[dict], None]:
+    way = ans.get("way") if ans.get("way") in WAYS else "check"
+    focus = [o["text"] for o in q["options"] if o["id"] in [str(x) for x in ans.get("focus") or []]]
+    own = str(ans.get("text") or "").strip()
+    lines = [f"[Answer to {q['id']}] {WAYS[way][0]}."]
+    if focus:
+        lines.append("What I want from this: " + "; ".join(focus))
+    if own:
+        lines.append(f"In my own words: {own}")
+    return [{"type": "text", "text": "\n".join(lines)}, {"type": "text", "text": f"[tutor-only] {WAYS[way][1]}"}], None
+
+
 def answer_message(q: dict, ans: dict, runner=None) -> tuple[list[dict], str | None]:
     """Turn a card answer into the learner's message (+ a tutor-only line with the auto-check).
 
@@ -77,6 +105,8 @@ def answer_message(q: dict, ans: dict, runner=None) -> tuple[list[dict], str | N
         return _code_kind_message(q, ans, runner)
     if q["kind"] == "solve":
         return _solve_message(q, ans)
+    if q["kind"] == "start":
+        return _start_message(q, ans)
     if q["kind"] == "code":
         run = ans.get("run") or {}
         lines = [f"[Answer to {q['id']}] My code:", f"```python\n{ans.get('code', '')}\n```"]
@@ -98,7 +128,16 @@ def answer_message(q: dict, ans: dict, runner=None) -> tuple[list[dict], str | N
             lines.append(f"Confidence: {ans['confidence']}/5")
         verdict = grade_answer(q, ans)
     blocks = [{"type": "text", "text": "\n".join(lines)}]
-    if verdict:
+    probe = q["role"] == "probe"
+    if verdict and q["kind"] != "code" and (probe or q.get("explain")):
+        q["feedback"] = {"right": right_answer(q), "why": q.get("explain") or ""}
+        blocks.append({"type": "text", "text": f"[tutor-only] Auto-check: {verdict} (expected {q.get('correct')}). The card now shows them this, the right "
+                       "answer and your explanation, so don't repeat those. Start your message with one or two sentences about their own "
+                       "reasoning: what holds in it, and where exactly it went wrong if it did. Record it (plan_focus outcome / record_learning)."})
+    elif probe and not verdict and q["kind"] == "free":
+        blocks.append({"type": "text", "text": "[tutor-only] The app can't check this one, so they've seen no result yet. Start your message by saying "
+                       "plainly whether it's right, partly right or wrong, and why, in one or two sentences. Record it (record_learning)."})
+    elif verdict:
         exp = q.get("correct") if q["kind"] != "code" else None
         blocks.append({"type": "text", "text": f"[tutor-only] Auto-check: {verdict}" + (f" (expected {exp})" if exp not in (None, "") else "")
                        + ". Give feedback on their reasoning, record it (plan_focus outcome / record_learning)."})
@@ -658,6 +697,10 @@ TOOLS = [
                 "node": {"type": "string", "description": "plan node this question is about"},
                 "ask_thinking": {"type": "boolean", "default": True},
                 "ask_confidence": {"type": "boolean"},
+                "about": {"type": "string", "description": "2-3 plain sentences shown above the question: what it's about, any term or symbol "
+                          "they need to read it, and why it matters for the goal. Never the answer or a hint to it. Required in the probe."},
+                "explain": {"type": "string", "description": "why the right answer is right, in 1-3 plain sentences. Hidden until they answer, then "
+                            "shown on the card with the right answer. Required in the probe when 'correct' is given."},
             },
             ["prompt", "kind"],
         ),

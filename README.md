@@ -66,6 +66,8 @@ In 🧠, the **Light size** and **Glow** sliders control how the 3D view looks.
 
 ## Modes
 
+**Choose them before you start.** A new chat shows all modes: pick up to 4, then write your first message (or press **Start**). The first one leads; the tutor brings in the others when they fit. To change them later, click the mode name in the top bar. No message is needed.
+
 | Command | What it's for |
 |---|---|
 | `/teach <topic>` | Learn something properly: probe → plan → one step + one check at a time |
@@ -94,6 +96,8 @@ You don't have to use commands; asking "quiz me on root locus" switches modes by
 3. A few questions, one at a time, chosen so different mental models give different answers. It asks for your reasoning, not definitions.
 4. Binary search for your edge: a strong answer jumps ahead, a miss narrows back.
 5. You get a card: ✅ solid / 🟡 partial / ⭕ gap per strand, your floor, your edge, and where teaching starts. Those results go into your learner model.
+
+It opens with a **start card**: a short intro to the topic, what you could focus on, and how to begin (quick check, overview first, or no questions). Each question has a short explanation above it, and once you answer, the card shows whether you were right, the right answer and why. The assessment lists what you got right and wrong. The app enforces this: a question without its explanation is refused.
 
 The rules live in `uniharness/prompts/probe.md`; edit them to change how it measures.
 
