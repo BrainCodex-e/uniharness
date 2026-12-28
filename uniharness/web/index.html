@@ -1149,7 +1149,7 @@ function histMenu(sid, anchor, title){  // pick a course to move a session to
   m.innerHTML = `<div class="muted" style="font-size:11.5px;padding:2px 8px 4px">Move to…</div>` + cs.map(c => `<button data-c="${esc(c.slug)}">${own(c.name)}</button>`).join("") + (cs.some(c => c.slug === "general") ? "" : `<button data-c="general">No subject</button>`)
     + `<div style="border-top:1px solid var(--line);margin:4px 0"></div><button data-x="ren">✎ Rename</button><button data-x="del">🗑 Delete…</button>`;
   m.querySelector('[data-x="ren"]').onclick = async () => { m.remove(); const n = await askText("Rename session", title.replace(/^• /, "")); if (n){ await libApi("/sessions", { action:"rename", ids:[sid], title:n }); libChanged(); } };
-  m.querySelector('[data-x="del"]').onclick = async () => { m.remove(); const s = (await libApi("/sessions")).find(x => x.id === sid); deleteSessions([sid], s ? s.facts : 0); };
+  m.querySelector('[data-x="del"]').onclick = async () => { m.remove(); deleteSessions([sid]); };
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect(); m.style.left = Math.min(r.left, innerWidth - 220) + "px"; m.style.top = Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8) + "px";
   m.querySelectorAll("[data-c]").forEach(b => b.onclick = async () => { m.remove(); if (await courseChoice(b.dataset.c, { title }) === "move") moveSession(sid, b.dataset.c); });
@@ -1847,7 +1847,7 @@ async function showNode(id){
   $("#bDetail").querySelectorAll("[data-sess]").forEach(a => a.onclick = () => { closeBrain(); openSession(a.dataset.sess); });
   $("#bDetail").querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
     const a = b.dataset.act;
-    if (a === "del"){ B.focus = null; if (n.type === "session"){ const s = (await libApi("/sessions")).find(x => "session:" + x.id === id); return deleteSessions([id.slice(8)], s ? s.facts : 0); }
+    if (a === "del"){ B.focus = null; if (n.type === "session") return deleteSessions([id.slice(8)]);
       $("#bDetail").innerHTML = `<div class="muted">Moved to the trash.</div>`; return deleteMemories([id]); }
     if (a === "open"){ closeBrain(); openSession(id.slice(8)); return; }
     if (a === "pset"){ B.practice.has(id) ? B.practice.delete(id) : B.practice.set(id, (n.text || n.label).slice(0, 140)); renderPracBar(); showNode(id); return; }

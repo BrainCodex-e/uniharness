@@ -114,8 +114,8 @@ def test_file_moves_with_its_facts_and_deletes_to_trash(lab):
 def test_deleted_session_stays_deleted_and_restores(lab):
     cfg, c, sid, b, _ = lab
     late = Session.load(cfg.sessions_dir, sid)
-    r = c.post("/api/library/sessions", json={"action": "delete", "ids": [sid], "forget": True}).json()
-    assert r["facts"] == 1 and c.get(f"/api/sessions/{sid}").status_code == 404
+    r = c.post("/api/library/sessions", json={"action": "delete", "ids": [sid]}).json()
+    assert c.get(f"/api/sessions/{sid}").status_code == 404
     late.save(cfg.sessions_dir)  # background work finishing late
     assert c.get(f"/api/sessions/{sid}").status_code == 404 and sid in DELETED
     c.post("/api/library/trash", json={"action": "restore", "id": r["trash"][0]})
@@ -218,3 +218,47 @@ def test_pdfs_attached_before_uploads_were_noted_are_found(lab):
     rows[s.id].pop("uploads")
     idx.write_text(json.dumps(rows))
     assert [f["name"] for f in c.get("/api/library/chat-files?subject=general").json()] == ["old.pdf"]
+
+
+def test_memory_belongs_to_the_subject_not_the_chat(lab):
+    """Deleting a chat in a subject keeps its facts and lesson summary, whatever is asked; without a subject they can go."""
+    cfg, c, sid, b, lm = lab
+    lm.course("guitar")["sessions"].append({"session": sid, "date": "2030-01-01", "summary": "Tuning.", "next_steps": "Chords."})
+    r = c.post("/api/library/sessions", json={"action": "delete", "ids": [sid], "forget": True}).json()
+    assert r["facts"] == 0 and len(b.nodes) == 3
+    kept = lambda: [x["next_steps"] for x in lm.course("guitar")["sessions"] if x["session"] == sid]
+    assert "Chords." in kept() or len(kept()) == 1  # still there (or refreshed by the final save)
+    c.post("/api/library/trash", json={"action": "restore", "id": r["trash"][0]})
+    assert len(kept()) == 1  # and not doubled
+
+    free = c.post("/api/sessions").json()["state"]["id"]
+    c.post(f"/api/sessions/{free}/chat", data={"text": "hello"})
+    b.merge({"propositions": [{"key": "x", "statement": "The sky scatters blue light most.", "kind": "fact", "concepts": ["sky"]}], "chains": []}, None, {"type": "session", "ref": free})
+    assert c.post("/api/library/sessions", json={"action": "delete", "ids": [free], "forget": True}).json()["facts"] == 1
+
+
+def test_unsaved_teaching_is_saved_to_the_subject_when_its_chat_is_deleted(lab):
+    import time
+    cfg, _, _, _, lm = lab
+    llm = FakeLLM([[{"type": "text", "text": "Barre chords press every string with one finger. " * 12}]])
+    llm.structured_script = [{"propositions": [], "chains": []}, {"summary": "Barre chords.", "next_steps": "Try F major."}]
+    c = TestClient(create_app(cfg, lambda: llm))
+    sid = c.post("/api/sessions", data={"course": "guitar"}).json()["state"]["id"]
+    c.post(f"/api/sessions/{sid}/chat", data={"text": "teach me barre chords"})
+    c.post("/api/library/sessions", json={"action": "delete", "ids": [sid]})
+    for _ in range(50):
+        if any(x["session"] == sid for x in lm.course("guitar")["sessions"]):
+            break
+        time.sleep(0.05)
+    assert lm.course("guitar")["sessions"][-1]["next_steps"] == "Try F major." and c.get(f"/api/sessions/{sid}").status_code == 404
+
+
+@pytest.mark.parametrize("drop", [False, True])
+def test_deleting_a_chat_keeps_its_files_in_the_subject_unless_asked(lab, drop):
+    cfg, *_ = lab
+    c = TestClient(create_app(cfg, lambda: FakeLLM([[{"type": "text", "text": "Got it."}]])))
+    sid = c.post("/api/sessions", data={"course": "optics"}).json()["state"]["id"]
+    c.post(f"/api/sessions/{sid}/chat", data={"text": "read"}, files=[("files", ("lens.txt", b"notes", "text/plain"))])
+    assert next(s for s in c.get("/api/library/sessions").json() if s["id"] == sid)["loose"] == 1
+    c.post("/api/library/sessions", json={"action": "delete", "ids": [sid], "drop_files": drop})
+    assert [f["name"] for f in c.get("/api/library/files?subject=optics").json()] == ([] if drop else ["lens.txt"])

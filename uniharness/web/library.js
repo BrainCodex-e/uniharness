@@ -42,13 +42,24 @@ async function deleteMemories(ids){
   const r = await libApi("/memory/delete", { ids }); LIB.sel.clear();
   toast(`Moved ${plural(r.deleted, "item")} to the trash`, undoTo(r.trash)); await libChanged();
 }
-async function deleteSessions(ids, facts){
-  const n = ids.length, k = await askChoice(`Delete ${n === 1 ? "this session" : `${n} sessions`}?`, "It goes to the trash, so you can undo it.", [
+async function deleteSessions(ids){  // memory belongs to the subject, so only chats without one can take theirs along
+  const n = ids.length, rows = (await libApi("/sessions")).filter(x => ids.includes(x.id)), inSub = x => x.course && x.course !== "general";
+  const subs = [...new Set(rows.filter(inSub).map(x => cname(x.course)))], where = subs.length === 1 ? subs[0] : "their subjects";
+  const files = rows.filter(inSub).some(x => x.loose), facts = rows.filter(x => !inSub(x)).reduce((a, x) => a + x.facts, 0);
+  const title = `Delete ${n === 1 ? "this session" : `${n} sessions`}?`, undo = "It goes to the trash, so you can undo it.";
+  let drop = false, k = "keep";
+  if (subs.length){
+    const f = await askChoice(title, `What you learned stays in ${where}. The conversation goes to the trash, so you can undo it.`, files
+      ? [["keep", `Keep the files in ${where}`, "Your other chats there can still use them."], ["drop", "Delete the files too", "They go to the trash with the conversation."]]
+      : [["keep", "Delete the conversation", ""]]);
+    if (!f) return; drop = f === "drop";
+  }
+  if (facts || !subs.length) k = await askChoice(subs.length ? "And the sessions without a subject?" : title, undo, [
     ["keep", "Delete the conversation, keep what I learned", facts ? `${plural(facts, "memory").replace("memorys", "memories")} stay in the brain.` : "Nothing was saved to the brain from it."],
     ...(facts ? [["forget", "Delete the conversation and what it taught", "Memories that came only from it are removed too."]] : [])]);
   if (!k) return;
   const here = ids.includes(state.sid);
-  const r = await libApi("/sessions", { action:"delete", ids, forget: k === "forget" }); LIB.sel.clear();
+  const r = await libApi("/sessions", { action:"delete", ids, forget: k === "forget", drop_files: drop }); LIB.sel.clear();
   toast(`Moved ${plural(n, "session")} to the trash`, undoTo(r.trash));
   if (here){ state.sid = null; await newSession(); }
   await libChanged();
@@ -88,6 +99,8 @@ async function libSubjects(o){
   const mine = sess.filter(x => (x.course || "general") === s.slug);
   const readState = f => !f.readable ? `<span class="muted">not a text file</span>` : f.read === "yes" ? `<span style="color:var(--good)">✓ in memory</span> <span class="muted">${plural(f.facts, "fact")}</span>`
     : `<button class="lnkb" data-read="${esc(f.path)}">${f.read === "changed" ? "Changed: read again" : "Read into memory"}</button>`;
+  const chatRead = f => { const own = files.find(x => x.path === f.kept);
+    return own ? readState(own) : f.readable ? `<button class="lnkb" data-cread="${esc(f.path)}">Read into memory</button>` : `<span class="muted">not a text file</span>`; };
   $("#libSub").innerHTML = `<div class="libh"><h3>${own(s.name)}</h3>
       <button class="btn" id="lsStart">＋ New session here</button><button class="btn" id="lsUp">📎 Add files</button>${s.open ? "" : `<button class="btn" id="lsRen">Rename</button><button class="btn" id="lsDel">🗑 Delete</button>`}</div>
     <p class="muted">${s.open ? "Sessions you started without picking a subject, and anything saved from them." : `${plural(s.concepts, "concept")} tracked${s.due ? ` · ${s.due} due for review` : ""}${s.last ? ` · last studied ${fmtDay(s.last)}` : ""}`}</p>
@@ -99,12 +112,12 @@ async function libSubjects(o){
       <td class="nm"><a href="/api/library/file?subject=${encodeURIComponent(s.slug)}&path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener" title="${esc(f.path)}">${f.note ? "📝" : "📄"} ${esc(f.name)}</a>${f.note ? ` <span class="tag">note by the tutor</span>` : ""}</td>
       <td>${fmtSize(f.size)}</td><td>${fmtDay(f.modified)}</td><td>${readState(f)}</td>
       <td class="act"><select data-mv="${esc(f.path)}" aria-label="Move ${esc(f.name)}">${subjOpts("Move…")}</select><button class="lnkb" data-del="${esc(f.path)}" data-facts="${f.facts}" aria-label="Delete ${esc(f.name)}">🗑</button></td></tr>`).join("")}</tbody></table>` : `<p class="muted">No files here. Add PDFs, notes or photos and the tutor can teach from them.</p>`}
-    ${chat.length ? `<div class="libh" style="margin-top:22px"><h4 style="margin:0;flex:1">Attached in chats <span class="n">${chat.length}</span></h4>${loose.length ? `<button class="btn" id="lsKeep">Add ${loose.length === 1 ? "it" : `all ${loose.length}`} to ${esc(s.open ? "my files" : s.name)}</button>` : ""}</div>
-    <p class="muted" style="margin:4px 0">${s.open ? "Only the chat they were attached in can use these." : "Every session in this subject can search these."} Add them to keep them if you delete the chat.</p>
-    <table class="libt"><thead><tr><th>Name</th><th>Size</th><th>Attached</th><th>Chat</th><th></th></tr></thead><tbody>${chat.map(f => `<tr>
+    ${chat.length ? `<div class="libh" style="margin-top:22px"><h4 style="margin:0;flex:1">Attached in chats <span class="n">${chat.length}</span></h4>${s.open && loose.length > 1 ? `<button class="btn" id="lsKeep">Use all ${loose.length} in other chats</button>` : ""}</div>
+    <p class="muted" style="margin:4px 0">${s.open ? "Only the chat they were attached in can use these." : "Every chat in this subject can use these."}</p>
+    <table class="libt"><thead><tr><th>Name</th><th>Size</th><th>Attached</th><th>Chat</th><th>${s.open ? "" : "Memory"}</th></tr></thead><tbody>${chat.map(f => `<tr>
       <td class="nm"><a href="/api/library/file?subject=${encodeURIComponent(s.slug)}&path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener">📎 <bdi>${esc(f.name)}</bdi></a>${f.same_as ? `<div class="muted" style="font-size:12px">same content as <bdi>${esc(f.same_as)}</bdi></div>` : ""}</td>
       <td>${fmtSize(f.size)}</td><td>${fmtDay(f.modified)}</td><td><a data-open="${esc(f.session)}"><bdi>${mathTitle(f.title)}</bdi></a></td>
-      <td class="act">${f.kept ? `<span class="muted">✓ added</span>` : `<button class="lnkb" data-keep="${esc(f.path)}">Add</button>`}</td></tr>`).join("")}</tbody></table>` : ""}
+      ${s.open ? `<td class="act">${f.kept ? `<span class="muted">✓ in all chats</span>` : `<button class="lnkb" data-keep="${esc(f.path)}" title="Chats without a subject can use this file, and it stays if you delete this chat">Use in other chats</button>`}` : `<td>${chatRead(f)}`}</td></tr>`).join("")}</tbody></table>` : ""}
     <h4>Sessions <span class="n">${mine.length}</span></h4>
     ${mine.length ? `<ul class="libl">${mine.slice(0, 30).map(x => `<li><a data-open="${esc(x.id)}"><bdi>${mathTitle(x.title)}</bdi></a><span class="muted">${fmtDay(x.last_active)}${(x.agents || []).length ? " · " + esc(x.agents.map(agentText).join(", ")) : ""}</span></li>`).join("")}</ul>` : `<p class="muted">None yet.</p>`}
     <h4>What you learned <span class="n">${s.facts}</span></h4>
@@ -118,6 +131,8 @@ async function libSubjects(o){
   const follow = (b, job) => { b.disabled = true; const poll = async () => { const x = (await (await fetch("/api/brain/jobs")).json()).find(y => y.id === job); if (!x) return;
     if (x.status === "running"){ if (b.isConnected) b.textContent = x.message || "Working…"; return setTimeout(poll, 1200); } toast(`${x.label}: ${x.message}`); libChanged(); }; poll(); };
   root.querySelectorAll("[data-read]").forEach(b => b.onclick = async () => follow(b, (await file("read", b.dataset.read)).job));
+  root.querySelectorAll("[data-cread]").forEach(b => b.onclick = async () => {  // reading works on the subject's own files
+    const r = await file("keep", "", { paths:[b.dataset.cread] }); if (r.added.length) follow(b, (await file("read", "materials/" + r.added[0])).job); else renderLib(); });
   for (const [id, action] of [["ixGet", "download"], ["ixDesc", "describe"]]) if ($("#" + id)) $("#" + id).onclick = async e => follow(e.target, (await libApi("/index", { action, subject:s.slug })).job);
   root.querySelectorAll("[data-mv]").forEach(sl => sl.onchange = async () => { const to = sl.value; if (!to || to === s.slug){ sl.value = ""; return; }
     if (to === "general" && !o.subjects.some(x => x.open)){ toast("Start a session without a subject first"); sl.value = ""; return; }
@@ -152,7 +167,7 @@ async function libSessions(){
   const B_ = $("#libBody"), boxes = [...B_.querySelectorAll("input[data-id]")], picked = () => boxes.filter(b => b.checked);
   const upd = () => { const n = picked().length; $("#lsn").textContent = n ? `${n} selected` : plural(list.length, "session"); $("#lsdel").disabled = !n; }; upd();
   boxes.forEach(b => b.onchange = upd); $("#lall").onchange = e => { boxes.forEach(b => b.checked = e.target.checked); upd(); };
-  $("#lsdel").onclick = () => deleteSessions(picked().map(b => b.dataset.id), picked().reduce((a, b) => a + +b.dataset.facts, 0));
+  $("#lsdel").onclick = () => deleteSessions(picked().map(b => b.dataset.id));
   searchBox("#lqs", v => { LIB.f.sq = v; return libSessions(); });
   B_.querySelectorAll("[data-open]").forEach(a => a.onclick = () => { closeLibrary(); openSession(a.dataset.open); });
   B_.querySelectorAll("[data-sub]").forEach(sl => sl.onchange = async () => { await moveSession(sl.dataset.sub, sl.value || "general"); libChanged(); });
