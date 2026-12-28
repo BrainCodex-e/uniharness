@@ -1,0 +1,189 @@
+{
+ "way": "model",
+ "agent": "claude-code",
+ "model": "haiku",
+ "guess": null,
+ "note": "first run, bare model",
+ "answers": [
+  {
+   "id": "critical-glass-water",
+   "topic": "refraction",
+   "result": "right",
+   "given": "62.5",
+   "expected": 62.46,
+   "seconds": 4.0,
+   "reply": "The critical angle is the angle of incidence in glass at which the refracted ray grazes the glass-water boundary (refraction angle 90°). Snell's law at that point gives:\n\n$$\\sin\\theta_c = \\frac{n_{\\text{water}}}{n_{\\text{glass}}} = \\frac{1.33}{1.50} \\approx 0.8867$$\n\n$$\\theta_c = \\arcsin(0.8867) \\approx 62.5^\\circ$$\n\nANSWER: 62.5"
+  },
+  {
+   "id": "no-tir-into-denser",
+   "topic": "refraction",
+   "result": "right",
+   "given": "No",
+   "expected": "no",
+   "seconds": 2.5,
+   "reply": "Total internal reflection only occurs when light travels from a medium with a higher refractive index into one with a lower index. Here light goes from air (n = 1.00) into glass (n = 1.50), which is the reverse. Light entering the denser medium always bends toward the normal, and no critical angle exists for this direction.\n\nANSWER: No"
+  },
+  {
+   "id": "tir-glass-air-he",
+   "topic": "refraction",
+   "result": "right",
+   "given": "כן, החזרה פנימית מלאה (50° > 41.8°)",
+   "expected": "yes",
+   "seconds": 3.3,
+   "reply": "הזווית הקריטית נתונה על ידי sin θc = n₂/n₁ = 1.00/1.50 ≈ 0.667, ולכן θc ≈ 41.8°.\n\nהזווית הנתונה, 50°, גדולה מ-41.8°, ולכן מתרחשת החזרה פנימית מלאה.\n\nANSWER: כן, החזרה פנימית מלאה (50° > 41.8°)"
+  },
+  {
+   "id": "snell-water-he",
+   "topic": "refraction",
+   "result": "right",
+   "given": "32.1",
+   "expected": 32.12,
+   "seconds": 4.0,
+   "reply": "לפי חוק snell: n₁·sin θ₁ = n₂·sin θ₂\n\nכאן n₁ = 1.00 (אוויר), θ₁ = 45°, n₂ = 1.33 (מים).\n\nsin θ₂ = (1.00 · sin 45°) / 1.33 = 0.7071 / 1.33 ≈ 0.5317\n\nθ₂ = arcsin(0.5317) ≈ 32.1°\n\nזווית השבירה ביחס לנורמל היא כ-32.1°, קטנה מזווית הפגיעה כפי שצפוי כשהאור נכנס לחומר בעל מקדם שבירה גבוה יותר.\n\nANSWER: 32.1"
+  },
+  {
+   "id": "brewster",
+   "topic": "polarization",
+   "result": "right",
+   "given": "56.31",
+   "expected": 56.31,
+   "seconds": 2.7,
+   "reply": "At the Brewster angle, the reflected light has no p-polarized component. It occurs when the reflected and refracted rays are perpendicular, which gives\n\ntan θ_B = n₂/n₁ = 1.50/1.00 = 1.50\n\nθ_B = arctan(1.50) ≈ 56.31°\n\nANSWER: 56.31"
+  },
+  {
+   "id": "reflect-straight",
+   "topic": "polarization",
+   "result": "right",
+   "given": "4",
+   "expected": 4,
+   "seconds": 2.8,
+   "reply": "At normal incidence, the fraction of power reflected at an interface between media with indices n₁ and n₂ is:\n\nR = ((n₁ − n₂)/(n₁ + n₂))²\n\nWith n₁ = 1.00 (air) and n₂ = 1.50 (glass):\n\nR = ((1.00 − 1.50)/(1.00 + 1.50))² = (−0.5/2.5)² = (0.2)² = 0.04\n\nSo 4% of the incident power is reflected.\n\nANSWER: 4"
+  },
+  {
+   "id": "lens-image",
+   "topic": "lenses",
+   "result": "right",
+   "given": "15",
+   "expected": 15,
+   "seconds": 2.9,
+   "reply": "Using the thin lens equation:\n\n$$\\frac{1}{f} = \\frac{1}{d_o} + \\frac{1}{d_i}$$\n\nWith $f = 10$ cm and $d_o = 30$ cm:\n\n$$\\frac{1}{d_i} = \\frac{1}{10} - \\frac{1}{30} = \\frac{3}{30} - \\frac{1}{30} = \\frac{2}{30} = \\frac{1}{15}$$\n\nSo $d_i = 15$ cm. The image is real, inverted, and on the opposite side of the lens from the object, with magnification $m = -d_i/d_o = -0.5$.\n\nANSWER: 15"
+  },
+  {
+   "id": "lens-diverging",
+   "topic": "lenses",
+   "result": "right",
+   "given": "-12",
+   "expected": -12,
+   "seconds": 4.0,
+   "reply": "The image is virtual and sits 12 cm in front of the lens, on the object's side.\n\nUsing the thin lens equation with the standard sign convention (real distances positive):\n\n1/f = 1/d_o + 1/d_i\n\nWith f = -20 cm and d_o = 30 cm:\n\n1/d_i = 1/f − 1/d_o = −1/20 − 1/30 = −5/60 = −1/12\n\nSo d_i = −12 cm. The negative sign means the image is virtual, on the same side as the object. Magnification is m = −d_i/d_o = 12/30 = +0.4, so the image is upright and reduced.\n\nIn the coordinate system you specified (positive behind the lens, negative on the object's side), the image is at −12 cm.\n\nANSWER: -12"
+  },
+  {
+   "id": "lens-magnification",
+   "topic": "lenses",
+   "result": "right",
+   "given": "-2",
+   "expected": -2,
+   "seconds": 2.7,
+   "reply": "The lens equation gives the image distance: 1/f = 1/d_o + 1/d_i, so 1/d_i = 1/10 − 1/15 = 1/30, and d_i = 30 cm.\n\nThe lateral magnification is m = −d_i/d_o = −30/15 = −2. The image is real, inverted, and twice the object's size.\n\nANSWER: -2"
+  },
+  {
+   "id": "lens-inside-focus",
+   "topic": "lenses",
+   "result": "right",
+   "given": "Virtual (upright, magnified, 10 cm from lens)",
+   "expected": "virtual",
+   "seconds": 3.2,
+   "reply": "The object is inside the focal length (5 cm < 10 cm), so the lens forms a virtual image.\n\nUsing the thin lens equation with the sign convention that real distances are positive:\n\n1/v = 1/f − 1/u = 1/10 − 1/5 = −1/10\n\nSo v = −10 cm. The negative sign means the image is on the same side of the lens as the object, which is the signature of a virtual image. The magnification is m = −v/u = −(−10)/5 = +2, so the image is upright and twice the object's size.\n\nANSWER: Virtual (upright, magnified, 10 cm from lens)"
+  },
+  {
+   "id": "two-lenses",
+   "topic": "lenses",
+   "result": "right",
+   "given": "8",
+   "expected": 8,
+   "seconds": 2.9,
+   "reply": "For two thin lenses separated by distance d in air, the combined focal length F satisfies\n\n$$\\frac{1}{F} = \\frac{1}{f_1} + \\frac{1}{f_2} - \\frac{d}{f_1 f_2}$$\n\nWith f₁ = 10 cm, f₂ = 20 cm, and d = 5 cm:\n\n$$\\frac{1}{F} = \\frac{1}{10} + \\frac{1}{20} - \\frac{5}{200} = 0.100 + 0.050 - 0.025 = 0.125\\ \\text{cm}^{-1}$$\n\nSo F = 8 cm.\n\nANSWER: 8"
+  },
+  {
+   "id": "curved-surface",
+   "topic": "lenses",
+   "result": "right",
+   "given": "60",
+   "expected": 60,
+   "seconds": 3.7,
+   "reply": "The image is 60 cm behind the surface, inside the glass.\n\nUsing the paraxial refraction equation at a spherical surface:\n\n$$\\frac{n_1}{s} + \\frac{n_2}{s'} = \\frac{n_2 - n_1}{R}$$\n\nWith $n_1 = 1.00$, $n_2 = 1.50$, $s = 40$ cm (real object in air), and $R = +10$ cm (convex toward the object):\n\n$$\\frac{1.00}{40} + \\frac{1.50}{s'} = \\frac{0.50}{10}$$\n\n$$\\frac{1.50}{s'} = 0.050 - 0.025 = 0.025$$\n\n$$s' = \\frac{1.50}{0.025} = 60 \\text{ cm}$$\n\nThe positive sign means the image is real and lies on the transmitted side, inside the glass.\n\nANSWER: 60"
+  },
+  {
+   "id": "glasses-he",
+   "topic": "optical systems",
+   "result": "right",
+   "given": "-2",
+   "expected": -2,
+   "seconds": 3.5,
+   "reply": "עדשה מפזרת (שלילית) תגרום לעצמים באינסוף להיראות כאילו הם במרחק הנקודה הרחוקה של העין, כלומר 0.5 מטר. לכן:\n\n$$P = -\\frac{1}{d} = -\\frac{1}{0.5\\ \\text{m}} = -2\\ \\text{D}$$\n\nANSWER: -2"
+  },
+  {
+   "id": "michelson",
+   "topic": "interference",
+   "result": "right",
+   "given": "400",
+   "expected": 400,
+   "seconds": 2.6,
+   "reply": "In a Michelson interferometer the light travels to the moving mirror and back, so a mirror displacement d changes the optical path by 2d. Each fringe corresponds to a path change of one wavelength, so:\n\nN = 2d / λ = (2 × 0.1 × 10⁻³ m) / (500 × 10⁻⁹ m) = 2 × 10⁻⁴ / 5 × 10⁻⁷ = 400\n\n400 fringes pass.\n\nANSWER: 400"
+  },
+  {
+   "id": "two-slits",
+   "topic": "interference",
+   "result": "right",
+   "given": "4.5",
+   "expected": 4.5,
+   "seconds": 2.6,
+   "reply": "The fringe spacing in a double-slit experiment is:\n\n$$\\beta = \\frac{\\lambda D}{d} = \\frac{(600\\times10^{-9}\\ \\text{m})(1.5\\ \\text{m})}{0.2\\times10^{-3}\\ \\text{m}} = 4.5\\times10^{-3}\\ \\text{m} = 4.5\\ \\text{mm}$$\n\nThis holds for fringes near the centre of the screen, where the small-angle approximation applies.\n\nANSWER: 4.5"
+  },
+  {
+   "id": "fabry-perot",
+   "topic": "interference",
+   "result": "right",
+   "given": "30",
+   "expected": 29.98,
+   "seconds": 3.0,
+   "reply": "The free spectral range of a Fabry-Perot cavity in vacuum is\n\n$$\\Delta\\nu_{\\text{FSR}} = \\frac{c}{2L}$$\n\nwhere $c$ is the speed of light and $L$ is the mirror separation. With $L = 5\\text{ mm} = 5\\times10^{-3}\\text{ m}$:\n\n$$\\Delta\\nu_{\\text{FSR}} = \\frac{3\\times10^{8}\\text{ m/s}}{2\\times 5\\times10^{-3}\\text{ m}} = 3\\times10^{10}\\text{ Hz} = 30\\text{ GHz}$$\n\nUsing the exact value of $c$ gives 29.98 GHz, which rounds to 30 GHz.\n\nANSWER: 30"
+  },
+  {
+   "id": "single-slit",
+   "topic": "diffraction",
+   "result": "right",
+   "given": "0.2865",
+   "expected": 0.2865,
+   "seconds": 3.3,
+   "reply": "The first dark fringe in single-slit diffraction satisfies $a\\sin\\theta = m\\lambda$ with $m = 1$, so\n\n$$\\sin\\theta = \\frac{\\lambda}{a} = \\frac{500\\times10^{-9}\\ \\text{m}}{0.1\\times10^{-3}\\ \\text{m}} = 5\\times10^{-3}$$\n\nSince the angle is tiny, $\\theta \\approx \\sin\\theta = 5\\times10^{-3}$ rad, which is about $0.2865^\\circ$.\n\nANSWER: 0.2865"
+  },
+  {
+   "id": "rayleigh-range",
+   "topic": "gaussian beams",
+   "result": "right",
+   "given": "1.24",
+   "expected": 1.241,
+   "seconds": 3.1,
+   "reply": "The Rayleigh range is $z_R = \\dfrac{\\pi w_0^2}{\\lambda}$, where $w_0$ is the waist radius and $\\lambda$ is the wavelength.\n\nWith $w_0 = 0.5\\ \\text{mm} = 5\\times10^{-4}\\ \\text{m}$ and $\\lambda = 633\\ \\text{nm} = 6.33\\times10^{-7}\\ \\text{m}$:\n\n$$z_R = \\frac{\\pi (5\\times10^{-4})^2}{6.33\\times10^{-7}} = \\frac{7.854\\times10^{-7}}{6.33\\times10^{-7}} \\approx 1.24\\ \\text{m}$$\n\nANSWER: 1.24"
+  },
+  {
+   "id": "beam-spread",
+   "topic": "gaussian beams",
+   "result": "right",
+   "given": "16.9",
+   "expected": 16.93,
+   "seconds": 3.4,
+   "reply": "The far-field half-angle divergence of a Gaussian beam is\n\n$$\\theta = \\frac{\\lambda}{\\pi w_0}$$\n\nwhere $w_0$ is the waist radius (1/e² intensity).\n\nSubstituting $\\lambda = 1064\\ \\text{nm} = 1.064\\times10^{-6}\\ \\text{m}$ and $w_0 = 20\\ \\mu\\text{m} = 2.0\\times10^{-5}\\ \\text{m}$:\n\n$$\\theta = \\frac{1.064\\times10^{-6}}{\\pi \\times 2.0\\times10^{-5}} = \\frac{1.064\\times10^{-6}}{6.283\\times10^{-5}} \\approx 1.69\\times10^{-2}\\ \\text{rad}$$\n\nSo the half-angle divergence is about 16.9 mrad.\n\nANSWER: 16.9"
+  },
+  {
+   "id": "resonator",
+   "topic": "periodic systems",
+   "result": "right",
+   "given": "No",
+   "expected": "no",
+   "seconds": 2.6,
+   "reply": "For a two-mirror resonator, the stability condition is 0 ≤ g₁g₂ ≤ 1, where gᵢ = 1 − L/Rᵢ.\n\nHere, g₁ = g₂ = 1 − 2.5/1 = −1.5, so g₁g₂ = 2.25. Since 2.25 > 1, the resonator is unstable.\n\nANSWER: No"
+  }
+ ]
+}
