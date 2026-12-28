@@ -138,7 +138,7 @@ def test_tool_loop_practice_flow(cfg):
     a = Agent(cfg, llm)
     evs = run(a, "give me a problem")
     starts = [e for e in evs if e["type"] == "tool_start"]
-    assert [s["name"] for s in starts] == ["run_python", "commit_answer"]
+    assert [s["name"] for s in starts] == ["run_python", "commit_answer", "ask_question"]  # the problem was posed in plain text, so the app adds an answer box
     assert starts[1]["secret"] and starts[1]["input"] is None  # answer hidden from the UI
     # second model call saw the tool results
     tr = llm.calls[1]["messages"][-1]["content"]

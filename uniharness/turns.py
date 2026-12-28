@@ -335,7 +335,7 @@ class TurnRecorder:
                 }
             )
             r = await asyncio.to_thread(self.agent._run_tool, tool, use)
-            self.session.tool_meta[use["id"]] = {"summary": r.summary, "images": r.images, "card": r.card, "question": r.question, "demo": r.demo}
+            self.session.tool_meta[use["id"]] = {"summary": r.summary, "images": r.images, "card": r.card, "question": r.question, "demo": r.demo, "circuit": r.circuit, "audio": r.audio}
             self.pending_results.append(
                 {"type": "tool_result", "tool_use_id": use["id"], "content": r.content, **({"is_error": True} if r.is_error else {})}
             )
@@ -349,6 +349,8 @@ class TurnRecorder:
                     "card": r.card,
                     "question": r.question,
                     "demo": r.demo,
+                    "circuit": r.circuit,
+                    "audio": r.audio,
                     "secret": tool.secret,
                 }
             )

@@ -253,8 +253,10 @@ async function libAgents(){
       <dl><dt>Type</dt><dd>${esc(a.type)}</dd><dt>Uses</dt><dd>${esc(a.plan)}</dd><dt>Model</dt><dd>${model ? esc(lab(a, model)) : "the agent's own default"}</dd>
       ${a.models.length ? `<dt>Can also run</dt><dd>${a.models.filter(m => m !== model).map(m => esc(lab(a, m).split(" · ")[0])).join(", ") || "–"}</dd>` : ""}
       <dt>Used in</dt><dd>${a.used_in ? `${plural(a.used_in, "session")}${a.used_models.length ? ` (${esc(a.used_models.join(", "))})` : ""}` : "no recorded sessions"}</dd><dt>Status</dt><dd>${esc(a.detail)}</dd></dl>
+      ${a.ready && ["claude-code", "codex"].includes(a.key) ? `<div data-use="${a.key}" style="margin-top:10px"></div>` : ""}
       ${roles.map(r => `<span class="tag">${r}</span>`).join("")}</div>`; }).join("")}</div><button class="btn" id="lags">⚙ Change the default agent and settings</button>`;
   $("#lags").onclick = openAgents;
+  $("#libBody").querySelectorAll("[data-use]").forEach(async x => { try { x.innerHTML = usageHtml((await (await fetch("/api/usage?agent=" + x.dataset.use)).json()).limits); } catch (_) {} });
 }
 
 /* ---- trash */

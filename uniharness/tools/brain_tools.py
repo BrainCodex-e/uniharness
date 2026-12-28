@@ -92,8 +92,8 @@ def t_begin_probe(args, ctx: ToolContext) -> ToolResult:
               "ways": [{"id": k, "text": v[0]} for k, v in WAYS.items()], "thinking": False, "confidence": False, "node": None}
     s.questions[qid] = {**public, "answer": None, "asked": time.time()}
     s.start_card = qid
-    return ToolResult("The start card is shown: your intro, what they can focus on, and how to begin (check first, overview first, or no "
-                      "questions). End your turn now with at most one short line; their choice arrives as the next message.",
+    return ToolResult("The start card is shown: your intro, what they can focus on, and how to begin (check first, or overview "
+                      "first). End your turn now with at most one short line; their choice arrives as the next message.",
                       summary="start card", question=public, state_changed=True)
 
 
@@ -126,6 +126,7 @@ def t_probe_done(args, ctx: ToolContext) -> ToolResult:
         if outcome:
             ctx.learner.record(course, st["concept"], outcome, "probe: " + st.get("evidence", ""))
     s.assessment = {k: args.get(k) for k in ("goal", "strands", "floor", "ceiling", "start_from")}
+    s.assessment["map_due"] = True  # nothing is taught before the map is drawn
     s.phase = "teach"
     lines = [f"**Where you are** · goal: {args.get('goal', '')}"]
     for st in strands:
@@ -205,7 +206,7 @@ TOOLS = [
     Tool(
         "begin_probe",
         "Start a new learning goal. Shows a start card: your short intro to the topic, what they could focus on, and a menu of how to begin "
-        "(quick check / overview first / no questions). Always call it before the first opening question. After calling it, END YOUR TURN.",
+        "(quick check / overview first). Always call it before the first opening question. After calling it, END YOUR TURN.",
         obj({
             "goal": {"type": "string", "description": "the topic or goal in a few words; the card's title"},
             "intro": {"type": "string", "description": "2-4 plain sentences for someone new to it: what it is, why it matters, what it lets you do. Leave out the rules and results you are about to ask about. In the lesson's language."},

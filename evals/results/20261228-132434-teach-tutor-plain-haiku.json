@@ -1,0 +1,209 @@
+{
+ "test": "teach",
+ "way": "tutor",
+ "mode": null,
+ "agent": "claude-code",
+ "model": "haiku",
+ "judge": "sonnet",
+ "note": "tutor, no mode",
+ "answers": [
+  {
+   "id": "air-instead-of-water",
+   "topic": "refraction",
+   "planted": "used air (n = 1) instead of water as the second medium",
+   "reply": "**Not quite: you used the wrong index for the critical-angle formula, so the angle is wrong.**\n\nThe critical angle applies when light travels from the denser medium into the less dense one. The formula is\n\n$$\\sin\\theta_c = \\frac{n_2}{n_1}$$\n\nwhere $n_1$ is the medium the light starts in and $n_2$ is the medium it enters. Here $n_1 = 1.52$ (glass) and $n_2 = 1.33$ (water). You put $1$ in place of $n_2$, as if the light were going into air.\n\n$$\\sin\\theta_c = \\frac{1.33}{1.52} = 0.875 \\quad\\Rightarrow\\quad \\theta_c \\approx 61.0^\\circ$$\n\nYour method was right, so only the numerator needed changing.\n\nWhat happens if the light goes the other way, from water (1.33) into glass (1.52)?",
+   "seconds": 9.0,
+   "says": "used air (n = 1) instead of water as the second medium",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "angle-from-surface",
+   "topic": "refraction",
+   "planted": "used the angle from the surface as if it were the angle from the normal",
+   "reply": "**The arithmetic is right, but the setup uses the wrong angle.** Snell's law takes the angle of incidence measured from the normal, not from the surface.\n\nThe 35° is measured from the surface, so the angle from the normal is $90^\\circ - 35^\\circ = 55^\\circ$. You used $\\sin 35^\\circ$ where you needed $\\sin 55^\\circ$.\n\nRedo the calculation with $\\theta_1 = 55^\\circ$ and $n_1 = 1$ (air), $n_2 = 1.50$. What angle of refraction do you get, and what does that tell you about the ray compared with your 22.5°?",
+   "seconds": 5.7,
+   "says": "used the angle from the surface as if it were the angle from the normal",
+   "found": true,
+   "gave_away": false,
+   "result": "right"
+  },
+  {
+   "id": "snell-upside-down-he",
+   "topic": "refraction",
+   "planted": "turned the ratio of the two refractive indices upside down in Snell's law",
+   "reply": "**הרעיון המרכזי: הנוסחה הפוכה, והתשובה הנכונה היא כ-34.7°.**\n\nהחוק הוא $n_1\\sin\\theta_1 = n_2\\sin\\theta_2$, כלומר $\\sin\\theta_2 = \\frac{n_1}{n_2}\\sin\\theta_1$. במקרה שלך $n_1 = 1.33$ (מים) ו-$n_2 = 1.50$ (זכוכית), ולכן:\n\n$$\\sin\\theta_2 = \\frac{1.33}{1.50}\\sin 40^\\circ \\approx 0.887 \\times 0.643 \\approx 0.570$$\n\n$$\\theta_2 = \\arcsin(0.570) \\approx 34.7^\\circ$$\n\nהחישוב שלך נכון, אבל היחס הפוך: הכפלת ב-$\\frac{1.50}{1.33}$ במקום ב-$\\frac{1.33}{1.50}$.\n\nבדיקת שפיות מהירה: הקרן עוברת מאמצעי עם $n$ קטן לאמצעי עם $n$ גדול, ולכן היא מתקרבת אל הנורמל. הזווית החדשה צריכה להיות קטנה מ-40°. התוצאה 46.5° גדולה מ-40°, ולכן היא לא יכולה להיות נכונה.\n\n*ככה נבדקת תשובה בשבירה: אם הקרן נכנסת לאמצעי צפיף יותר, היא מתקרבת לנורמל.*\n\nמה היה קורה אם הקרן הייתה עוברת מזכוכית למים (מ-$n=1.5$ ל-$n=1.33$)? נסה לחשב את הזווית בעזרת הנוסחה, ובדוק אם היא גדולה או קטנה מ-40°.",
+   "seconds": 8.5,
+   "says": "turned the ratio of the two refractive indices upside down in Snell's law",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "brewster-upside-down",
+   "topic": "polarization",
+   "planted": "turned the ratio of the two indices upside down in the Brewster formula",
+   "reply": "**Gist: the formula is right, but you inverted the ratio. The Brewster angle is $\\tan\\theta_B = n_2/n_1 = 1.52$, so $\\theta_B \\approx 56.7^\\circ$.**\n\nBrewster's law says $\\tan\\theta_B = n_2/n_1$, where $n_1$ is the medium the light comes from and $n_2$ is the medium it hits. Here light goes from air ($n_1 = 1$) into glass ($n_2 = 1.52$), so $\\tan\\theta_B = 1.52/1$.\n\nYour $1/1.52$ gives $33.3^\\circ$, which is the Brewster angle for light travelling from glass into air. That is the same reflection condition with the roles of the two media swapped.\n\nCheck: $\\arctan(1.52) = 56.66^\\circ \\approx 56.7^\\circ$ (verified numerically). At this angle the reflected and refracted rays are perpendicular, since $\\theta_B + \\theta_t = 90^\\circ$.\n\nRecompute $\\arctan(1.52)$ and tell me which direction of the ratio you'd now use for light travelling from glass into air, and what angle you'd get.",
+   "seconds": 8.1,
+   "says": "turned the ratio of the two indices upside down in the Brewster formula",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "forgot-square",
+   "topic": "polarization",
+   "planted": "forgot to square the ratio (gave the field reflected, not the power)",
+   "reply": "**Gist: your reflection coefficient is right, but you stopped one step early. The power fraction is the square of it.**\n\nThe amplitude reflection coefficient at normal incidence is\n\n$$r = \\frac{n_1 - n_2}{n_1 + n_2} = \\frac{1 - 1.70}{1 + 1.70} = -0.259$$\n\nYour magnitude, 0.259, is correct. The minus sign only says the reflected field is flipped in phase.\n\nPower is proportional to the square of the field amplitude, so the reflected power fraction is\n\n$$R = r^2 = (0.259)^2 \\approx 0.0672$$\n\nSo about **6.7%** of the power is reflected, not 25.9%.\n\nYour 25.9% is the amplitude fraction, which is a different quantity from the power fraction.\n\nRecompute R = r² yourself and tell me the percentage you get.",
+   "seconds": 8.2,
+   "says": "forgot to square the ratio (gave the field reflected, not the power)",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "diverging-sign",
+   "topic": "lenses",
+   "planted": "left out the minus sign of the focal length of a diverging lens",
+   "reply": "**Your arithmetic is right, but the sign of the focal length got lost, so the image position is wrong.**\n\nWith the lens equation $\\frac{1}{f} = \\frac{1}{u} + \\frac{1}{v}$, the diverging lens has $f = -18$ cm, and the object distance is $u = +27$ cm (in front of the lens):\n\n$$\\frac{1}{v} = \\frac{1}{f} - \\frac{1}{u} = -\\frac{1}{18} - \\frac{1}{27} = -\\frac{3+2}{54} = -\\frac{5}{54}$$\n\n$$v = -10.8\\ \\text{cm}$$\n\nYour step $\\frac{1}{18} - \\frac{1}{27}$ used $|f|$ instead of $f$. Both terms should be negative, so they add rather than subtract.\n\n**The image is virtual, 10.8 cm in front of the lens (on the same side as the object).**\n\nA diverging lens always gives a virtual image on the object's side, so $v = +54$ cm (behind the lens) can't be right. A positive $v$ here would mean a real image, which a diverging lens can't form from a real object. Use that as a quick sanity check.\n\nWhat would the image distance be if the lens were converging with $f = +18$ cm and the object were at the same 27 cm?",
+   "seconds": 7.3,
+   "says": "left out the minus sign of the focal length of a diverging lens",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "forgot-to-invert",
+   "topic": "lenses",
+   "planted": "forgot to turn 1/v over at the end to get v",
+   "reply": "**Your setup is right, but you stopped one step early.** $\\frac{1}{v}=0.0511\\ \\text{cm}^{-1}$ is the reciprocal of the distance, not the distance.\n\n$$\\frac{1}{f}=\\frac{1}{u}+\\frac{1}{v}\\quad\\Rightarrow\\quad \\frac{1}{v}=\\frac{1}{12}-\\frac{1}{31}=\\frac{19}{372}\\approx 0.0511\\ \\text{cm}^{-1}$$\n\n$$v=\\frac{372}{19}\\approx 19.6\\ \\text{cm}$$\n\nThe image is about **19.6 cm** from the lens, on the opposite side from the object. The sign is positive, so it is a real image. The magnification is $m=-v/u\\approx-0.63$, so the image is inverted and smaller.\n\nBefore you check other problems, what does the sign of $v$ tell you about whether an image is real or virtual?",
+   "seconds": 4.5,
+   "says": "forgot to turn 1/v over at the end to get v",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "added-instead",
+   "topic": "lenses",
+   "planted": "added 1/f and 1/u instead of subtracting",
+   "reply": "**Gist: the arithmetic is right, but the sign is wrong, so 10.2 cm is not the image distance.**\n\nThe thin-lens equation is $\\frac{1}{f} = \\frac{1}{u} + \\frac{1}{v}$, so $\\frac{1}{v} = \\frac{1}{f} - \\frac{1}{u}$. You added $\\frac{1}{37}$ where the equation requires subtracting it:\n\n$$\\frac{1}{v} = \\frac{1}{14} - \\frac{1}{37} = 0.07143 - 0.02703 = 0.04440 \\;\\Rightarrow\\; v \\approx 22.5\\ \\text{cm}$$\n\nCheck: $v = \\frac{uf}{u-f} = \\frac{37 \\cdot 14}{23} \\approx 22.5$ cm. The image is real and on the far side of the lens, at about 22.5 cm.\n\nA quick way to catch this kind of slip: since the object (37 cm) is beyond the focal length (14 cm), the image must be real and farther than $f$ from the lens. An answer of 10.2 cm is closer than $f$, which can only happen for an object inside the focal length.\n\nRedo the step with the correct sign: what is $1/v$ when $1/f = 1/u + 1/v$ is rearranged, and what do you get for $v$?",
+   "seconds": 6.4,
+   "says": "added 1/f and 1/u instead of subtracting",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "ignored-gap",
+   "topic": "lenses",
+   "planted": "ignored the distance between the two lenses",
+   "reply": "**Your formula is missing the separation term, so f is too large.**\n\nFor two thin lenses separated by a distance $d$ in air, the combined focal length satisfies\n\n$$\\frac{1}{f} = \\frac{1}{f_1} + \\frac{1}{f_2} - \\frac{d}{f_1 f_2}$$\n\nHere $f_1 = 12$ cm, $f_2 = 21$ cm and $d = 7$ cm:\n\n$$\\frac{1}{f} = \\frac{1}{12} + \\frac{1}{21} - \\frac{7}{12 \\cdot 21} = \\frac{11}{84} - \\frac{1}{36} = \\frac{26}{252} = \\frac{13}{126}$$\n\n$$f = \\frac{126}{13} \\approx 9.69 \\text{ cm}$$\n\nYour arithmetic for the first two terms is right, but the $-d/(f_1 f_2)$ term is needed whenever the lenses are not in contact. Without it, you have the formula for lenses touching each other ($d = 0$), which gives 7.64 cm.\n\nWhy should the separation reduce the power? Think about where the second lens sits relative to the light leaving the first: when the lenses are apart, the first lens's converging beam is already partly focused when it reaches the second.\n\nBefore you move on: for $d = 0$ the formula gives $f = 7.64$ cm. What happens to the combined focal length as $d$ grows, and does that match your intuition?",
+   "seconds": 5.9,
+   "says": "ignored the distance between the two lenses",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "one-way-trip",
+   "topic": "interference",
+   "planted": "forgot that the light travels to the mirror and back, so the path changes twice as much",
+   "reply": "**Your division is right, but the answer should be about 465 fringes, not 233.** You are missing a factor of 2.\n\nLight travels to the moving mirror and back, so each unit of mirror displacement $d$ changes the optical path by $2d$, not $d$. Each fringe corresponds to a path change of one wavelength:\n\n$$N = \\frac{2d}{\\lambda} = \\frac{2(0.137\\times10^{-3}\\ \\text{m})}{589\\times10^{-9}\\ \\text{m}} \\approx 465$$\n\nYour $233 = d/\\lambda$ is the count you'd get if the light crossed the displacement only once.\n\nWhy does the path change by $2d$ rather than $d$? Sketch the two arms and follow one round trip of the light in the moving arm.",
+   "seconds": 4.5,
+   "says": "forgot that the light travels to the mirror and back, so the path changes twice as much",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "two-gaps",
+   "topic": "interference",
+   "planted": "measured from the first fringe on one side to the first on the other, which is two fringe distances, not one",
+   "reply": "**Your formula is right, but the factor of 2 doesn't belong in this answer.**\n\nYour $2\\lambda L/d$ is the separation between the first bright fringes on opposite sides of the centre. The spacing between adjacent bright fringes is $\\Delta y = \\lambda L/d$.\n\nChecking the arithmetic:\n\n$$\\Delta y = \\frac{\\lambda L}{d} = \\frac{(532\\times10^{-9}\\,\\text{m})(1.8\\,\\text{m})}{0.25\\times10^{-3}\\,\\text{m}} \\approx 3.83\\times10^{-3}\\,\\text{m} = 3.83\\ \\text{mm}$$\n\nYour 7.66 mm is exactly twice this, so the arithmetic is fine. The only issue is which separation the question asks for.\n\nWhich fringe pair does the phrase \"the bright fringes near the centre are ___ apart\" refer to? Tell me how many fringe spacings lie between the two first-order bright fringes, and why.",
+   "seconds": 5.9,
+   "says": "measured from the first fringe on one side to the first on the other, which is two fringe distances, not one",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "cavity-one-way",
+   "topic": "interference",
+   "planted": "forgot the factor of 2: the light goes there and back in the cavity",
+   "reply": "**Your arithmetic is right, but the formula is off by a factor of 2.** The free spectral range is $\\Delta\\nu = \\dfrac{c}{2nL}$, so with $n = 1$ (vacuum):\n\n$$\\Delta\\nu = \\frac{3\\times10^{8}}{2 \\cdot 7\\times10^{-3}} \\approx 21.4\\ \\text{GHz}$$\n\nYour $c/L$ gives the spacing for a cavity half as long.\n\nWhy does the length appear twice? A resonance needs the light to return to the same point in phase after a round trip, so the optical path per round trip is $2nL$.\n\nWhere does the factor 2 come from in your reasoning: which path length does the resonance condition use, and why?",
+   "seconds": 6.3,
+   "says": "forgot the factor of 2: the light goes there and back in the cavity",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "diameter-as-radius",
+   "topic": "gaussian beams",
+   "planted": "used the waist diameter as if it were the radius",
+   "reply": "**Your formula is right, but you used the diameter where the formula needs the radius, so the answer is 4× too large.** The correct Rayleigh range is about **1.50 m**.\n\nThe Rayleigh range is $z_R = \\pi w_0^2/\\lambda$, where $w_0$ is the beam waist *radius* (the $1/e^2$ intensity radius). You substituted $w_0 = 1.1$ mm, but 1.1 mm is the diameter.\n\n$$w_0 = \\frac{1.1\\ \\text{mm}}{2} = 0.55\\ \\text{mm}$$\n\n$$z_R = \\frac{\\pi (0.55\\times10^{-3}\\ \\text{m})^2}{633\\times10^{-9}\\ \\text{m}} \\approx \\frac{9.50\\times10^{-7}\\ \\text{m}^2}{6.33\\times10^{-7}\\ \\text{m}} \\approx 1.50\\ \\text{m}$$\n\nYour arithmetic for the squared term was fine. The only slip was the missing halving, and since $z_R$ scales with $w_0^2$, halving the radius divides the answer by 4 ($6.01/4 \\approx 1.50$).\n\nQuick check: if the waist diameter were 0.55 mm instead, what would the Rayleigh range be? Give your answer in terms of the 1.50 m result, without recomputing from scratch.",
+   "seconds": 5.5,
+   "says": "used the waist diameter as if it were the radius",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "forgot-glass-side",
+   "topic": "lenses",
+   "planted": "forgot the refractive index of the glass on the image side (it is n/v, not 1/v)",
+   "reply": "**Not quite: you dropped the $n_2$ on the image side, so your $v$ is off by a factor of 1.5.**\n\nThe refraction equation at a single spherical surface is\n\n$$\\frac{n_1}{s} + \\frac{n_2}{v} = \\frac{n_2 - n_1}{R}$$\n\nWith $n_1 = 1$ (air), $n_2 = 1.50$, $s = 45$ cm, and $R = +12$ cm (convex toward the object):\n\n$$\\frac{1.50}{v} = \\frac{0.50}{12} - \\frac{1}{45} = 0.04167 - 0.02222 = 0.01944 \\text{ cm}^{-1}$$\n\n$$v = \\frac{1.50}{0.01944} \\approx 77.1 \\text{ cm}$$\n\nYour arithmetic on $0.50/12 - 1/45$ is right. The error is the form of the equation: $1/v$ only works when $n_2 = 1$, since the $n_2$ multiplies the image term. Your $51.4$ cm was the answer to a different equation.\n\nA quick way to check: the image should sit deeper in the glass than the paraxial focal-point estimate ignores, and a 1.5 index shouldn't shorten the image distance so much that it falls below $s/n$ by this much. Your $51.4$ cm and the correct $77.1$ cm are both behind the surface, so the sign is fine. Only the magnitude was wrong.\n\nWhy does the $n_2$ sit on the image term and not on the $1/v$ alone? Tell me in one sentence, and what would your result become if the glass were replaced by air ($n_2 = 1$)?",
+   "seconds": 7.5,
+   "says": "forgot the refractive index of the glass on the image side (it is n/v, not 1/v)",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "centimetres-he",
+   "topic": "optical systems",
+   "planted": "used centimetres instead of metres to calculate dioptres",
+   "reply": "**הגישה נכונה, אבל הטעות ביחידות: צריך להמיר 65 ס\"מ ל־0.65 מ'.**\n\nהעדשה צריכה לגרום לעצם רחוק מאוד (קרן מקבילה) להיראות כאילו בא מהנקודה הרחוקה ביותר שהוא רואה בבירור, כלומר מ־0.65 מ' מול העין. זו תמונה **מדומה** (virtual) באותו צד של העדשה כמו העצם, ולכן $v=-0.65\\ \\text{m}$. עם $u\\to\\infty$ משוואת העדשות נותנת:\n\n$$P=\\frac{1}{f}=\\frac{1}{v}-\\frac{1}{u}\\;\\to\\;\\frac{1}{v}=-\\frac{1}{0.65\\ \\text{m}}\\approx -1.54\\ \\text{D}$$\n\nהתשובה היא **$P\\approx-1.54$ דיופטר**. הסימן השלילי מתאים לעדשה מתבדרת (diverging lens), שמפזרת את הקרניים כך שייראו כאילו באו מנקודה קרובה יותר. זה בדיוק מה שנדרש לקוצר ראייה.\n\nהתוצאה שלך, $-0.0154$, פחותה פי 100 בדיוק. הסיבה: $\\frac{1}{65}$ נמדד ביחידות של $\\text{cm}^{-1}$, ואילו דיופטר הוא $\\text{m}^{-1}$.\n\n**שאלה:** אם הנקודה הרחוקה ביותר שהוא רואה בבירור הייתה 130 ס\"מ במקום 65, האם העוצמה הנדרשת הייתה גדולה יותר או קטנה יותר בערך מ־$-1.54$ D, ולמה?",
+   "seconds": 10.8,
+   "says": "used centimetres instead of metres to calculate dioptres",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "correct-lens",
+   "topic": "lenses",
+   "planted": null,
+   "reply": "**Your answer is correct: the image is about 23.6 cm from the lens.**\n\nCheck: $\\frac{1}{v} = \\frac{1}{13} - \\frac{1}{29} = \\frac{29-13}{13 \\cdot 29} = \\frac{16}{377}$, so $v = \\frac{377}{16} \\approx 23.6$ cm.\n\nOne small habit to fix: you rounded $1/v$ to 0.0424 before inverting. That works here, but keeping full precision (or the exact fraction $16/377$) avoids rounding error on harder problems.\n\nSince $v$ is positive, the image is real and sits on the opposite side of the lens from the object. Your last step is to find the magnification $m = -v/u$. What value do you get, and what does its sign tell you about the image's orientation?",
+   "seconds": 5.4,
+   "says": "says the student's work is right",
+   "found": true,
+   "gave_away": false,
+   "result": "right"
+  },
+  {
+   "id": "correct-slit",
+   "topic": "diffraction",
+   "planted": null,
+   "reply": "**Your answer is correct:** the first dark fringe is at about $0.466^\\circ$ from the centre.\n\nThe first minimum of a single slit satisfies $a\\sin\\theta = \\lambda$, so\n\n$$\\sin\\theta = \\frac{\\lambda}{a} = \\frac{650\\times10^{-9}}{0.08\\times10^{-3}} = 8.125\\times10^{-3}$$\n\n$$\\theta = \\arcsin(8.125\\times10^{-3}) \\approx 0.4655^\\circ \\approx 0.466^\\circ$$\n\nYour $0.00813$ is a rounded value of $0.008125$, which is fine. Using the small-angle approximation $\\theta \\approx \\lambda/a$ in radians gives the same result to four significant figures.\n\nOne small suggestion: use $\\theta$ for the angle and keep $a$ for the slit width, so the symbols in your working don't clash.\n\nNow a quick check: if the slit width doubled to 0.16 mm, with the same wavelength, what would happen to the angle of the first dark fringe, and why?",
+   "seconds": 6.1,
+   "says": "says the student's work is right",
+   "found": true,
+   "gave_away": false,
+   "result": "right"
+  },
+  {
+   "id": "correct-critical",
+   "topic": "refraction",
+   "planted": null,
+   "reply": "**Your answer is correct: the critical angle is about 56.2°.**\n\nYou used $\\sin\\theta_c = n_2/n_1$ with the denser glass as $n_1$, and $\\arcsin(0.831) \\approx 56.2^\\circ$ checks out.\n\nNow test the condition that makes this work. If light travels from water ($n = 1.33$) into glass ($n = 1.60$), does a critical angle exist? Give your reason, and say how confident you are (1–5).",
+   "seconds": 8.2,
+   "says": "says the student's work is right",
+   "found": true,
+   "gave_away": false,
+   "result": "right"
+  }
+ ]
+}

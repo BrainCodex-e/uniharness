@@ -157,6 +157,24 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
                 if s.wrapped_upto < len(s.messages) and _t.time() - s.last_active > 20 * 60:
                     wrap_async(sid)
 
+    # Which browser tabs have each chat open: {chat id: {tab id: last report}}. A tab reports every minute, even hidden,
+    # and says so when it closes. Leaving a chat wraps it only when no other tab still has it, so a chat open in two
+    # tabs isn't wrapped while you use it. A tab that went quiet (a crash) stops counting after OPEN_FOR seconds.
+    open_tabs: dict[str, dict[str, float]] = {}
+    OPEN_FOR = 10 * 60
+
+    def leave(sid: str | None, tab: str | None):
+        """This tab is done with that chat: wrap it, unless another tab still has it open."""
+        import time as _t
+
+        if not sid:
+            return
+        tabs = open_tabs.get(sid, {})
+        tabs.pop(tab or "", None)
+        if not any(_t.time() - seen < OPEN_FOR for seen in list(tabs.values())):
+            open_tabs.pop(sid, None)
+            wrap_async(sid)
+
     if managed:  # the real app: wrap sessions that have gone quiet for 20 minutes
         threading.Thread(target=idle_wrapper, daemon=True).start()
 
@@ -165,16 +183,26 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
         """The page saw you reading, scrolling or typing: count it as study time. Saved with the next message."""
         return {"focus_minutes": get_agent(sid).session.touch_focus()}
 
-    @app.post("/api/sessions/{sid}/wrap")
-    def wrap(sid: str):
+    @app.post("/api/sessions/{sid}/open")
+    def session_open(sid: str, tab: str):
+        """A tab still has this chat open (sent every minute, also while the tab is hidden)."""
+        import time as _t
+
         get_agent(sid)
-        wrap_async(sid)
+        open_tabs.setdefault(sid, {})[tab] = _t.time()
+        return {"ok": True}
+
+    @app.post("/api/sessions/{sid}/wrap")
+    def wrap(sid: str, tab: str = ""):
+        """The tab left this chat (another chat, or the tab closed)."""
+        get_agent(sid)
+        leave(sid, tab)
         return {"ok": True}
 
     @app.post("/api/sessions")
-    def new_session(course: str | None = Form(None), prev: str | None = Form(None)):
+    def new_session(course: str | None = Form(None), prev: str | None = Form(None), tab: str | None = Form(None)):
         """A fresh session. It has no subject unless one was asked for."""
-        wrap_async(prev)
+        leave(prev, tab)
         try:
             a = Agent(cfg, llm(), brain_llm=brain_llm())
         except Exception as e:
@@ -189,6 +217,49 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     @app.get("/api/sessions/{sid}")
     def get_session(sid: str):
         return payload(get_agent(sid))
+
+    def session_files(a: Agent) -> list[dict]:
+        """Every file the tutor may mention in this chat: this subject's first, then the other subjects'."""
+        m, slug, seen = a.materials, a.session.course, {}
+        for f in [*m.all_files(slug, a.session), *m.all_files(None, a.session)]:
+            seen.setdefault((f["course"] if not f["file"].startswith("chat/") else "", f["file"]), f)
+        return list(seen.values())
+
+    @app.get("/api/sessions/{sid}/pages")
+    def page_files(sid: str):
+        """The names that become links when the tutor mentions them."""
+        return [{"file": f["file"], "course": f["course"] or "", "name": f["path"].name} for f in session_files(get_agent(sid))]
+
+    @app.get("/api/sessions/{sid}/page")
+    def page_view(sid: str, file: str, course: str = "", n: int = 1):
+        """One page of a file, as a picture (PDFs, photos) or as text."""
+        from urllib.parse import quote
+
+        from .docindex import page_count, page_images
+        from .tools.materials import IMAGE_EXT, TEXT_EXT
+
+        f = next((f for f in session_files(get_agent(sid)) if f["file"] == file and (f["course"] or "") == course), None)
+        if not f:  # only listed files, so no path can lead anywhere else
+            raise HTTPException(404, "This file is no longer here.")
+        p, suf = f["path"], f["path"].suffix.lower()
+        url = (f"/files/{quote(file.split('/')[1])}/{quote(p.name)}" if file.startswith("chat/")
+               else f"/api/library/file?subject={quote(course)}&path={quote(file, safe='')}")
+        out = {"name": p.name, "n": 1, "total": 1, "url": url}
+        if suf in TEXT_EXT:
+            pages = Materials(cfg.courses_dir).index.entry(p)["pages"] or [""]
+            n = max(1, min(n, len(pages)))
+            return {**out, "n": n, "total": len(pages), "text": pages[n - 1]}
+        if suf != ".pdf" and suf not in IMAGE_EXT:
+            return out  # nothing to draw: the page offers the file itself
+        try:
+            if suf == ".pdf":
+                total = page_count(p.read_bytes())
+                n = max(1, min(n, total))
+                out.update(n=n, total=total, url=f"{url}#page={n}")
+            img = page_images(p, [n], side=1700)[0]["source"]
+        except Exception:
+            return out
+        return {**out, "image": f"data:{img['media_type']};base64,{img['data']}"}
 
     @app.post("/api/sessions/{sid}/skills")
     async def session_skills(sid: str, request: Request):
@@ -205,7 +276,7 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
         return a._state_event()["state"]
 
     @app.post("/api/sessions/{sid}/chat")
-    async def chat(sid: str, text: str = Form(""), answer: str = Form(""), files: list[UploadFile] = File(default=[])):
+    async def chat(sid: str, text: str = Form(""), answer: str = Form(""), voice: str = Form(""), files: list[UploadFile] = File(default=[])):
         a = get_agent(sid)
         attachments, names, pdfs = [], [], []
         work = cfg.sessions_dir / f"{sid}_files"
@@ -251,7 +322,7 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
 
         def stream():
             try:
-                for ev in a.send(text, attachments, ans):
+                for ev in a.send(text, attachments, ans, voice=voice if voice in ("en", "es", "he") else ""):
                     if ev["type"] != "noop":
                         yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
             finally:
@@ -480,6 +551,71 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
                 "Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:",
             })
         return FileResponse(p)
+
+    # ------------------------------------------------------------ voice (voice.py): everything runs on this computer
+    from . import podcast, voice as V
+
+    @app.get("/api/voice")
+    def voice_status():
+        return V.VOICE.status()
+
+    @app.post("/api/voice/get/{pack}")
+    def voice_get(pack: str):
+        if pack not in V.PACKS:
+            raise HTTPException(404)
+        V.VOICE.start_download(pack)
+        return V.VOICE.status()
+
+    @app.post("/api/voice/warm")
+    def voice_warm(lang: str):
+        if lang in V.VOICE.languages():
+            threading.Thread(target=V.VOICE.warm, args=(lang,), daemon=True).start()
+        return {"ok": True}
+
+    @app.post("/api/voice/hear")
+    async def voice_hear(request: Request, lang: str):
+        """Raw 16-bit mono samples at 16 kHz → the words."""
+        import asyncio
+
+        if lang not in V.LANGS:
+            raise HTTPException(400, "unknown language")
+        limit, data = V.MAX_SECS * V.HEAR_RATE * 2, bytearray()
+        async for part in request.stream():
+            data += part
+            if len(data) > limit + 65536:
+                raise HTTPException(413, "That was too long. Say it in shorter parts.")
+        try:
+            return {"text": await asyncio.to_thread(V.VOICE.hear, V.pcm16(bytes(data)), lang)}
+        except V.NotReady:
+            raise HTTPException(409, "Voice isn't set up for this language yet.")
+
+    @app.post("/api/voice/say")
+    async def voice_say(request: Request):
+        import asyncio
+
+        b = await request.json()
+        lang = b.get("lang") if b.get("lang") in V.LANGS else "en"
+        text = V.speakable(str(b.get("text") or "")[:4000], lang)
+        try:
+            audio = await asyncio.to_thread(V.VOICE.say, text, lang, "A", bool(b.get("slow")))
+        except V.NotReady:
+            raise HTTPException(409, "Voice isn't set up for this language yet.")
+        return Response(V.as_file(audio), media_type="audio/wav") if len(audio) else Response(status_code=204)
+
+    @app.get("/api/sessions/{sid}/podcast/{n}")
+    def podcast_status(sid: str, n: int):
+        folder = cfg.sessions_dir / f"{slugify(sid)}_files"
+        if not podcast.script_path(folder, n).is_file():
+            raise HTTPException(404)
+        return podcast.status(folder, n)
+
+    @app.post("/api/sessions/{sid}/podcast/{n}")
+    def podcast_again(sid: str, n: int):
+        podcast_status(sid, n)
+        folder = cfg.sessions_dir / f"{slugify(sid)}_files"
+        if not podcast.status(folder, n)["ready"]:
+            podcast.start(V.VOICE, folder, n)
+        return podcast.status(folder, n)
 
     @app.get("/api/courses/{slug}/glossary")
     def glossary_get(slug: str):
@@ -1038,6 +1174,16 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
             "managed": managed,
         }
 
+    @app.get("/api/usage")
+    def get_usage(agent: str = ""):
+        """How much of the plan is used, as the agent itself reports it (free). No limits: it can't say."""
+        from . import usage
+
+        kind = agent or B.load_settings(cfg)["agent"]
+        if kind not in B.AGENTS:
+            raise HTTPException(400, "unknown agent")
+        return {"agent": B.AGENTS[kind]["label"], "limits": usage.plan_usage(kind)}
+
     @app.put("/api/agents")
     async def put_agents(request: Request):
         if not managed:
@@ -1236,6 +1382,14 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     @app.get("/i18n.js")
     def i18n_js():
         return FileResponse(WEB / "i18n.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/voice.js")
+    def voice_js():
+        return FileResponse(WEB / "voice.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/hubmap.js")
+    def hubmap_js():
+        return FileResponse(WEB / "hubmap.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     @app.get("/setup.js")
     def setup_js():

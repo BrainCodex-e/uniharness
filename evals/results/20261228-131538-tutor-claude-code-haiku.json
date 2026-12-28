@@ -1,0 +1,189 @@
+{
+ "way": "tutor",
+ "agent": "claude-code",
+ "model": "haiku",
+ "guess": null,
+ "note": "first run, whole tutor",
+ "answers": [
+  {
+   "id": "critical-glass-water",
+   "topic": "refraction",
+   "result": "right",
+   "given": "62.46",
+   "expected": 62.46,
+   "seconds": 7.5,
+   "reply": "The critical angle is set by $\\sin\\theta_c = n_2/n_1$, with $n_1 = 1.50$ (glass, where the light starts) and $n_2 = 1.33$ (water).\n\n$$\\sin\\theta_c = \\frac{1.33}{1.50} \\approx 0.8867 \\quad\\Rightarrow\\quad \\theta_c = \\arcsin(0.8867) \\approx 62.46^\\circ$$\n\nPast this angle of incidence in the glass, the light is totally internally reflected.\n\nANSWER: 62.46"
+  },
+  {
+   "id": "no-tir-into-denser",
+   "topic": "refraction",
+   "result": "right",
+   "given": "No",
+   "expected": "no",
+   "seconds": 4.3,
+   "reply": "TIR needs light to travel from a higher-index medium into a lower-index one. Here light goes from $n_1 = 1.00$ to $n_2 = 1.50$, so $n_1 < n_2$. Light bends toward the normal, and it always has a refracted ray, so TIR cannot occur at this surface, whatever the angle.\n\nANSWER: No"
+  },
+  {
+   "id": "tir-glass-air-he",
+   "topic": "refraction",
+   "result": "right",
+   "given": "כן",
+   "expected": "yes",
+   "seconds": 3.7,
+   "reply": "**הנימוק:** החזרה גמורה מתרחשת כשהזווית לנורמל גדולה מהזווית הקריטית, $\\theta_c$, שמוגדרת על ידי $\\sin\\theta_c = \\dfrac{n_2}{n_1}$.\n\nכאן $n_1 = 1.50$ (זכוכית) ו-$n_2 = 1.00$ (אוויר):\n\n$$\\sin\\theta_c = \\frac{1.00}{1.50} \\approx 0.667 \\quad\\Rightarrow\\quad \\theta_c \\approx 41.8^\\circ$$\n\nזווית הפגיעה היא $50^\\circ > 41.8^\\circ$, ולכן מתרחשת החזרה גמורה.\n\nANSWER: כן"
+  },
+  {
+   "id": "snell-water-he",
+   "topic": "refraction",
+   "result": "right",
+   "given": "32.1",
+   "expected": 32.12,
+   "seconds": 4.2,
+   "reply": "Snell's law: $n_1\\sin\\theta_1 = n_2\\sin\\theta_2$\n\n$$\\sin\\theta_2 = \\frac{1.00\\cdot\\sin 45^\\circ}{1.33} = \\frac{0.7071}{1.33} \\approx 0.5317$$\n\n$$\\theta_2 = \\arcsin(0.5317) \\approx 32.1^\\circ$$\n\nThe ray bends toward the normal, as expected for light entering a denser medium.\n\nANSWER: 32.1"
+  },
+  {
+   "id": "brewster",
+   "topic": "polarization",
+   "result": "right",
+   "given": "56.31",
+   "expected": 56.31,
+   "seconds": 4.0,
+   "reply": "At Brewster's angle, the p-polarized component is fully transmitted and none is reflected. That angle satisfies $\\tan\\theta_B = n_2/n_1$.\n\nWith $n_1 = 1.00$ and $n_2 = 1.50$:\n\n$$\\theta_B = \\arctan(1.5) \\approx 56.31^\\circ$$\n\nANSWER: 56.31"
+  },
+  {
+   "id": "reflect-straight",
+   "topic": "polarization",
+   "result": "right",
+   "given": "4",
+   "expected": 4,
+   "seconds": 3.5,
+   "reply": "The reflected fraction at normal incidence is given by the Fresnel reflectance $R = \\left(\\dfrac{n_1 - n_2}{n_1 + n_2}\\right)^2$.\n\nSubstituting $n_1 = 1.00$ and $n_2 = 1.50$:\n\n$$R = \\left(\\frac{1.00 - 1.50}{1.00 + 1.50}\\right)^2 = \\left(\\frac{-0.50}{2.50}\\right)^2 = (0.2)^2 = 0.04$$\n\nSo 4% of the incident power is reflected. The transmitted fraction is 96%, which is what a single surface passes.\n\nANSWER: 4"
+  },
+  {
+   "id": "lens-image",
+   "topic": "lenses",
+   "result": "right",
+   "given": "15",
+   "expected": 15,
+   "seconds": 3.9,
+   "reply": "The image forms **15 cm** from the lens, on the far side from the object.\n\nUsing the thin-lens equation $\\frac{1}{f} = \\frac{1}{u} + \\frac{1}{v}$ with $f = 10$ cm and $u = 30$ cm:\n\n$$\\frac{1}{v} = \\frac{1}{10} - \\frac{1}{30} = \\frac{2}{30} = \\frac{1}{15}$$\n\nSo $v = 15$ cm. The image is real, since $v > 0$ on the far side of the lens. The magnification is $m = -v/u = -0.5$, so the image is inverted and half the object's size.\n\nANSWER: 15"
+  },
+  {
+   "id": "lens-diverging",
+   "topic": "lenses",
+   "result": "right",
+   "given": "-12",
+   "expected": -12,
+   "seconds": 5.0,
+   "reply": "**The image is virtual, 12 cm in front of the lens (on the object's side).**\n\nUsing the thin-lens equation with real distances as in the textbook convention, $\\frac{1}{d_o} + \\frac{1}{d_i} = \\frac{1}{f}$, where $d_o = 30$ cm and $f = -20$ cm:\n\n$$\\frac{1}{d_i} = \\frac{1}{f} - \\frac{1}{d_o} = -\\frac{1}{20} - \\frac{1}{30} = -\\frac{5}{60} = -\\frac{1}{12}$$\n\nSo $d_i = -12$ cm. The negative sign means the image lies on the object's side of the lens, so it is virtual.\n\nUnder your convention (behind the lens positive, object side negative), the image position is $-12$ cm.\n\nCheck: the magnification is $m = -d_i/d_o = 12/30 = +0.4$. It is positive, so the image is upright, and it is reduced to 40% of the object's height, which is what a diverging lens should produce.\n\nANSWER: -12"
+  },
+  {
+   "id": "lens-magnification",
+   "topic": "lenses",
+   "result": "right",
+   "given": "-2",
+   "expected": -2,
+   "seconds": 3.7,
+   "reply": "Using the thin lens equation with real-is-positive convention: $\\frac{1}{f} = \\frac{1}{u} + \\frac{1}{v}$, so $\\frac{1}{v} = \\frac{1}{10} - \\frac{1}{15} = \\frac{1}{30}$, giving $v = 30$ cm (a real image on the far side).\n\nThe lateral magnification is $m = -\\frac{v}{u} = -\\frac{30}{15} = -2$. The image is twice the object's size and inverted, as expected for a real image from a converging lens.\n\nANSWER: -2"
+  },
+  {
+   "id": "lens-inside-focus",
+   "topic": "lenses",
+   "result": "right",
+   "given": "Virtual (v = −10 cm, upright, 2× magnified)",
+   "expected": "virtual",
+   "seconds": 3.9,
+   "reply": "Using the thin-lens equation with the real-is-positive sign convention:\n\n$$\\frac{1}{v} = \\frac{1}{f} - \\frac{1}{u} = \\frac{1}{10} - \\frac{1}{5} = -\\frac{1}{10} \\quad\\Rightarrow\\quad v = -10\\ \\text{cm}$$\n\nThe negative $v$ puts the image on the same side as the object, so it is virtual. The magnification is $m = -v/u = 2$, so the image is upright and twice the object's size. This is expected because the object sits inside the focal length ($u < f$), where a converging lens acts as a magnifier.\n\nANSWER: Virtual (v = −10 cm, upright, 2× magnified)"
+  },
+  {
+   "id": "two-lenses",
+   "topic": "lenses",
+   "result": "right",
+   "given": "8",
+   "expected": 8,
+   "seconds": 4.1,
+   "reply": "Using the two-lens formula with separation $d$:\n\n$$\\frac{1}{f_{\\text{eff}}}=\\frac{1}{f_1}+\\frac{1}{f_2}-\\frac{d}{f_1 f_2}$$\n\nWith $f_1=10$ cm, $f_2=20$ cm, $d=5$ cm:\n\n$$\\frac{1}{f_{\\text{eff}}}=\\frac{1}{10}+\\frac{1}{20}-\\frac{5}{200}=0.100+0.050-0.025=0.125\\ \\text{cm}^{-1}$$\n\nSo $f_{\\text{eff}}=8$ cm, positive, so the pair acts as a converging system.\n\nANSWER: 8"
+  },
+  {
+   "id": "curved-surface",
+   "topic": "lenses",
+   "result": "right",
+   "given": "60",
+   "expected": 60,
+   "seconds": 4.9,
+   "reply": "The image forms **60 cm behind the surface, inside the glass**, using the single-surface refraction equation with the standard sign convention.\n\nTaking light to travel left to right, the object distance is $s = +40$ cm (real object in air). The convex surface bulges toward the air, so its centre of curvature lies in the glass, giving $R = +10$ cm. The equation is\n\n$$\\frac{n_1}{s} + \\frac{n_2}{s'} = \\frac{n_2 - n_1}{R}$$\n\nSubstituting $n_1 = 1.00$, $n_2 = 1.50$:\n\n$$\\frac{1}{40} + \\frac{1.5}{s'} = \\frac{0.5}{10} = 0.05$$\n\n$$\\frac{1.5}{s'} = 0.05 - 0.025 = 0.025 \\quad\\Rightarrow\\quad s' = \\frac{1.5}{0.025} = 60\\ \\text{cm}$$\n\nA positive $s'$ means a real image on the outgoing (glass) side.\n\nANSWER: 60"
+  },
+  {
+   "id": "glasses-he",
+   "topic": "optical systems",
+   "result": "right",
+   "given": "-2",
+   "expected": -2,
+   "seconds": 4.3,
+   "reply": "**Gist: a myopic eye needs a diverging lens whose virtual image of distant objects lands at its far point, 50 cm in front of the eye.**\n\nDistant objects send parallel rays, so the lens must form a virtual image at $v = -0.5\\,\\text{m}$ (virtual images on the object side are negative). With $u \\to \\infty$, the thin-lens equation gives:\n\n$$\\frac{1}{v} - \\frac{1}{u} = \\frac{1}{f} \\;\\Rightarrow\\; \\frac{1}{f} = \\frac{1}{-0.5\\,\\text{m}} = -2\\,\\text{m}^{-1}$$\n\nThe power is $P = 1/f = -2\\,\\text{D}$. The negative sign marks a diverging lens, as expected for myopia.\n\nANSWER: -2"
+  },
+  {
+   "id": "michelson",
+   "topic": "interference",
+   "result": "right",
+   "given": "400",
+   "expected": 400,
+   "seconds": 3.3,
+   "reply": "In a Michelson interferometer the light crosses the moving arm twice, so moving a mirror by $d$ changes the optical path by $2d$. Each fringe corresponds to a path change of one wavelength, so\n\n$$N = \\frac{2d}{\\lambda} = \\frac{2(0.1\\times10^{-3}\\ \\text{m})}{500\\times10^{-9}\\ \\text{m}} = \\frac{2\\times10^{-4}}{5\\times10^{-7}} = 400$$\n\nANSWER: 400"
+  },
+  {
+   "id": "two-slits",
+   "topic": "interference",
+   "result": "right",
+   "given": "4.5",
+   "expected": 4.5,
+   "seconds": 3.4,
+   "reply": "The fringe spacing for a double slit is $\\Delta y = \\lambda L / d$, so $\\Delta y = (600\\times10^{-9}\\,\\text{m})(1.5\\,\\text{m}) / (0.2\\times10^{-3}\\,\\text{m}) = 4.5\\times10^{-3}\\,\\text{m}$.\n\nANSWER: 4.5"
+  },
+  {
+   "id": "fabry-perot",
+   "topic": "interference",
+   "result": "right",
+   "given": "30",
+   "expected": 29.98,
+   "seconds": 5.1,
+   "reply": "**Free spectral range:** $\\Delta\\nu = \\dfrac{c}{2nL}$, the frequency spacing between successive resonances of the cavity.\n\nWith vacuum between the mirrors, $n = 1$. With $L = 5\\ \\text{mm} = 5\\times10^{-3}\\ \\text{m}$ and $c \\approx 3.00\\times10^{8}\\ \\text{m/s}$:\n\n$$\\Delta\\nu = \\frac{3.00\\times10^{8}\\ \\text{m/s}}{2 \\times 1 \\times 5\\times10^{-3}\\ \\text{m}} = 3.0\\times10^{10}\\ \\text{Hz} \\approx 30\\ \\text{GHz}$$\n\nUsing $c = 2.998\\times10^{8}$ m/s gives 29.98 GHz, so about 30 GHz.\n\nANSWER: 30"
+  },
+  {
+   "id": "single-slit",
+   "topic": "diffraction",
+   "result": "right",
+   "given": "0.2865",
+   "expected": 0.2865,
+   "seconds": 4.6,
+   "reply": "**Gist:** the first dark fringe of a single slit satisfies $a\\sin\\theta = \\lambda$, so $\\theta = \\arcsin(\\lambda/a)$.\n\nGiven: $a = 0.1\\ \\text{mm} = 1.0\\times10^{-4}\\ \\text{m}$ and $\\lambda = 500\\ \\text{nm} = 5.0\\times10^{-7}\\ \\text{m}$.\n\n$$\\sin\\theta = \\frac{\\lambda}{a} = \\frac{5.0\\times10^{-7}}{1.0\\times10^{-4}} = 5.0\\times10^{-3}$$\n\nFor small angles, $\\theta \\approx 5.0\\times10^{-3}\\ \\text{rad}$. Converting to degrees: $\\theta \\approx 5.0\\times10^{-3}\\times 57.30 \\approx 0.2865^\\circ$.\n\nThis is a single slit, so the first dark fringe is at $a\\sin\\theta = \\lambda$. The two-slit formula $d\\sin\\theta = m\\lambda$ from your earlier problem would give a different answer.\n\nANSWER: 0.2865"
+  },
+  {
+   "id": "rayleigh-range",
+   "topic": "gaussian beams",
+   "result": "right",
+   "given": "1.24",
+   "expected": 1.241,
+   "seconds": 5.0,
+   "reply": "**Rayleigh range:** $z_R = \\dfrac{\\pi w_0^2}{\\lambda}$\n\nWith $w_0 = 0.5\\ \\text{mm} = 5\\times10^{-4}$ m and $\\lambda = 633\\ \\text{nm} = 6.33\\times10^{-7}$ m:\n\n$$z_R = \\frac{\\pi\\,(5\\times10^{-4})^2}{6.33\\times10^{-7}} = \\frac{7.854\\times10^{-7}}{6.33\\times10^{-7}} \\approx 1.24\\ \\text{m}$$\n\nThe beam stays nearly collimated over about 1.2 m on either side of the waist, and the radius grows by $\\sqrt{2}$ at that distance.\n\nANSWER: 1.24"
+  },
+  {
+   "id": "beam-spread",
+   "topic": "gaussian beams",
+   "result": "right",
+   "given": "16.93",
+   "expected": 16.93,
+   "seconds": 4.5,
+   "reply": "The half-angle divergence of a Gaussian beam is $\\theta = \\dfrac{\\lambda}{\\pi w_0}$, where $w_0$ is the waist radius at the $1/e^2$ intensity point.\n\n$$\\theta = \\frac{1064\\times10^{-9}\\ \\text{m}}{\\pi \\times 20\\times10^{-6}\\ \\text{m}} \\approx 0.01693\\ \\text{rad}$$\n\nANSWER: 16.93"
+  },
+  {
+   "id": "resonator",
+   "topic": "periodic systems",
+   "result": "right",
+   "given": "No (unstable)",
+   "expected": "no",
+   "seconds": 3.8,
+   "reply": "The resonator is **unstable**. For two mirrors, define $g_i = 1 - L/R_i$. Stability requires $0 \\le g_1 g_2 \\le 1$.\n\nHere $g_1 = g_2 = 1 - 2.5/1 = -1.5$, so $g_1 g_2 = 2.25 > 1$, which violates the condition. The beam diverges out of the cavity after a few round trips.\n\nANSWER: No (unstable)"
+  }
+ ]
+}

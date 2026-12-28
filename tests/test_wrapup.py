@@ -101,3 +101,49 @@ def test_course_lock_blocks_tutor_switching(cfg):
     cfg.set_course_lock(False)
     t_set_course({"course": "optics"}, ctx)
     assert a.session.course == "optics"
+
+
+def test_second_wrap_up_summarises_the_whole_chat(cfg):
+    llm = FakeLLM([[{"type": "text", "text": "The cutoff of an RC low-pass is $f_c = 1/(2\\pi RC)$. " * 12}],
+                   [{"type": "text", "text": "A high-pass swaps R and C. " * 12}]])
+    prompts = []
+
+    class Recording(StubBrainLLM):
+        def structured(self, system, prompt, schema):
+            if "summary" in schema.get("properties", {}):
+                prompts.append(prompt)
+            return super().structured(system, prompt, schema)
+
+    a = Agent(cfg, llm, brain_llm=Recording())
+    chat(a, "/course Signals")
+    chat(a, "teach me RC filter cutoff")
+    a.wrap_up()
+    chat(a, "and what about high-pass?")
+    a.wrap_up()
+    assert len(prompts) == 2 and "teach me RC filter cutoff" in prompts[1] and "high-pass" in prompts[1]
+    assert len(a.learner.course("signals")["sessions"]) == 1  # still one entry for this chat, now of all of it
+
+
+def test_leaving_a_chat_open_in_another_tab_does_not_wrap_it(cfg):
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from uniharness.server import create_app
+
+    brain = StubBrainLLM()
+    llm = FakeLLM([[{"type": "text", "text": "Long explanation about impedance. " * 20}]])
+    c = TestClient(create_app(cfg, lambda: llm, lambda: brain))
+    sid = c.post("/api/sessions").json()["state"]["id"]
+    c.post(f"/api/sessions/{sid}/chat", data={"text": "explain impedance"})
+    c.post(f"/api/sessions/{sid}/open", params={"tab": "A"})
+    c.post(f"/api/sessions/{sid}/open", params={"tab": "B"})
+    c.post("/api/sessions", data={"prev": sid, "tab": "A"})  # tab A moves to a new chat; B still has this one
+    time.sleep(0.3)
+    assert not any("summary" in x for x in brain.calls)
+    c.post(f"/api/sessions/{sid}/wrap", params={"tab": "B"})  # B closes: the last tab left, so now it's wrapped
+    for _ in range(50):
+        if any("summary" in x for x in brain.calls):
+            break
+        time.sleep(0.05)
+    assert any("summary" in x for x in brain.calls)

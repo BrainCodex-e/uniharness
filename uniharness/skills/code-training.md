@@ -1,6 +1,7 @@
 ---
 name: code-training
 command: code
+probe: once
 description: Code training track: a ladder of short coding drills (trace → predict → arrange → fill in → fix → write) that climbs as you succeed, per skill.
 blurb: "Coding drills that level up as you get them right"
 ---

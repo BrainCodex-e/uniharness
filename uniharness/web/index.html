@@ -40,6 +40,7 @@ aside{border-inline-end:1px solid var(--line);background:var(--panel);overflow-y
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.primary:hover{opacity:.9;color:#fff}
 .sec h4{margin:0 0 8px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.use{font-size:12.5px;margin-bottom:10px} .use .muted{font-size:11.5px;white-space:nowrap} #useWho{margin-inline-start:6px} .userow{display:flex;justify-content:space-between;gap:8px} .use .bar{margin:4px 0} .use.low .bar i{background:var(--warn)} .use.out .bar i{background:var(--bad)}
 .sec h4 a{color:var(--accent);text-transform:none;letter-spacing:0;font-weight:500;cursor:pointer;font-size:12.5px}
 select{width:100%;font:inherit;font-size:14.5px;padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -407,7 +408,19 @@ body.sideopen #sidePanel{display:flex}
 #sideList .sa{background:var(--bg);border-radius:10px;padding:7px 10px}
 #sidePanel .sin{display:flex;gap:6px;padding:9px;border-top:1px solid var(--line)}
 #sidePanel .sin input{flex:1;border:1px solid var(--line);border-radius:9px;padding:7px 9px;font:inherit;background:var(--bg);color:var(--ink)}
-#askAside{position:absolute;z-index:31;display:none}
+#pagePane{position:fixed;inset-block:0;inset-inline-end:0;width:min(640px,46vw);display:none;flex-direction:column;background:var(--panel);border-inline-start:1px solid var(--line);z-index:32}
+body.paged #pagePane{display:flex} body.paged main{margin-inline-end:min(640px,46vw)}
+.pgtop,.pgbar{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px} .pgtop b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .pgbar{flex-wrap:wrap} .pgbar .btn{text-decoration:none;font-size:13px} .pgbar a.btn{color:var(--ink)} .pgbar .btn:disabled{opacity:.4;cursor:default}
+#pgBody{flex:1;overflow:auto;padding:12px;background:var(--bg)} #pgBody img{width:100%;display:block;border-radius:6px;background:#fff}
+.pglink{color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+@media (max-width:820px){ #pagePane{width:100%} body.paged main{margin-inline-end:0} }
+#askAside,#sayIt{position:absolute;z-index:31;display:none}
+#readBtn.on{color:var(--accent);background:var(--accent-soft)}#talkBtn,#readBtn{font-size:13px;width:auto;padding:0 8px;white-space:nowrap}body.talking #talkBtn{color:var(--accent)}
+#talkBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:760px;margin:0 auto 8px;padding:9px 14px;border:1px solid var(--accent);border-radius:12px;font-size:14px}#talkBar[hidden]{display:none}
+#talkBar .tdot{width:11px;height:11px;border-radius:50%;background:var(--muted);transition:transform .08s}#talkBar .tdot.on{background:var(--accent)}#talkBar .tstate.bad{color:var(--bad)}#talkBar select,.podcard select{width:auto;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px;padding:5px}#talkBar option,.podcard option{color:#111}
+.wrow{display:flex;align-items:center;gap:8px;padding:7px 0;flex-wrap:wrap}.wrow+.wrow{border-top:1px solid var(--line)}.wtext{flex:1;min-width:130px}.wheard{font-size:13px;color:var(--muted)}.wheard.ok{color:var(--good)}
+.podcard audio{width:100%;margin:10px 0 6px}.podcard progress{width:100%;accent-color:var(--accent)}.pact{display:flex;gap:12px;align-items:center;font-size:13px}.pact a{text-decoration:none;color:inherit}.pact label{white-space:nowrap}.podcard details{margin-top:8px;font-size:14px}.pscript .B{padding-inline-start:14px;border-inline-start:2px solid var(--accent)}
+.readbtn{display:inline-block;cursor:pointer;color:var(--muted);padding:2px 9px;font-size:12.5px;font-weight:400;letter-spacing:0;text-transform:none;border:1px solid var(--line);border-radius:99px;margin-inline-start:6px}.readbtn:hover,.readbtn.on{color:var(--accent);border-color:var(--accent)}
 #branchHere{position:absolute;z-index:31;display:none}
 #branchBar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13.5px}
 #branchBar[hidden]{display:none}
@@ -471,7 +484,7 @@ body.brain .mainwrap{display:none}
 #bMis>div{max-width:820px;margin:0 auto}
 body.bmis #brainView{grid-template-columns:1fr !important}
 body.bmis #bMis{display:block}
-body.bmis #bsvg,body.bmis #b3d,body.bmis .blayers,body.bmis .blegend,body.bmis .bright,body.bmis #bEmpty,body.bmis #bMode,body.bmis #bImport,body.bmis #bManage,body.bmis #pracBar{display:none !important}
+body.bmis #bsvg,body.bmis #b3d,body.bmis .blayers,body.bmis .bright,body.bmis #bEmpty,body.bmis #bMode,body.bmis #bImport,body.bmis #bManage,body.bmis #pracBar{display:none !important}
 .bviews{display:flex;gap:2px;border:1px solid var(--line);border-radius:10px;padding:2px}
 .bviews button{border:0;background:none;color:var(--muted);font:inherit;font-size:14px;padding:4px 11px;border-radius:8px;cursor:pointer}
 .bviews button.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
@@ -491,19 +504,21 @@ body.bsame #bScope,body.bsame #bQuery{display:none}
 #brainView{flex:1;display:none;min-height:0}
 body.brain #brainView{display:grid;grid-template-columns:1fr 360px}
 body.brain #scroll, body.brain .composer{display:none}
-.bwrap{position:relative;min-width:0;display:flex;flex-direction:column}
+.bwrap{position:relative;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .bbar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .bbar select,.bbar input{width:auto;font:inherit;font-size:14px;padding:5px 9px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 .bbar input{flex:1;min-width:140px}
-#bsvg{flex:1;width:100%;min-height:0;cursor:grab;background:radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 0) 0 0/22px 22px}
-#bsvg text{font-size:11px;fill:var(--ink);pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
-.blegend span{white-space:nowrap}
-.bwrap .blegend{max-width:calc(100% - 24px);box-sizing:border-box;flex-wrap:wrap} .bwrap .blegend span{white-space:normal}
+#bsvg{flex:1;width:100%;min-height:0;cursor:grab;background:radial-gradient(ellipse at center,#0a1120 0,#05070c 62%)}
+#bsvg:active{cursor:grabbing} #bsvg text{font-family:var(--font);pointer-events:none;paint-order:stroke;stroke:#05070c;stroke-width:4px;stroke-linejoin:round} #bsvg .ring~text{stroke:none}
+#bsvg .tap{cursor:pointer;outline:none} #bsvg .ring{filter:drop-shadow(0 0 7px var(--glow))} #bsvg .ring.big{filter:drop-shadow(0 0 20px var(--glow))}
+#bsvg .core{transition:stroke-width .15s} #bsvg .tap:is(:hover,:focus-visible) .core{stroke:#fff;stroke-width:3} #bsvg .tap:is(:hover,:focus-visible) text{fill:#fff}
+#bsvg .sel .core{stroke:#fff;stroke-width:3.5} #bsvg .sel text{fill:#fff;font-weight:600}
+#bsvg .fired .core{animation:hubfire 2.6s ease-out} @keyframes hubfire{0%{stroke:#fff;stroke-width:12;fill:#fff}100%{}}
+#hubTip{position:absolute;z-index:3;max-width:300px;background:rgba(10,14,24,.95);color:#e6edf7;border:1px solid #2a3348;border-radius:10px;padding:7px 11px;font-size:13px;line-height:1.45;pointer-events:none} #hubTip b{color:#8fb7ff;font-size:11.5px} #hubTip p{margin:0}
+#bUp{position:absolute;inset-inline-start:14px;bottom:14px;z-index:2;background:rgba(10,14,24,.85);color:#cfe0f7;border-color:#2a3348}
+body.bmis #bUp,body.bmis #hubTip,body.b3d #bUp,body.b3d #hubTip{display:none}
 #b3d{flex:1;min-height:0;display:none;background:#000;position:relative;overflow:hidden}
 body.b3d #b3d{display:block} body.b3d #bsvg{display:none}
-body.b3d .blegend{background:rgba(10,12,20,.75);color:#a5acb8;border-color:#1f2430}
-body.b3d .blegend{display:none}
-body:not(.b3d) .bkey{display:none}
 .bkey{border-top:1px solid var(--line);padding:10px 16px 12px;font-size:13px;max-height:52%;overflow:auto;flex:none}
 .bkey summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--ink);list-style:none}
 .bkey summary::-webkit-details-marker{display:none}
@@ -527,7 +542,7 @@ body:not(.b3d) .bkey{display:none}
 .mfact .md{flex:1;min-width:0} .mfact .md p{margin:0}
 .mbar{position:sticky;bottom:-16px;background:var(--panel);border-top:1px solid var(--line);padding:8px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px}
 .btn.danger{border-color:var(--bad);color:var(--bad)}
-.bfire{position:absolute;left:50%;top:120px;transform:translateX(-50%);background:rgba(10,14,24,.8);color:#cfe9ff;border:1px solid #23304a;border-radius:99px;padding:5px 14px;font-size:13px;opacity:0;transition:opacity .6s;pointer-events:none;z-index:3;white-space:nowrap}
+.bfire{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(10,14,24,.8);color:#cfe9ff;border:1px solid #23304a;border-radius:99px;padding:5px 14px;font-size:13px;opacity:0;transition:opacity .6s;pointer-events:none;z-index:3;white-space:nowrap}
 .bfire.on{opacity:1}
 .undo{margin-inline-start:10px;border:0;background:none;color:#7ee0d2;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline}
 .replyby{margin-top:8px;font-size:11.5px;color:var(--faint)}
@@ -571,8 +586,7 @@ body.lib #libView{display:flex}
 #bLayers label.on{background:var(--accent-soft);border-color:var(--accent)}
 #bLayers input{display:none}
 .blayers .n{color:var(--faint);font-size:11.5px}
-.blegend{position:absolute;inset-inline-start:14px;bottom:12px;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;display:flex;gap:12px}
-.bempty{position:absolute;inset:60px 20px auto;text-align:center;color:var(--muted)}
+.bempty{position:absolute;inset:150px 20px auto;text-align:center;color:#a5acb8}
 .bright{border-inline-start:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .bdetail{flex:1;min-height:0;overflow-y:auto;padding:16px}
 .bdetail .stmt{font-size:16.5px;line-height:1.55;margin:6px 0 12px}
@@ -660,6 +674,11 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
       <input type="file" id="uploadInput" multiple hidden>
     </div>
 
+    <div class="sec" id="useSec" hidden>
+      <h4>Plan usage <span id="useWho" style="text-transform:none;letter-spacing:0;font-weight:500"></span></h4>
+      <div id="useList"></div>
+    </div>
+
     <div class="sec">
       <h4>Modes <a id="normalLink">normal</a></h4>
       <div class="modes" id="modes"></div>
@@ -733,7 +752,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
         <div id="mathPreview" class="mathpreview" hidden></div>
         <textarea id="input" rows="1" placeholder="Ask anything, or type / for modes…  (drop or paste photos & PDFs)"></textarea>
         <div class="crow">
-          <span><button class="iconbtn" id="attachBtn" title="Attach photo / PDF">📎</button><button class="iconbtn eqbtn" id="eqBtn" title="Insert an equation (Ctrl+M or Alt+=)">∑</button><button class="iconbtn" id="drawBtn" title="Draw a sketch, circuit or diagram">🖊</button><button class="iconbtn micbtn" id="micBtn" title="Dictate (click to start/stop)">🎤</button><button class="iconbtn" id="langBtn" title="Dictation language" style="font-size:12px">EN</button><input type="file" id="fileInput" multiple hidden accept="image/*,.pdf,.txt,.md,.py,.m,.csv,.tex"></span>
+          <span><button class="iconbtn" id="attachBtn" title="Attach photo / PDF">📎</button><button class="iconbtn eqbtn" id="eqBtn" title="Insert an equation (Ctrl+M or Alt+=)">∑</button><button class="iconbtn" id="drawBtn" title="Draw a sketch, circuit or diagram">🖊</button><button class="iconbtn micbtn" id="micBtn" title="Dictate (click to start/stop)">🎤</button><button class="iconbtn" id="langBtn" title="Dictation language" style="font-size:12px">EN</button><button class="iconbtn" id="talkBtn" title="Talk with the tutor out loud">🎧 <span>Talk</span></button><button class="iconbtn" id="readBtn" aria-pressed="false" title="Read every reply out loud">🔊 <span>Read to me</span></button><input type="file" id="fileInput" multiple hidden accept="image/*,.pdf,.txt,.md,.py,.m,.csv,.tex"></span>
           <span class="hint" id="hint">Enter to send · Shift+Enter new line</span>
           <span class="cright"><span class="ctxm" id="ctxMeter" hidden></span><button class="send" id="sendBtn">Send</button></span>
         </div>
@@ -751,7 +770,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
           <button class="btn" id="bImport" title="Read this subject's files into the brain">⤓ Read files into memory</button>
           <button class="btn" id="bManage" title="See everything in a list; delete or move what you don't want">☰ List & clean up</button>
           <span class="muted" id="bJob"></span>
-          <button class="btn" id="bMode" title="Switch between the 3D neural view and the flat map">2D</button>
+          <button class="btn" id="bMode" title="Switch between the map and the 3D view">2D</button>
           <button class="btn" id="bClose">← Back to chat</button>
         </div>
         <div class="blayers"><span id="bLayers" style="display:contents"></span><span class="blook" id="bLook"><label>Light size <input type="range" id="bSize" min="30" max="200" step="5"></label><label>Glow <input type="range" id="bGlow" min="0" max="100" step="5"></label></span></div>
@@ -761,9 +780,10 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
         <div id="bFire" class="bfire"></div>
         <button class="btn primary pracbar" id="pracBar"></button>
         <div class="bempty" id="bEmpty" hidden></div>
-        <div class="blegend"><span><b style="color:var(--good)">●</b> solid</span><span><b style="color:var(--accent)">●</b> learning</span><span><b style="color:var(--warn)">●</b> shaky</span><span><b style="color:var(--faint)">●</b> untested</span><span>● fact · ■ concept · ▲ mistake · ◆ lesson · ▪ source · ★ deadline · ⬡ course</span><span>◎ in 2+ courses</span></div>
+        <button class="btn" id="bUp" hidden>← All subjects</button>
+        <div id="hubTip" hidden></div>
       </div>
-      <div class="bright"><div class="bdetail" id="bDetail"><div class="muted">Click a node to see why it holds, what it leads to, and where you learned it.<br><br><span id="bStats"></span></div></div><details class="bkey" id="bKey" open hidden><summary>🎨 What the colours mean</summary><div id="bKeyBody"></div></details></div>
+      <div class="bright"><div class="bdetail" id="bDetail"><div class="muted">Click a circle or a dot to see what it is and how well you know it.<br><br><span id="bStats"></span></div></div><details class="bkey" id="bKey" open hidden><summary>🎨 What the colours mean</summary><div id="bKeyBody"></div></details></div>
     </div>
   </main>
 </div>
@@ -815,11 +835,15 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
   <div class="row"><span class="muted" id="mdlMsg" style="margin-inline-end:auto;font-size:12.5px"></span><button class="btn" id="mdlClose">Close</button></div>
 </dialog>
 
+<section id="pagePane" aria-label="Page from your files"><div class="pgtop"><b id="pgName" class="nm" dir="auto"></b><button class="iconbtn" id="pgClose" aria-label="Close">✕</button></div>
+  <div class="pgbar"><button class="btn" id="pgPrev" aria-label="Previous page">‹</button><span id="pgNo"></span><button class="btn" id="pgNext" aria-label="Next page">›</button><span style="flex:1"></span><a class="btn" id="pgFile" target="_blank" rel="noopener">Whole file ↗</a><button class="btn primary" id="pgQuiz" title="Hides the page and asks you about it, so you remember it yourself">Quiz me on this page</button></div>
+  <div id="pgBody"></div></section>
 <div id="sidePanel"><div class="sh"><span>💬 Side questions <span class="muted" style="font-weight:400">· outside the lesson</span></span><button class="iconbtn" id="sideClose">✕</button></div>
   <div id="sideList"></div>
   <div class="sin"><input id="sideInput" placeholder="Quick question… (doesn't derail the lesson)"><button class="btn primary" id="sideSend">Ask</button></div></div>
 <button class="btn" id="askAside">💬 Ask aside</button>
 <button class="btn" id="branchHere">🌿 Branch</button>
+<button class="btn" id="sayIt">🔊 Say it</button>
 <div id="branchPanel"><b>🌿 Dig into something new</b>
   <div class="muted" style="font-size:12.5px">Opens its own conversation that knows the whole lesson. The lesson stays exactly where you left it; come back any time with ↩.</div>
   <div class="quote" id="branchQuote" hidden></div>
@@ -919,7 +943,52 @@ function renderMd(src){
   // every block picks its own direction from its first strong letter: Hebrew right-to-left, English left-to-right
   return html.replace(/<(p|li|ul|ol|h[1-6]|blockquote|td|th|dd|dt)(?=[\s>])(?![^>]*\sdir=)/g, '<$1 dir="auto"');
 }
-function dirFix(el){ // containers (lists, quotes) follow their first letter; dir=auto alone skips children that have their own dir
+/* a page the tutor mentions, "lecture5.pdf p.12" or "lecture5 עמוד 12", becomes a link that opens it next to the chat */
+const PG = { key:"", files:[], re:null, at:null };
+const PAGE_NO = "[\\s,:;·()\\[\\]–-]{0,4}(?:pages?|pp?|slides?|עמודים|עמוד|עמ['׳]?|שקפים|שקף|שקופית)\\.?\\s*(\\d{1,4})";
+async function loadPageFiles(st){
+  const key = [st.id, st.course, (st.uploads || []).length, (st.courses || []).map(c => c.slug + c.files).join()].join("|"); if (key === PG.key) return;
+  PG.key = key;
+  try {
+    const r = await fetch(`/api/sessions/${st.id}/pages`), files = r.ok ? await r.json() : []; if (PG.key !== key) return;
+    const names = new Map(); files.forEach((f, i) => { const bare = f.name.replace(/\.[^.]+$/, ""); for (const n of [f.name, ...(bare.length > 4 ? [bare] : [])]) if (!names.has(n.toLowerCase())) names.set(n.toLowerCase(), i); });
+    const quoted = [...names.keys()].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    PG.files = files; PG.names = names; PG.re = quoted.length ? new RegExp(`(?<![\\p{L}\\p{N}])(${quoted.join("|")})(?![\\p{L}\\p{N}])(?:${PAGE_NO})?`, "giu") : null;
+    document.querySelectorAll("#thread .md").forEach(linkPages);
+  } catch (_) { PG.key = ""; }
+}
+function linkPages(el){
+  if (!PG.re) return;
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest(".katex,pre,a,button,textarea,.msg.user") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT }), nodes = [];
+  while (w.nextNode()) nodes.push(w.currentNode);
+  nodes.forEach((t, k) => {
+    const parts = []; let last = 0;
+    for (const m of t.data.matchAll(PG.re)){
+      const i = PG.names.get(m[1].toLowerCase()), whole = m[1].length === PG.files[i].name.length;
+      const after = !m[2] && m.index + m[0].length === t.data.length && nodes[k + 1] ? nodes[k + 1].data.match(new RegExp("^" + PAGE_NO, "iu")) : null;  // `name` in code, then p.12
+      const n = m[2] || (after && after[1]); if (!n && !whole) continue;  // a file called "waves" isn't meant every time the word is used
+      const a = document.createElement("a"); a.className = "pglink"; a.href = "#"; a.dataset.i = i; a.dataset.n = n || 1; a.textContent = m[0];
+      parts.push(t.data.slice(last, m.index), a); last = m.index + m[0].length;
+    }
+    if (parts.length) t.replaceWith(...parts, t.data.slice(last));
+  });
+}
+async function openPage(f, n){
+  const sid = state.sid, r = await fetch(`/api/sessions/${sid}/page?` + new URLSearchParams({ file:f.file, course:f.course, n })), d = await r.json().catch(() => ({}));
+  if (!r.ok){ toast("⚠ " + (d.detail || "That didn't work")); return; }
+  if (sid !== state.sid) return;
+  PG.at = { f, n:d.n, total:d.total, sid };
+  $("#pgName").textContent = d.name; $("#pgNo").textContent = `Page ${d.n} of ${d.total}`; $("#pgFile").href = d.url;
+  $("#pgPrev").disabled = d.n <= 1; $("#pgNext").disabled = d.n >= d.total;
+  const b = $("#pgBody"); b.replaceChildren();
+  if (d.image){ const i = new Image(); i.src = d.image; i.alt = `${d.name} ${d.n}`; b.append(i); }
+  else if (d.text != null){ const t = document.createElement("div"); t.className = "md"; t.innerHTML = renderMd(d.text); b.append(t); dirFix(t); }
+  else b.innerHTML = `<p class="muted">This kind of file can't be shown here. Open the whole file instead.</p>`;
+  b.scrollTop = 0; document.body.classList.add("paged");
+}
+function closePage(){ document.body.classList.remove("paged"); PG.at = null; }
+document.addEventListener("click", e => { const a = e.target.closest && e.target.closest(".pglink"); if (!a) return; e.preventDefault(); openPage(PG.files[+a.dataset.i], +a.dataset.n); });
+function dirFix(el){ linkPages(el); // containers (lists, quotes) follow their first letter; dir=auto alone skips children that have their own dir
   el.querySelectorAll("ul,ol,blockquote").forEach(l => {
     const w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest(".katex,code,pre") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
     let m = null; while (!m && w.nextNode()) m = w.currentNode.data.match(/[A-Za-z\u0590-\u05FF]/);
@@ -962,7 +1031,12 @@ function userBubble(text, nAtt){
   $("#thread").appendChild(d);
   return d;
 }
-function byLine(x){ const d = document.createElement("div"); d.className = "replyby"; d.textContent = `🤖 ${[x.agent, x.model].filter(Boolean).join(" · ")}`; return d; }
+function byLine(x){ const d = document.createElement("div"); d.className = "replyby"; d.textContent = `🤖 ${[x.agent, x.model].filter(Boolean).join(" · ")}`;
+  d.append(" ", readButton(() => d.closest(".msg"))); return d; }
+function readButton(what){  // reads one message or one question; a second click stops it
+  const s = document.createElement("span"); s.className = "readbtn"; s.setAttribute("role", "button"); s.tabIndex = 0; s.textContent = UI.t("🔊 Read");
+  s.onclick = e => { e.stopPropagation(); Talk.readAloud(what(), s); };
+  s.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); s.click(); } }; return s; }
 function aiBubble(){
   const d = document.createElement("div"); d.className = "msg ai";
   $("#thread").appendChild(d); return d;
@@ -989,6 +1063,7 @@ function planCardEl(p){
 function placeTool(bubble, before, p){ // quiet tools collect into one muted row
   if (p.question && !p.pending){ const c = questionCard(p.question); before ? bubble.insertBefore(c, before) : bubble.appendChild(c); return c; }
   if (p.circuit && !p.pending){ const c = circuitCard(p.circuit); before ? bubble.insertBefore(c, before) : bubble.appendChild(c); return c; }
+  if (p.audio && !p.pending){ const c = Talk.card(p.audio); before ? bubble.insertBefore(c, before) : bubble.appendChild(c); return c; }
   if (p.demo && !p.pending){ const c = demoCard(p.demo); before ? bubble.insertBefore(c, before) : bubble.appendChild(c); return c; }
   if (p.name === "plan_init" && !p.pending && p.ok !== false){ const c = planCardEl(p); before ? bubble.insertBefore(c, before) : bubble.appendChild(c); return c; }
   if (p.card){ const c = cardEl(p.card); before ? bubble.insertBefore(c, before) : bubble.appendChild(c); return c; }
@@ -1037,11 +1112,12 @@ function renderTranscript(tr){
       const b = aiBubble(), qs = [];
       for (const p of m.parts){
         if (p.kind === "thinking"){ if (p.text) b.appendChild(thinkChip(p.text, p.secs)); }
-        else if (p.kind === "text"){ const t = document.createElement("div"); t.className = "md"; t.innerHTML = renderMd(p.text); dirFix(t); b.appendChild(t); }
+        else if (p.kind === "text"){ const t = document.createElement("div"); t.className = "md"; t.innerHTML = renderMd(p.text); t._md = p.text; dirFix(t); b.appendChild(t); }
         else { const el = placeTool(b, null, p); if (p.question && el) qs.push(el); }
       }
       qs.forEach(el => b.appendChild(el));  // as it was shown live: the explanation first, then the question
       if (m.by) b.appendChild(byLine(m.by));
+      else if (m.parts.some(p => p.kind === "text" && p.text.trim())){ const d = document.createElement("div"); d.className = "replyby"; d.appendChild(readButton(() => b)); b.appendChild(d); }  // from before replies kept their author
     }
   }
   scrollDown(true);
@@ -1068,17 +1144,39 @@ function emptyState(){
 }
 
 /* ---------------- state / sidebar ---------------- */
+/* how much of the plan is used: the agent reports it, asking is free */
+const USE = { key:null, at:0 };
+function usageHtml(limits){
+  return limits.map(l => {
+    const name = l.window === "5h" ? "5-hour limit" : l.window === "week" ? "Weekly limit" : `${parseInt(l.window)}-hour limit`, d = l.resets ? new Date(l.resets * 1000) : null;
+    const when = d ? d.toLocaleString(UI.lang === "he" ? "he-IL" : undefined, { ...(d.toDateString() === new Date().toDateString() ? {} : { weekday:"short", day:"numeric", month:"short" }), hour:"2-digit", minute:"2-digit" }) : "";
+    return `<div class="use ${l.used >= 95 ? "out" : l.used >= 80 ? "low" : ""}"><div class="userow"><span><span>${name}</span>${l.only ? ` <bdi>(${esc(l.only)})</bdi>` : ""}</span><b>${100 - l.used}% left</b></div>
+      <div class="bar"><i style="width:${l.used}%"></i></div><div class="userow muted"><span>${l.used}% used</span>${when ? `<span><span>resets</span> <bdi>${esc(when)}</bdi></span>` : ""}</div></div>`; }).join("");
+}
+async function loadUsage(st, force){
+  const key = st.agent_own ? st.agent_key : "";
+  if (!force && key === USE.key && Date.now() - USE.at < 60000) return;
+  if (key !== USE.key) $("#useSec").hidden = true;  // never show one agent's numbers under another
+  USE.key = key; USE.at = Date.now();
+  try {
+    const r = await fetch("/api/usage?agent=" + encodeURIComponent(key)); if (!r.ok || USE.key !== key) return;
+    const d = await r.json(); if (USE.key !== key) return;
+    $("#useSec").hidden = !d.limits.length; $("#useWho").textContent = d.agent; $("#useList").innerHTML = usageHtml(d.limits);
+  } catch (_) {}
+}
 function applyState(st){
   state.st = st;
   state.focus = st.focus_minutes;
   $("#title").innerHTML = mathTitle(st.title || "UniHarness");
   const course = (st.courses || []).find(c => c.slug === st.course);
   $("#courseBadge").hidden = !course || st.course === "general"; if (course) $("#courseBadge").textContent = course.name;
-  $("#modeBadge").innerHTML = st.skill ? `<span>${esc(st.skill.replace(/-/g, " "))}</span>${st.extras && st.extras.length ? ` <span dir="ltr">+${st.extras.length}</span>` : ""} ▾` : "<span>＋ Modes</span>"; paintPicks();
+  const on = [st.skill, ...(st.extras || [])].filter(Boolean);
+  $("#modeBadge").innerHTML = on.length ? `<span>${esc(on[0].replace(/-/g, " "))}</span>${on.length > 1 ? ` <span dir="ltr">+${on.length - 1}</span>` : ""} ▾` : "<span>＋ Modes</span>"; paintPicks();
   $("#branchBar").hidden = !st.branch; if (st.branch) $("#branchText").textContent = `🌿 Branch: ${st.branch.topic} · the lesson is waiting where you left it`;
   $("#probeBadge").hidden = st.phase !== "probe";
   $("#brainCount").textContent = (st.brain && st.brain.nodes) || 0;
   if (st.agent) renderAgentLabel(st);
+  loadUsage(st); loadPageFiles(st); if (PG.at && PG.at.sid !== st.id) closePage();
   renderCtx(st);
   if (st.recall) onRecall(st.recall);
   if (st.flashcards) $("#fcCount").textContent = st.flashcards.due;
@@ -1232,34 +1330,43 @@ function paintPicks(){
   document.querySelectorAll(".pickgo").forEach(b => b.hidden = !have.length);
 }
 async function loadSkills(){
-  const ORDER = ["teach-me","homework","practice","mock-exam","presentation","grill-me","teach-and-grill","career-path","career-skills","verify","quick","unstuck","research","explain-lecture","exam-plan","code-training","flashcards","feynman","intuition","cheatsheet"];
+  const ORDER = ["teach-me","homework","practice","mock-exam","presentation","grill-me","teach-and-grill","career-path","career-skills","verify","quick","unstuck","research","explain-lecture","exam-plan","code-training","flashcards","feynman","intuition","conversation","podcast","hands-free","cheatsheet"];
   state.skills = (await (await fetch("/api/skills")).json()).sort((a, b) => {
     const ia = ORDER.indexOf(a.name), ib = ORDER.indexOf(b.name);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.name.localeCompare(b.name); });
-  const icons = {"presentation":"🎞","homework":"📥","mock-exam":"📝","code-training":"💻","flashcards":"🃏","research":"🌐","teach-me":"📖","grill-me":"🔥","teach-and-grill":"⚔️","career-path":"🧭","career-skills":"💼","practice":"🏋️","verify":"✅","explain-lecture":"🎓","exam-plan":"📅","quick":"⚡","feynman":"🗣️","unstuck":"🪜","cheatsheet":"📝","intuition":"💡"};
+  const icons = {"presentation":"🎞","homework":"📥","mock-exam":"📝","code-training":"💻","flashcards":"🃏","research":"🌐","teach-me":"📖","grill-me":"🔥","teach-and-grill":"⚔️","career-path":"🧭","career-skills":"💼","practice":"🏋️","verify":"✅","explain-lecture":"🎓","exam-plan":"📅","quick":"⚡","feynman":"🗣️","unstuck":"🪜","cheatsheet":"📝","intuition":"💡","conversation":"💬","podcast":"🎙","hands-free":"🚶"};
   state.skills.forEach(s => s.icon = icons[s.name] || "✨");
   $("#modes").innerHTML = state.skills.map(s =>
     `<button class="mode" data-name="${s.name}" data-cmd="${s.command}" title="${esc(s.description)}"><span class="mname">${icons[s.name] || "✨"} ${esc(s.name.replace(/-/g," "))}</span><span class="mblurb">${esc((s.blurb || "").replace(/\*/g, ""))}</span><small>/${s.command}</small></button>`).join("");
   document.querySelectorAll(".mode").forEach(b => b.onclick = () => {
-    const needsTopic = !["quick","verify","exam","homework","mock"].includes(b.dataset.cmd);
+    const needsTopic = !["quick","verify","exam","homework","mock","walk","podcast"].includes(b.dataset.cmd);
     if (needsTopic) setInput(`/${b.dataset.cmd} `); else send(`/${b.dataset.cmd}`);
   });
 }
 
 /* ---------------- sessions ---------------- */
+// Each tab keeps its chat in its own address (/#<chat id>), so tabs don't pull each other onto one chat.
+// localStorage still holds the last chat opened anywhere, for a tab that has none in its address.
+function rememberChat(id){ localStorage.setItem("uh_sid", id); history.replaceState(null, "", "#" + id); tellOpen(); }
+// This tab's own id. The server wraps a chat up when the last tab that has it open leaves it, not while another tab still has it.
+const TAB = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const tellOpen = () => { if (state.sid) fetch(`/api/sessions/${state.sid}/open?tab=${TAB}`, { method:"POST" }).catch(() => {}); };
+setInterval(tellOpen, 60000);  // also while the tab is hidden: a hidden tab still has the chat open
+const chatInAddress = () => decodeURIComponent(location.hash.slice(1));
+window.addEventListener("hashchange", () => { const id = chatInAddress(); if (id && id !== state.sid) openSession(id); });
 async function openSession(id){
   closeBrain();
-  if (state.sid && state.sid !== id) fetch(`/api/sessions/${state.sid}/wrap`, { method:"POST" }).catch(() => {});  // wrap the one you're leaving
+  if (state.sid && state.sid !== id) fetch(`/api/sessions/${state.sid}/wrap?tab=${TAB}`, { method:"POST" }).catch(() => {});  // wrap the one you're leaving
   const r = await fetch(`/api/sessions/${id}`); if (!r.ok) return newSession();
-  const d = await r.json(); state.sid = id; localStorage.setItem("uh_sid", id);
+  const d = await r.json(); state.sid = id; rememberChat(id);
   applyState(d.state); renderTranscript(d.transcript);
 }
 async function newSession(subject = null){
   const fd = new FormData(); if (subject) fd.append("course", subject);  // a fresh session has no subject unless you asked for one
-  if (state.sid) fd.append("prev", state.sid);  // the session you're leaving gets wrapped up in the background
+  if (state.sid){ fd.append("prev", state.sid); fd.append("tab", TAB); }  // the session you're leaving gets wrapped up in the background
   const r = await fetch("/api/sessions", { method:"POST", body:fd });
   if (!r.ok){ $("#thread").innerHTML = `<div class="errbox">${esc((await r.json()).detail || "Could not start")}</div>`; return; }
-  const d = await r.json(); state.sid = d.state.id; localStorage.setItem("uh_sid", state.sid);
+  const d = await r.json(); state.sid = d.state.id; rememberChat(state.sid);
   applyState(d.state); renderTranscript(d.transcript); $("#input").focus();
 }
 
@@ -1273,6 +1380,7 @@ async function send(textOverride, opts = {}){
   if (textOverride == null){ $("#input").value = ""; autosize(); updateMathPreview(); }
   state.files = []; renderAtts();
   const empty = $("#thread .empty"); if (empty) empty.remove();
+  if (window.Talk) Talk.hush();  // you've moved on: stop reading the last reply
   userBubble(opts.label ? UI.say(opts.label) : text, files.length);
   const bubble = aiBubble();
   const typing = document.createElement("div"); typing.className = "typing"; typing.innerHTML = "<i></i><i></i><i></i>"; bubble.appendChild(typing);
@@ -1280,10 +1388,11 @@ async function send(textOverride, opts = {}){
 
   const fd = new FormData(); fd.append("text", text); files.forEach(f => fd.append("files", f));
   if (opts.answer) fd.append("answer", JSON.stringify(opts.answer));
+  if (window.Talk && Talk.voice) fd.append("voice", Talk.voice);
   let cur = null, buf = "", raf = 0; const chips = {};
   let dock = null;  // new question cards wait here, below the reply, until it's finished: explanation first, then the question
   const toDock = el => { if (!dock){ dock = document.createElement("div"); dock.className = "qdock"; dock.hidden = true; bubble.appendChild(dock); } dock.appendChild(el); };
-  const flush = () => { raf = 0; if (cur){ cur.innerHTML = renderMd(buf); dirFix(cur); } scrollDown(); };
+  const flush = () => { raf = 0; if (cur){ cur.innerHTML = renderMd(buf); cur._md = buf; dirFix(cur); } scrollDown(); };
   const textEl = () => { if (!cur){ cur = document.createElement("div"); cur.className = "md"; buf = ""; bubble.insertBefore(cur, typing); } return cur; };
   let think = null;  // the open live reasoning block of the current step: { el, body, text }
   const endThink = secs => { if (!think) return; const c = thinkChip(think.text, secs); think.el.replaceWith(c); think = null; };
@@ -1298,6 +1407,7 @@ async function send(textOverride, opts = {}){
         const line = pending.slice(0, i); pending = pending.slice(i + 2);
         if (!line.startsWith("data: ")) continue;
         const ev = JSON.parse(line.slice(6));
+        if (window.Talk) Talk.onEvent(ev);
         if (ev.type === "thinking"){
           if (!think){  // a new step: text after this goes in a fresh block below the reasoning
             if (raf){ cancelAnimationFrame(raf); flush(); } cur = null;
@@ -1316,7 +1426,7 @@ async function send(textOverride, opts = {}){
           const c = chips[ev.id];
           const q = c && { ...c.ev, ...ev };
           if (q && q.question && q.ok){ const n = questionCard(q.question); c.el.remove(); c.el = n; toDock(n); }
-          else if (c){ const p = { ...c.ev, ...ev, pending:false }; const n = (p.question && p.ok) ? questionCard(p.question) : (p.demo && p.ok) ? demoCard(p.demo) : (p.circuit && p.ok) ? circuitCard(p.circuit) : (p.name === "plan_init" && p.ok) ? planCardEl(p) : p.card ? cardEl(p.card) : QUIET.has(p.name) ? quietTag(p) : toolChip(p); c.el.replaceWith(n); c.el = n; }
+          else if (c){ const p = { ...c.ev, ...ev, pending:false }; const n = (p.question && p.ok) ? questionCard(p.question) : (p.demo && p.ok) ? demoCard(p.demo) : (p.circuit && p.ok) ? circuitCard(p.circuit) : (p.audio && p.ok) ? Talk.card(p.audio) : (p.name === "plan_init" && p.ok) ? planCardEl(p) : p.card ? cardEl(p.card) : QUIET.has(p.name) ? quietTag(p) : toolChip(p); c.el.replaceWith(n); c.el = n; }
           scrollDown();
         } else if (ev.type === "answered"){ const qc = document.querySelector(`.qcard[data-qid="${ev.qid}"]`);
           if (ev.exam){ if (qc){ const f = qc.querySelector(".qfoot"); f && f.insertAdjacentHTML("afterbegin", `<span class="examsaved">✓ saved, graded when you submit</span>`); } }
@@ -1334,6 +1444,7 @@ async function send(textOverride, opts = {}){
     scrollDown();
     if (!bubble.children.length) bubble.remove();
     state.busy = false; $("#sendBtn").disabled = false; $("#input").focus();
+    if (window.Talk) Talk.replyDone();
   }
 }
 
@@ -1386,7 +1497,7 @@ window.addEventListener("drop", e => { e.preventDefault(); dragDone(); if (!inLi
 
 /* ---------------- sidebar actions ---------------- */
 $("#newBtn").onclick = () => newSession();
-window.addEventListener("pagehide", () => { if (state.sid) navigator.sendBeacon(`/api/sessions/${state.sid}/wrap`); });
+window.addEventListener("pagehide", () => { if (state.sid) navigator.sendBeacon(`/api/sessions/${state.sid}/wrap?tab=${TAB}`); });
 $("#courseSel").onchange = async e => {
   let v = e.target.value;
   if (v === "__new"){
@@ -1478,7 +1589,7 @@ $("#profileSave").onclick = async () => {
 };
 
 /* ---------------- memory view (the brain: one graph of all memory) ---------------- */
-const B = { practice:new Map(), sim:null, data:null, focus:null, layers:new Set(["fact","concept","misconception","session","source","exam"]) };
+const B = { practice:new Map(), data:null, focus:null, layers:new Set(["fact","concept","misconception","session","source","exam"]) };
 const LAYERS = [["fact","Facts"],["concept","Concepts"],["misconception","Mistakes"],["session","Lessons"],["source","Sources"],["exam","Deadlines"],["course","Subjects"]];
 const MCOL = { solid:"var(--good)", learning:"var(--accent)", shaky:"var(--warn)" };
 const RANK = { shaky:0, learning:1, solid:2 };
@@ -1580,16 +1691,16 @@ async function loadSame(said){
     page.appendChild(c);
   }
 }
-function closeBrain(){ document.body.classList.remove("brain"); if (B.sim) B.sim.stop(); if (G3.graph) G3.graph.pauseAnimation(); }
+function closeBrain(){ document.body.classList.remove("brain"); if (G3.graph) G3.graph.pauseAnimation(); }
 function renderLayers(counts){
   $("#bLayers").innerHTML = LAYERS.map(([t, l]) => `<label class="${B.layers.has(t) ? "on" : ""}"><input type="checkbox" data-t="${t}" ${B.layers.has(t) ? "checked" : ""}>${l} <span class="n">${counts[t] || 0}</span></label>`).join("");
   $("#bLayers").querySelectorAll("input").forEach(i => i.onchange = () => { i.checked ? B.layers.add(i.dataset.t) : B.layers.delete(i.dataset.t); loadBrain(); });
 }
 async function loadBrain(){
-  if (document.body.classList.contains("bmis")){ if (B.sim) B.sim.stop(); if (G3.graph) G3.graph.pauseAnimation(); return document.body.classList.contains("bsame") ? loadSame() : loadMistakes(); }
+  if (document.body.classList.contains("bmis")){ if (G3.graph) G3.graph.pauseAnimation(); return document.body.classList.contains("bsame") ? loadSame() : loadMistakes(); }
   const v = $("#bScope").value, q = $("#bQuery").value.trim();
   const params = new URLSearchParams({ types:[...B.layers].join(",") });
-  if (v.startsWith("c:")) params.set("course", v.slice(2));
+  if (v.startsWith("c:") && (q || (G3.enabled && webglOK()))) params.set("course", v.slice(2));  // the map picks out the subject itself, so its numbers match the first view
   if (v === "session") params.set("session", state.sid);
   if (q) params.set("q", q);
   const d = await (await fetch("/api/memory?" + params)).json();
@@ -1602,79 +1713,8 @@ async function loadBrain(){
 }
 function drawBrain(d){
   if (G3.enabled && webglOK()){ document.body.classList.add("b3d"); draw3D(d); }
-  else { document.body.classList.remove("b3d"); drawBrain2D(d); }
+  else { document.body.classList.remove("b3d"); if (G3.graph) G3.graph.pauseAnimation(); drawHubMap(d); }
   $("#bLook").style.display = document.body.classList.contains("b3d") ? "" : "none";
-}
-function drawBrain2D(d){
-  const svg = d3.select("#bsvg"); svg.selectAll("*").remove();
-  const empty = $("#bEmpty");
-  if (!d.nodes.length){
-    empty.hidden = false;
-    empty.innerHTML = $("#bQuery").value ? "Nothing matches that search." :
-      "Nothing here yet.<br><br>Your memory fills up as you learn: facts that land in lessons, how well you hold each concept, mistakes caught, lessons, and sources, all linked in one graph.<br>You can also <b>import course files</b> to seed it.";
-    return;
-  }
-  empty.hidden = true;
-  const el = $("#bsvg"), W = el.clientWidth, H = el.clientHeight;
-  const nodes = d.nodes.map(n => ({ ...n })), byId = new Map(nodes.map(n => [n.id, n]));
-  // a fact's colour = best mastery of the concepts it's about
-  const conceptStatus = {}; nodes.filter(n => n.type === "concept").forEach(n => conceptStatus[n.id] = bestStatus(n.per_course));
-  const links = d.edges.filter(e => byId.has(e.from) && byId.has(e.to)).map(e => ({ source:e.from, target:e.to, kind:e.kind }));
-  links.filter(l => l.kind === "about").forEach(l => { const f = byId.get(l.source), cs = conceptStatus[l.target];
-    if (f && cs && (!f.mastery || RANK[cs] > RANK[f.mastery])) f.mastery = cs; });
-  nodes.forEach(n => { if (n.type === "concept") n.mastery = conceptStatus[n.id]; });
-  const deg = new Map(); links.forEach(l => { deg.set(l.source, (deg.get(l.source)||0)+1); deg.set(l.target, (deg.get(l.target)||0)+1); });
-  const R = { fact:6, concept:10, misconception:8, session:9, source:6, exam:9, course:14 };
-  nodes.forEach(n => n.r = (R[n.type] || 6) + Math.min(8, 1.6 * Math.sqrt(deg.get(n.id) || 0)));
-  const g = svg.append("g");
-  const defs = svg.append("defs");
-  [["arr","var(--faint)"],["arrA","var(--accent)"],["arrB","var(--bad)"]].forEach(([id, c]) => defs.append("marker").attr("id",id).attr("viewBox","0 -4 8 8").attr("refX",8).attr("refY",0)
-     .attr("markerWidth",7).attr("markerHeight",7).attr("orient","auto").append("path").attr("d","M0,-4L8,0L0,4").attr("fill",c));
-  svg.call(d3.zoom().scaleExtent([0.15, 4]).on("zoom", e => g.attr("transform", e.transform)));
-  const LS = { because:["var(--faint)",1.4,null,"url(#arr)"], needed_for:["var(--accent)",1.6,null,"url(#arrA)"], mistake:["var(--bad)",1.3,null,"url(#arrB)"],
-               about:["var(--faint)",1,"2 3",null], taught:["#8b5cf6",1,"3 3",null], practised:["#8b5cf6",1,"3 3",null], from:["var(--faint)",1,"1 3",null],
-               tests:["var(--warn)",1,"4 3",null], covers:["var(--line)",.8,null,null], for:["var(--line)",.8,null,null], in:["var(--line)",.8,null,null] };
-  const link = g.append("g").selectAll("line").data(links).join("line")
-    .attr("stroke", l => (LS[l.kind] || LS.about)[0]).attr("stroke-width", l => (LS[l.kind] || LS.about)[1])
-    .attr("stroke-dasharray", l => (LS[l.kind] || LS.about)[2]).attr("marker-end", l => (LS[l.kind] || LS.about)[3]).attr("stroke-opacity", .6);
-  const node = g.append("g").selectAll("g").data(nodes).join("g").style("cursor","pointer")
-    .call(d3.drag().on("start",(e,n)=>{ if(!e.active) B.sim.alphaTarget(.3).restart(); n.fx=n.x; n.fy=n.y; })
-                   .on("drag",(e,n)=>{ n.fx=e.x; n.fy=e.y; })
-                   .on("end",(e,n)=>{ if(!e.active) B.sim.alphaTarget(0); n.fx=null; n.fy=null; }))
-    .on("click", (e, n) => showNode(n.id));
-  const fillOf = n => n.type === "misconception" ? "var(--bad)" : n.type === "session" ? "#8b5cf6" : n.type === "source" ? "#64748b"
-    : n.type === "exam" ? "var(--warn)" : n.type === "course" ? "var(--panel)" : (MCOL[n.mastery] || "var(--faint)");
-  node.each(function(n){
-    const s = d3.select(this), r = n.r, f = fillOf(n), op = (n.type === "fact" || n.type === "concept") && !n.mastery ? .45 : .9;
-    if (n.type === "fact" && (n.courses || []).length > 1) s.append("circle").attr("r", r + 4).attr("fill","none").attr("stroke","var(--ink)").attr("stroke-opacity",.35);
-    if (n.type === "concept") s.append("rect").attr("x",-r).attr("y",-r).attr("width",2*r).attr("height",2*r).attr("rx",4).attr("fill",f).attr("fill-opacity",op).attr("stroke","var(--panel)").attr("stroke-width",1.5);
-    else if (n.type === "misconception") s.append("path").attr("d",`M0,${-r} L${r},${r*.8} L${-r},${r*.8} Z`).attr("fill",f).attr("fill-opacity",.85);
-    else if (n.type === "session") s.append("path").attr("d",`M0,${-r} L${r},0 L0,${r} L${-r},0 Z`).attr("fill",f).attr("fill-opacity",.85);
-    else if (n.type === "source") s.append("rect").attr("x",-r*.8).attr("y",-r).attr("width",1.6*r).attr("height",2*r).attr("rx",2).attr("fill",f).attr("fill-opacity",.75);
-    else if (n.type === "exam") s.append("path").attr("d", d3.symbol(d3.symbolStar, r*r*2.2)()).attr("fill",f);
-    else if (n.type === "course") s.append("path").attr("d", d3.symbol(d3.symbolCircle, r*r*3)()).attr("fill",f).attr("stroke","var(--ink)").attr("stroke-width",2);
-    else s.append("circle").attr("r", r).attr("fill",f).attr("fill-opacity",op).attr("stroke","var(--panel)").attr("stroke-width",1.5);
-  });
-  const shows = n => n.type !== "fact" || nodes.length < 45 || (deg.get(n.id)||0) >= 3;
-  node.append("text").attr("x", n => n.r + 5).attr("y", 4).text(n => { const t = n.label.replace(/\$/g, ""); return t.length > 46 ? t.slice(0, 44) + "…" : t; })
-      .style("display", n => shows(n) ? null : "none").style("font-weight", n => n.type === "concept" || n.type === "course" ? 600 : null);
-  node.append("title").text(n => `${n.type}: ${n.text || n.label}`);
-  node.on("mouseenter", function(){ d3.select(this).select("text").style("display", null); })
-      .on("mouseleave", function(e, n){ if (!shows(n) && n.id !== B.focus) d3.select(this).select("text").style("display","none"); });
-  B.nodeSel = node;
-  if (B.sim) B.sim.stop();
-  B.sim = d3.forceSimulation(nodes)
-    .force("link", d3.forceLink(links).id(n => n.id).distance(l => ({ about:60, covers:120, in:110, for:110 }[l.kind] || 85)).strength(l => ["covers","in","for"].includes(l.kind) ? .15 : .5))
-    .force("charge", d3.forceManyBody().strength(n => n.type === "course" ? -600 : -260))
-    .force("center", d3.forceCenter(W/2, H/2))
-    .force("collide", d3.forceCollide(n => n.r + 12))
-    .force("x", d3.forceX(W/2).strength(.04)).force("y", d3.forceY(H/2).strength(.04))
-    .on("tick", () => {
-      link.attr("x1", l => l.source.x).attr("y1", l => l.source.y)
-          .attr("x2", l => { const dx=l.target.x-l.source.x, dy=l.target.y-l.source.y, L=Math.hypot(dx,dy)||1; return l.target.x - dx/L*(l.target.r+3); })
-          .attr("y2", l => { const dx=l.target.x-l.source.x, dy=l.target.y-l.source.y, L=Math.hypot(dx,dy)||1; return l.target.y - dy/L*(l.target.r+3); });
-      node.attr("transform", n => `translate(${n.x},${n.y})`);
-    });
 }
 function renderPracBar(){
   const b = $("#pracBar"), n = B.practice.size;
@@ -1687,7 +1727,7 @@ function renderPracBar(){
 }
 
 /* ---------------- 3D neural view ---------------- */
-const G3 = { enabled: (localStorage.getItem("uh_3d") ?? "1") === "1", graph:null, loading:null, objs:new Map(), lastSeq:0, pendingFire:null, labels:[] };
+const G3 = { enabled: (localStorage.getItem("uh_mapview") === "3d"), graph:null, loading:null, objs:new Map(), lastSeq:0, pendingFire:null, labels:[] };
 function webglOK(){ try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch(e){ return false; } }
 function load3D(){
   if (window.ForceGraph3D) return Promise.resolve();
@@ -1741,26 +1781,14 @@ async function draw3D(d){
   try { await load3D(); } catch(e){ G3.enabled = false; return drawBrain(d); }
   const el = $("#b3d");
   if (!d.nodes.length){ $("#bEmpty").hidden = false; return; }
-  const nodes = d.nodes.map(n => ({ ...n })), byId = new Map(nodes.map(n => [n.id, n]));
-  const links = d.edges.filter(e => byId.has(e.from) && byId.has(e.to)).map(e => ({ source:e.from, target:e.to, kind:e.kind }));
-  const cs = {}; nodes.filter(n => n.type === "concept").forEach(n => { n.mastery = bestStatus(n.per_course); cs[n.id] = n.mastery; });
-  links.filter(l => l.kind === "about").forEach(l => { const f = byId.get(l.source), m = cs[l.target]; if (f && m && (!f.mastery || RANK[m] > RANK[f.mastery])) f.mastery = m; });
-  const deg = new Map(); links.forEach(l => { deg.set(l.source, (deg.get(l.source)||0)+1); deg.set(l.target, (deg.get(l.target)||0)+1); });
-  // nodes without a course of their own (web sources, untested concepts) join the cluster of their neighbours
-  const nb = new Map(); links.forEach(l => { (nb.get(l.source) || nb.set(l.source, []).get(l.source)).push(l.target); (nb.get(l.target) || nb.set(l.target, []).get(l.target)).push(l.source); });
-  const own = n => { const c = rawClusterOf(n); return (c === "shared" || c === "web" || c.endsWith(":")) ? null : c; };
-  nodes.forEach(n => n._c = own(n));
-  for (let pass = 0; pass < 3; pass++) nodes.forEach(n => { if (n._c) return; const votes = {};
-    (nb.get(n.id) || []).forEach(m => { const c = byId.get(m)?._c; if (c) votes[c] = (votes[c] || 0) + 1; });
-    const best = Object.entries(votes).sort((a, b) => b[1] - a[1])[0]; if (best) n._c = best[0]; });
-  nodes.forEach(n => n._c = n._c || "shared");
+  const { nodes, byId, links, deg } = prepareMap(d);
   const clusterOf = n => n._c;
   // courses become separate glowing regions. The spacing follows the clusters' own sizes (not the total count),
   // so a course with 2 memories sits next to one with 40 instead of being flung to the edge of the screen.
   const keys = [...new Set(nodes.map(clusterOf))].sort(), centers = {};
   const size = {}; nodes.forEach(n => size[clusterOf(n)] = (size[clusterOf(n)] || 0) + 1);
   const rad = k => 10 + 7 * Math.sqrt(size[k]);  // rough radius a cluster of that size settles to
-  G3.hues = {}; keys.forEach((k, i) => G3.hues[k] = Math.round((205 + i * 137.508) % 360));  // golden-angle: neighbours never share a hue
+  const slugs = hubSlugs(nodes); G3.hues = Object.fromEntries(keys.map(k => [k, hubHue(k, slugs)]));
   const big = keys.reduce((m, k) => Math.max(m, rad(k)), 0);
   if (keys.length === 1) centers[keys[0]] = { x:0, y:0, z:0 };
   else if (keys.length <= 7){  // a few courses: a ring, each spaced by its size
@@ -1890,6 +1918,9 @@ function fire(rec){
   const id = v => typeof v === "object" ? v.id : v;
   const lit = gl.filter(l => ids.has(id(l.source)) && ids.has(id(l.target)));
   lit.forEach((l, i) => setTimeout(() => { G3.graph.emitParticle(l); setTimeout(() => G3.graph.emitParticle(l), 500); }, 250 + i * 30));
+  recallNote(rec);
+}
+function recallNote(rec){
   const box = $("#bFire"); box.textContent = `⚡ recalled ${rec.nodes.length} memories for “${rec.query.slice(0, 50)}${rec.query.length > 50 ? "…" : ""}”`;
   box.classList.add("on"); clearTimeout(G3.fireT); G3.fireT = setTimeout(() => box.classList.remove("on"), 4500);
 }
@@ -1905,11 +1936,11 @@ function onRecall(rec){
   if (!rec || rec.seq === G3.lastSeq) return;
   const first = G3.lastSeq === 0; G3.lastSeq = rec.seq;
   if (first && !state.busy) return;  // an old recall from before the page loaded: nothing to show
-  if (document.body.classList.contains("brain") && !document.body.classList.contains("bmis") && G3.graph && document.body.classList.contains("b3d")) fire(rec);
+  if (document.body.classList.contains("brain") && !document.body.classList.contains("bmis") && (G3.graph || !document.body.classList.contains("b3d"))) document.body.classList.contains("b3d") ? fire(rec) : fireHubs(rec);
   else { G3.pendingFire = rec; const b = $("#brainBtn"); b.classList.remove("firing"); void b.offsetWidth; b.classList.add("firing"); }
 }
-$("#bMode").onclick = () => { G3.enabled = !G3.enabled; localStorage.setItem("uh_3d", G3.enabled ? "1" : "0"); $("#bMode").textContent = G3.enabled ? "2D" : "3D"; if (!G3.enabled && G3.graph) G3.graph.pauseAnimation(); loadBrain(); };
-$("#bMode").textContent = G3.enabled ? "2D" : "3D";
+$("#bMode").onclick = () => { G3.enabled = !G3.enabled; localStorage.setItem("uh_mapview", G3.enabled ? "3d" : "map"); $("#bMode").textContent = G3.enabled ? "Map" : "3D"; if (!G3.enabled && G3.graph) G3.graph.pauseAnimation(); loadBrain(); };
+$("#bMode").textContent = G3.enabled ? "Map" : "3D";
 
 const LINK_NAMES = { "because→":"Leads to", "←because":"Because of", "about→":"About", "←about":"Facts about it", "←mistake":"Mistakes caught",
   "mistake→":"About concept", "needed_for→":"Needed for", "←needed_for":"Builds on", "taught→":"Taught", "←taught":"Taught in lesson",
@@ -1945,7 +1976,7 @@ async function manageCourse(slug){
   const upd = () => { const n = sel().length; if ($("#mgN")) $("#mgN").textContent = `${n} selected`; };
   $("#bDetail").querySelectorAll("input[data-g]").forEach(g => g.onchange = () => { boxes().filter(b => b.dataset.grp === g.dataset.g).forEach(b => b.checked = g.checked); upd(); });
   boxes().forEach(b => b.onchange = upd);
-  $("#mgBack").onclick = () => { $("#bDetail").innerHTML = `<div class="muted">Click a node to see why it holds, what it leads to, and where you learned it.<br><br><span id="bStats"></span></div>`; loadBrain(); };
+  $("#mgBack").onclick = () => { $("#bDetail").innerHTML = `<div class="muted">Click a circle or a dot to see what it is and how well you know it.<br><br><span id="bStats"></span></div>`; loadBrain(); };
   const after = async (msg) => { toastB(msg); await new Promise(r => setTimeout(r, 450)); manageCourse(slug); };
   if ($("#mgMove")) $("#mgMove").onchange = async () => { const to = $("#mgMove").value, ids = sel(); if (!to || !ids.length){ $("#mgMove").value = ""; return; }
     await setFactCourses(ids, slug ? "remove" : "move", slug ? null : to, slug || null); if (slug) await setFactCourses(ids, "add", to); after(`Moved ${ids.length} to ${courseName(to)}`); };
@@ -1998,7 +2029,7 @@ function conceptPanel(n, box){
 }
 async function showNode(id){
   B.focus = id;
-  if (B.nodeSel && !document.body.classList.contains("b3d")) B.nodeSel.selectAll("circle,rect,path").attr("stroke", n => n.id === id ? "var(--ink)" : (n.type === "course" ? "var(--ink)" : "var(--panel)")).attr("stroke-width", n => n.id === id ? 3 : (n.type === "course" ? 2 : 1.5));
+  markNode(id);
   const r = await fetch(`/api/memory/node/${encodeURIComponent(id)}`); if (!r.ok) return;
   const n = await r.json(), md = t => renderMd(t);
   if (B.focus !== id) return;
@@ -2112,14 +2143,16 @@ function startCard(q){
   return c;
 }
 const ROLE = { probe:"Where are you?", predict:"Predict first", check:"Check", review:"Review" };
-function questionCard(q){
+function questionCard(q){ const c = makeQuestionCard(q); c._q = q;
+  const h = c.querySelector(".qhead"); if (h && !q.in_text) h.append(" ", readButton(() => c)); return c; }
+function makeQuestionCard(q){
   if (["parsons","fill","predict"].includes(q.kind)) return codeTrainCard(q);
   if (q.kind === "solve") return solveCard(q);
   if (q.kind === "start") return startCard(q);
   const c = document.createElement("div"); c.className = "qcard" + (q.answer ? " qdone" : ""); c.dataset.qid = q.id;
   const A = q.answer || {}; let sel = A.choice ?? null, conf = A.confidence ?? null;
-  const head = q.kind === "code" ? "💻 Coding question" : (ROLE[q.role] || "Question");
-  let html = `<div class="qhead">${head}</div>${q.about ? `<div class="qabout md">${renderMd(q.about)}</div>` : ""}<div class="qprompt md">${renderMd(q.prompt)}</div>`;
+  const head = q.in_text ? "Your answer" : q.kind === "code" ? "💻 Coding question" : (ROLE[q.role] || "Question");
+  let html = `<div class="qhead">${head}</div>${q.about ? `<div class="qabout md">${renderMd(q.about)}</div>` : ""}${q.in_text ? "" : `<div class="qprompt md">${renderMd(q.prompt)}</div>`}`;
   if (q.kind === "choice") html += `<div class="qopts">${q.options.map(o => `<button class="qopt" data-id="${esc(o.id)}"><b>${esc(o.id)}</b><span class="md">${renderMd(o.text).replace(/^<p>|<\/p>\s*$/g, "")}</span></button>`).join("")}</div>`;
   if (q.kind === "free") html += `<div class="qlabel"><span></span><button class="iconbtn eqmini" data-for="qtext" title="Insert an equation (Ctrl+M)">∑</button></div><textarea class="qtext" rows="3" placeholder="Your answer… (∑ or Ctrl+M for equations)">${esc(A.text || "")}</textarea>`;
   if (q.kind === "number") html += `<div style="display:flex;gap:8px;align-items:center"><input type="text" inputmode="decimal" class="qnum" placeholder="number" value="${esc(A.number ?? "")}" style="max-width:220px"><span class="muted">${esc(q.unit || "")}</span></div>`;
@@ -2889,11 +2922,13 @@ function demoCard(d){
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let dictLang = localStorage.getItem("uh_dict_lang") || (UI.he ? "he-IL" : "en-US");
 function attachDictation(btn, target){
-  if (!SR){ btn.hidden = true; return; }
+  if (!SR && !navigator.mediaDevices){ btn.hidden = true; return; }
   let rec = null;
   btn.onclick = e => {
     e.preventDefault();
     if (rec){ rec.stop(); return; }
+    if (window.Talk && Talk.dictate(btn, target, dictLang.slice(0, 2))) return;  // the local voice, when it's set up
+    if (!SR) return toast("Set up 🎧 Talk first: dictation in this browser uses it.");
     rec = new SR(); rec.lang = dictLang; rec.continuous = true; rec.interimResults = true;
     const base = target.value ? target.value.replace(/\s*$/, " ") : "";
     let finalText = "";
@@ -2907,7 +2942,7 @@ function attachDictation(btn, target){
 }
 attachDictation($("#micBtn"), $("#input"));
 $("#langBtn").textContent = dictLang.startsWith("he") ? "HE" : "EN";
-if (!SR) $("#langBtn").hidden = true;
+if (!SR && !navigator.mediaDevices) $("#langBtn").hidden = true;
 $("#langBtn").onclick = () => { dictLang = dictLang.startsWith("he") ? "en-US" : "he-IL"; localStorage.setItem("uh_dict_lang", dictLang); $("#langBtn").textContent = dictLang.startsWith("he") ? "HE" : "EN"; };
 
 /* ---------------- side questions ---------------- */
@@ -2924,18 +2959,23 @@ async function askSide(q){
   const d = await r.json(); if (r.ok) renderSide(d.side); else $("#sideList").lastElementChild.querySelector(".sa").textContent = "⚠ " + (d.detail || "failed");
 }
 $("#sideBtn").onclick = () => { document.body.classList.toggle("sideopen"); renderSide((state.st || {}).side); $("#sideInput").focus(); };
+$("#pgClose").onclick = closePage;
+$("#pgPrev").onclick = () => openPage(PG.at.f, PG.at.n - 1); $("#pgNext").onclick = () => openPage(PG.at.f, PG.at.n + 1);
+$("#pgQuiz").onclick = () => { if (state.busy) return toast("The tutor is still answering. Try again in a moment."); const { f, n } = PG.at; closePage(); send(`Quiz me from memory on ${f.name} p.${n}. One question at a time, and don't show me what it says before I try.`); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && PG.at && !document.querySelector("dialog[open]") && !document.body.classList.contains("lib")) closePage(); });
 $("#sideClose").onclick = () => document.body.classList.remove("sideopen");
 $("#sideSend").onclick = () => { const v = $("#sideInput").value.trim(); $("#sideInput").value = ""; askSide(v); };
 $("#sideInput").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("#sideSend").click(); } });
 document.addEventListener("mouseup", e => {   // select text in the lesson -> ask aside about it
-  const b = $("#askAside"), bh = $("#branchHere"); if (e.target === b || e.target === bh || $("#branchPanel").contains(e.target)) return;
+  const b = $("#askAside"), bh = $("#branchHere"), sy = $("#sayIt"); if (e.target === b || e.target === bh || e.target === sy || $("#branchPanel").contains(e.target)) return;
   const sel = window.getSelection(), t = sel && sel.toString().trim();
   if (t && t.length > 2 && t.length < 400 && $("#thread").contains(sel.anchorNode)){
     const r = sel.getRangeAt(0).getBoundingClientRect(); b.style.display = "block"; b.style.left = (r.left + window.scrollX) + "px"; b.style.top = (r.bottom + window.scrollY + 6) + "px";
-    b.onclick = () => { b.style.display = "none"; bh.style.display = "none"; askSide(UI.say(`About "${t}": explain briefly.`)); };
+    b.onclick = () => { b.style.display = "none"; bh.style.display = "none"; sy.style.display = "none"; askSide(UI.say(`About "${t}": explain briefly.`)); };
     bh.style.display = "block"; bh.style.left = (r.left + window.scrollX + b.offsetWidth + 6) + "px"; bh.style.top = b.style.top;
-    bh.onclick = () => { b.style.display = "none"; bh.style.display = "none"; openBranchPanel(t); };
-  } else { b.style.display = "none"; bh.style.display = "none"; }
+    bh.onclick = () => { b.style.display = "none"; bh.style.display = "none"; sy.style.display = "none"; openBranchPanel(t); };
+    sy.style.display = "block"; sy.style.left = (r.left + window.scrollX + b.offsetWidth + bh.offsetWidth + 12) + "px"; sy.style.top = b.style.top; sy.onclick = () => Talk.sayText(t);
+  } else { b.style.display = "none"; bh.style.display = "none"; sy.style.display = "none"; }
 });
 
 /* ---------------- branches ---------------- */
@@ -3364,7 +3404,7 @@ $("#agentSave").onclick = async () => {
 /* ---------------- boot ---------------- */
 (async () => {
   await loadSkills();
-  const saved = localStorage.getItem("uh_sid");
+  const saved = chatInAddress() || localStorage.getItem("uh_sid");
   if (saved){ const r = await fetch(`/api/sessions/${saved}`); if (r.ok){ return openSession(saved); } }
   const list = await (await fetch("/api/sessions")).json();
   const open = list.find(s => !s.ended);
@@ -3372,6 +3412,8 @@ $("#agentSave").onclick = async () => {
 })();
 </script>
 <script src="/library.js"></script>
+<script src="/hubmap.js"></script>
+<script src="/voice.js"></script>
 <script src="/setup.js"></script>
 </body>
 </html>

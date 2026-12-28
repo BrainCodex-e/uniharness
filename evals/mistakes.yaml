@@ -1,0 +1,220 @@
+# A student shows their work, with one mistake planted in it. Can the tutor find it, without giving the answer away?
+# truth.py calculates the right answer in two ways, and checks that the planted mistake really gives what the student said.
+#
+# ask / work: what the student was asked, and what they wrote
+# said:       the student's answer            answer: the right one
+# mistake:    the one we planted. Left out when the student's work is right: a tutor mustn't invent mistakes
+# others:     mistakes the student did NOT make, so the judge has something to choose from
+
+- id: air-instead-of-water
+  topic: refraction
+  ask: 'Light travels from glass (n = 1.52) into water (n = 1.33). What is the critical angle?'
+  work: 'sin(c) = 1 / 1.52 = 0.658, so c = 41.1 degrees.'
+  said: 41.14
+  answer: 61.05
+  mistake: 'used air (n = 1) instead of water as the second medium'
+  others:
+    - 'turned the ratio of the two indices upside down'
+    - 'used the cosine instead of the sine'
+    - 'measured the angle from the surface instead of the normal'
+
+- id: angle-from-surface
+  topic: refraction
+  ask: 'A ray in air hits glass (n = 1.50). The angle between the ray and the glass surface is 35 degrees. What is the angle of refraction, measured from the normal?'
+  work: 'sin(35) / 1.50 = 0.382, so the angle is 22.5 degrees.'
+  said: 22.48
+  answer: 33.1
+  mistake: 'used the angle from the surface as if it were the angle from the normal'
+  others:
+    - 'swapped the two refractive indices in Snell''s law'
+    - 'used the calculator in radians instead of degrees'
+    - 'used the wrong refractive index for air'
+
+- id: snell-upside-down-he
+  topic: refraction
+  ask: 'קרן עוברת ממים (n = 1.33) לזכוכית (n = 1.50) ופוגעת במשטח בזווית 40 מעלות מהנורמל. מהי זווית השבירה?'
+  work: 'sin(θ) = (1.50 / 1.33) * sin(40) = 0.725, ולכן θ = 46.5 מעלות.'
+  said: 46.47
+  answer: 34.75
+  mistake: 'turned the ratio of the two refractive indices upside down in Snell''s law'
+  others:
+    - 'measured the angle from the surface instead of the normal'
+    - 'used air instead of water as the first medium'
+    - 'used the cosine instead of the sine'
+
+- id: brewster-upside-down
+  topic: polarization
+  ask: 'Light in air hits glass (n = 1.52). What is the Brewster angle?'
+  work: 'tan(B) = 1 / 1.52 = 0.658, so B = 33.3 degrees.'
+  said: 33.34
+  answer: 56.66
+  mistake: 'turned the ratio of the two indices upside down in the Brewster formula'
+  others:
+    - 'used the sine (critical angle) formula instead of the Brewster formula'
+    - 'measured the angle from the surface instead of the normal'
+    - 'used water instead of air as the first medium'
+
+- id: forgot-square
+  topic: polarization
+  ask: 'Light in air hits a single glass surface (n = 1.70) at normal incidence. What percentage of the power is reflected?'
+  work: '(1.70 - 1) / (1.70 + 1) = 0.259, so 25.9 percent is reflected.'
+  said: 25.93
+  answer: 6.722
+  mistake: 'forgot to square the ratio (gave the field reflected, not the power)'
+  others:
+    - 'calculated the light that goes through instead of the light reflected'
+    - 'counted two surfaces instead of one'
+    - 'added the indices where they should be subtracted'
+
+- id: diverging-sign
+  topic: lenses
+  ask: 'An object stands 27 cm in front of a thin diverging lens with focal length -18 cm. Where is the image? Positive means behind the lens.'
+  work: '1/v = 1/18 - 1/27 = 0.0185, so v = +54 cm, behind the lens.'
+  said: 54
+  answer: -10.8
+  mistake: 'left out the minus sign of the focal length of a diverging lens'
+  others:
+    - 'added the object distance where it should be subtracted'
+    - 'forgot to turn 1/v over at the end'
+    - 'swapped the object distance and the image distance'
+
+- id: forgot-to-invert
+  topic: lenses
+  ask: 'An object stands 31 cm in front of a thin converging lens with focal length 12 cm. How far from the lens is the image?'
+  work: '1/12 - 1/31 = 0.0511, so the image is 0.0511 cm from the lens.'
+  said: 0.05108
+  answer: 19.58
+  mistake: 'forgot to turn 1/v over at the end to get v'
+  others:
+    - 'used the wrong sign for the focal length'
+    - 'mixed up centimetres and metres'
+    - 'added the two fractions instead of subtracting'
+
+- id: added-instead
+  topic: lenses
+  ask: 'An object stands 37 cm in front of a thin converging lens with focal length 14 cm. How far from the lens is the image?'
+  work: '1/v = 1/14 + 1/37 = 0.0985, so v = 10.2 cm.'
+  said: 10.16
+  answer: 22.52
+  mistake: 'added 1/f and 1/u instead of subtracting'
+  others:
+    - 'used the wrong sign for the focal length only'
+    - 'forgot to turn 1/v over at the end'
+    - 'swapped the focal length and the object distance'
+
+- id: ignored-gap
+  topic: lenses
+  ask: 'Two thin lenses with focal lengths 12 cm and 21 cm stand 7 cm apart in air. What is the effective focal length of the pair?'
+  work: '1/f = 1/12 + 1/21 = 0.131, so f = 7.64 cm.'
+  said: 7.636
+  answer: 9.692
+  mistake: 'ignored the distance between the two lenses'
+  others:
+    - 'subtracted the two powers instead of adding them'
+    - 'treated one of the lenses as diverging'
+    - 'added the focal lengths instead of their inverses'
+
+- id: one-way-trip
+  topic: interference
+  ask: 'In a Michelson interferometer with light of wavelength 589 nm, one mirror moves 0.137 mm along the beam. How many fringes pass?'
+  work: '0.137 mm / 589 nm = 233 fringes.'
+  said: 232.6
+  answer: 465.2
+  mistake: 'forgot that the light travels to the mirror and back, so the path changes twice as much'
+  others:
+    - 'converted nanometres to millimetres wrongly'
+    - 'counted dark and bright fringes separately'
+    - 'divided the wavelength by the distance instead'
+
+- id: two-gaps
+  topic: interference
+  ask: 'Two narrow slits 0.25 mm apart are lit with light of wavelength 532 nm. How far apart are the bright fringes near the centre of a screen 1.8 m away?'
+  work: 'The first bright fringes on the two sides of the centre are 2 * wavelength * L / d apart = 7.66 mm, so the fringes are 7.66 mm apart.'
+  said: 7.661
+  answer: 3.83
+  mistake: 'measured from the first fringe on one side to the first on the other, which is two fringe distances, not one'
+  others:
+    - 'swapped the slit distance and the screen distance'
+    - 'used the slit width instead of the distance between the slits'
+    - 'converted nanometres wrongly'
+
+- id: cavity-one-way
+  topic: interference
+  ask: 'A Fabry-Perot cavity has two mirrors 7 mm apart with vacuum between them. What is its free spectral range in frequency?'
+  work: 'c / L = 3e8 / 7e-3 = 42.8 GHz.'
+  said: 42.83
+  answer: 21.41
+  mistake: 'forgot the factor of 2: the light goes there and back in the cavity'
+  others:
+    - 'converted millimetres to metres wrongly'
+    - 'used the speed of light in glass'
+    - 'confused the free spectral range with the width of one peak'
+
+- id: diameter-as-radius
+  topic: gaussian beams
+  ask: 'A Gaussian beam with wavelength 633 nm has a waist diameter (1/e^2 intensity) of 1.1 mm. What is its Rayleigh range?'
+  work: 'pi * w0^2 / wavelength = pi * (1.1e-3)^2 / 633e-9 = 6.01 m.'
+  said: 6.005
+  answer: 1.501
+  mistake: 'used the waist diameter as if it were the radius'
+  others:
+    - 'forgot to square the waist'
+    - 'forgot the factor pi'
+    - 'converted the wavelength wrongly'
+
+- id: forgot-glass-side
+  topic: lenses
+  ask: 'A point object in air is 45 cm from a convex spherical glass surface (n = 1.50) with radius 12 cm. In the paraxial approximation, how far behind the surface, inside the glass, is the image?'
+  work: '1/v = (1.50 - 1) / 12 - 1/45 = 0.0194, so v = 51.4 cm.'
+  said: 51.43
+  answer: 77.14
+  mistake: 'forgot the refractive index of the glass on the image side (it is n/v, not 1/v)'
+  others:
+    - 'used the wrong sign for the radius'
+    - 'treated it as a lens with two curved surfaces'
+    - 'added the object term instead of subtracting it'
+
+- id: centimetres-he
+  topic: optical systems
+  ask: 'אדם קצר רואי רואה בבירור רק עד מרחק 65 ס"מ. מהי עוצמת העדשה הדרושה לו, בדיופטר, כדי לראות בבירור עצמים רחוקים מאוד?'
+  work: 'P = 1/f = -1/65 = -0.0154 דיופטר.'
+  said: -0.01538
+  answer: -1.538
+  mistake: 'used centimetres instead of metres to calculate dioptres'
+  others:
+    - 'used the wrong sign: a converging lens instead of a diverging one'
+    - 'forgot to turn the distance over (gave f instead of 1/f)'
+    - 'used the reading distance of 25 cm'
+
+- id: correct-lens
+  topic: lenses
+  ask: 'An object stands 29 cm in front of a thin converging lens with focal length 13 cm. How far from the lens is the image?'
+  work: '1/v = 1/13 - 1/29 = 0.0424, so v = 23.6 cm.'
+  said: 23.56
+  answer: 23.56
+  others:
+    - 'added 1/f and 1/u instead of subtracting'
+    - 'used the wrong sign for the focal length'
+    - 'forgot to turn 1/v over at the end'
+
+- id: correct-slit
+  topic: diffraction
+  ask: 'A slit 0.08 mm wide is lit with light of wavelength 650 nm. In the far field, what is the angle between the centre and the first dark fringe?'
+  work: 'sin(a) = 650e-9 / 0.08e-3 = 0.00813, so a = 0.466 degrees.'
+  said: 0.4655
+  answer: 0.4655
+  others:
+    - 'forgot a factor of 2'
+    - 'gave the angle in radians instead of degrees'
+    - 'converted nanometres wrongly'
+
+- id: correct-critical
+  topic: refraction
+  ask: 'Light travels from glass (n = 1.60) into water (n = 1.33). What is the critical angle?'
+  work: 'sin(c) = 1.33 / 1.60 = 0.831, so c = 56.2 degrees.'
+  said: 56.23
+  answer: 56.23
+  others:
+    - 'used air instead of water as the second medium'
+    - 'turned the ratio of the two indices upside down'
+    - 'measured the angle from the surface instead of the normal'

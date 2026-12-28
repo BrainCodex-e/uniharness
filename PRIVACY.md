@@ -16,10 +16,12 @@ You sign in to Claude, ChatGPT or Google Gemini with the provider's own tool, wh
 |---|---|---|
 | The AI you connect | Your messages, your learning profile, and the parts of your files and memory it needs to answer | When you chat, and when UniHarness works in the background, for example to update memory |
 | Web search and web pages | The search words, or the address of the page | When the tutor looks something up. You can turn this off in the 🤖 agent settings |
-| Your browser's speech service | Your voice, if your browser handles speech online (Chrome does) | Only when you use the microphone button |
+| Your browser's speech service | Your voice, if your browser handles speech online (Chrome does) | Only when you use the 🎤 button before 🎧 Talk is set up for that language |
 | Moodle, Telegram | What's needed to sync your courses, or to send and answer your messages | Only if you connect them |
-| Hugging Face | A request to download the search model | Only if you turn on search by meaning |
+| Hugging Face, GitHub | A request to download the search model or the voice models | Only if you turn on search by meaning, or press Download in 🎧 Talk |
 | Google Drive | Your backups | Only if you connect it (see below) |
+
+With 🎧 Talk, listening and speaking happen on your computer. The sound isn't sent anywhere or saved. The words you said are then treated like a typed message, so they go to the AI you connected.
 
 Each service handles what it receives under its own privacy policy.
 

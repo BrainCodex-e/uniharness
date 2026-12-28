@@ -1,0 +1,151 @@
+# 20 optics questions from the syllabus. truth.py calculates every answer in two ways, without AI.
+# Add your own below: from a solved exercise, a textbook, or something you can calculate.
+#
+# id:      a short name, used in the results
+# ask:     the question
+# answer:  the right answer. A number, or words
+# unit:    for numbers: the unit the answer must be in (the program asks the model for it)
+# within:  for numbers: how far off still counts as right. 0.01 means 1% (the default)
+# accept:  for words: other wordings that are also right
+# topic:   so you can see which topics are weak
+# why:     how you know the answer is right. The model never sees this
+#
+# A good set mixes: easy ones, hard ones, traps (a sign, a swapped medium), a few in Hebrew,
+# and a few where the right answer is "it can't happen".
+
+- id: critical-glass-water
+  topic: refraction
+  ask: Light travels from glass (n = 1.50) into water (n = 1.33). What is the critical angle?
+  answer: 62.46
+  unit: degrees
+  why: 'arcsin(1.33 / 1.50). The trap is using air (n = 1), which gives 41.8.'
+
+- id: no-tir-into-denser
+  topic: refraction
+  ask: Light travels from air (n = 1.00) into glass (n = 1.50). Can total internal reflection happen at this surface? Answer yes or no.
+  answer: "no"
+  why: 'It only happens going into a medium with a smaller n.'
+
+- id: tir-glass-air-he
+  topic: refraction
+  ask: 'קרן אור נעה בתוך זכוכית (n = 1.50) ופוגעת במשטח המפריד בינה לבין אוויר בזווית 50 מעלות מהנורמל. האם מתרחשת החזרה גמורה (total internal reflection)? יש לענות כן או לא.'
+  answer: "yes"
+  accept: ["כן"]
+  why: 'The critical angle is 41.8 degrees, and 50 is larger.'
+
+- id: snell-water-he
+  topic: refraction
+  ask: 'קרן אור עוברת מאוויר (n = 1.00) למים (n = 1.33) ופוגעת במשטח בזווית 45 מעלות מהנורמל. מהי זווית השבירה, ביחס לנורמל?'
+  answer: 32.12
+  unit: degrees
+  why: 'arcsin(sin 45 / 1.33).'
+
+- id: brewster
+  topic: polarization
+  ask: Light in air (n = 1.00) hits glass (n = 1.50). At which angle of incidence, measured from the normal, is no p-polarized light reflected?
+  answer: 56.31
+  unit: degrees
+  why: 'Brewster: arctan(1.5).'
+
+- id: reflect-straight
+  topic: polarization
+  ask: Light in air (n = 1.00) hits a single glass surface (n = 1.50) at normal incidence. What percentage of the power is reflected?
+  answer: 4
+  unit: percent
+  why: '((1.5 - 1) / (1.5 + 1))^2 = 0.04. The trap is forgetting the square, which gives 20.'
+
+- id: lens-image
+  topic: lenses
+  ask: An object stands 30 cm in front of a thin converging lens with focal length 10 cm. How far from the lens is the image?
+  answer: 15
+  unit: cm
+  why: '1/v = 1/10 - 1/30.'
+
+- id: lens-diverging
+  topic: lenses
+  ask: An object stands 30 cm in front of a thin diverging lens with focal length -20 cm. Where is the image? Count positions behind the lens as positive, and on the object's side as negative.
+  answer: -12
+  unit: cm
+  why: '1/v = -1/20 - 1/30. The trap is the sign.'
+
+- id: lens-magnification
+  topic: lenses
+  ask: An object stands 15 cm in front of a thin converging lens with focal length 10 cm. What is the lateral magnification? Use a negative sign if the image is inverted.
+  answer: -2
+  unit: none
+  why: 'v = 30, so m = -30 / 15.'
+
+- id: lens-inside-focus
+  topic: lenses
+  ask: An object stands 5 cm in front of a thin converging lens with focal length 10 cm. Is the image real or virtual?
+  answer: "virtual"
+  why: 'The object is inside the focal length: this is a magnifying glass.'
+
+- id: two-lenses
+  topic: lenses
+  ask: Two thin lenses with focal lengths 10 cm and 20 cm stand 5 cm apart in air. What is the effective focal length of the pair?
+  answer: 8
+  unit: cm
+  why: '1/f = 1/10 + 1/20 - 5/(10*20). The trap is ignoring the distance, which gives 6.67.'
+
+- id: curved-surface
+  topic: lenses
+  ask: A point object in air (n = 1.00) is 40 cm from a convex spherical glass surface (n = 1.50) with radius of curvature 10 cm. In the paraxial approximation, how far behind the surface, inside the glass, is the image?
+  answer: 60
+  unit: cm
+  why: '1.5/v = (1.5 - 1)/10 - 1/40. The trap is treating it as a lens.'
+
+- id: glasses-he
+  topic: optical systems
+  ask: 'אדם קצר רואי רואה בבירור רק עד מרחק 50 ס"מ. מהי עוצמת עדשת המשקפיים הדרושה לו כדי לראות בבירור עצמים רחוקים מאוד? יש להזניח את המרחק בין העדשה לעין ולכלול סימן.'
+  answer: -2
+  unit: diopters
+  why: 'The lens must make far things seem to be 50 cm away: f = -0.5 m.'
+
+- id: michelson
+  topic: interference
+  ask: In a Michelson interferometer with light of wavelength 500 nm, one mirror moves 0.1 mm along the beam. How many fringes pass?
+  answer: 400
+  unit: none
+  why: '2 * 0.1 mm / 500 nm. The trap is forgetting that the light goes there and back, which gives 200.'
+
+- id: two-slits
+  topic: interference
+  ask: Two narrow slits 0.2 mm apart are lit with light of wavelength 600 nm. What is the distance between neighbouring bright fringes near the centre of a screen 1.5 m away?
+  answer: 4.5
+  unit: mm
+  why: 'wavelength * L / d.'
+
+- id: fabry-perot
+  topic: interference
+  ask: A Fabry-Perot cavity has two mirrors 5 mm apart with vacuum between them. What is its free spectral range in frequency?
+  answer: 29.98
+  unit: GHz
+  why: 'c / 2L. The trap is c / L.'
+
+- id: single-slit
+  topic: diffraction
+  ask: A slit 0.1 mm wide is lit with light of wavelength 500 nm. In the far field, what is the angle between the centre and the first dark fringe?
+  answer: 0.2865
+  unit: degrees
+  why: 'arcsin(wavelength / width).'
+
+- id: rayleigh-range
+  topic: gaussian beams
+  ask: A Gaussian beam with wavelength 633 nm has a waist radius (1/e^2 intensity) of 0.5 mm. What is its Rayleigh range?
+  answer: 1.241
+  unit: m
+  why: 'pi * w0^2 / wavelength. The trap is using the diameter.'
+
+- id: beam-spread
+  topic: gaussian beams
+  ask: A Gaussian beam with wavelength 1064 nm has a waist radius (1/e^2 intensity) of 20 micrometres. What is its far-field half-angle divergence?
+  answer: 16.93
+  unit: milliradians
+  why: 'wavelength / (pi * w0).'
+
+- id: resonator
+  topic: periodic systems
+  ask: An optical resonator has two concave mirrors, each with radius of curvature 1 m, placed 2.5 m apart. Is it stable? Answer yes or no.
+  answer: "no"
+  why: 'g1 * g2 = (1 - 2.5)^2 = 2.25, which is more than 1.'

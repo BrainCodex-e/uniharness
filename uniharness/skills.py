@@ -28,7 +28,10 @@ class Skill:
     body: str
     source: str  # "builtin" or "user"
     path: Path
-    probe: bool = False  # start by measuring what the learner knows
+    probe: str = ""  # a learning mode: it starts by measuring what the learner knows, then draws a map. "always": its command starts a
+    #                  new topic every time; "once": it shapes how a lesson is taught, so it joins one that already has a map
+    task: bool = False  # works on a given piece of work (homework, an exam, slides…): no check, whatever else is chosen
+    helper: bool = False  # helps while another mode (or a plain lesson) leads; never leads itself
     blurb: str = ""  # one short line: what this mode changes (shown under the mode button)
 
     @property
@@ -62,7 +65,9 @@ def parse_skill(path: Path, source: str) -> Skill | None:
         body=body.strip(),
         source=source,
         path=path,
-        probe=str(meta.get("probe", "")).lower() in ("true", "yes", "1"),
+        probe={"true": "always", "yes": "always", "1": "always", "always": "always", "once": "once"}.get(str(meta.get("probe", "")).lower(), ""),
+        task=str(meta.get("task", "")).lower() in ("true", "yes", "1"),
+        helper=str(meta.get("helper", "")).lower() in ("true", "yes", "1"),
         blurb=str(meta.get("blurb") or "").strip() or _first_clause(str(meta.get("description") or "")),
     )
 

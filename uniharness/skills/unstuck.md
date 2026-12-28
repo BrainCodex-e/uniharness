@@ -1,6 +1,7 @@
 ---
 name: unstuck
 command: stuck
+task: true
 description: Stuck on a homework problem? Socratic hints that get you moving without doing it for you.
 blurb: "Hints for your homework, never the full answer"
 ---

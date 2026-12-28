@@ -1,6 +1,7 @@
 ---
 name: quick
 command: quick
+task: true
 description: A 10-minute micro-session for low-energy days: due reviews plus a few quick wins. Easiest way to just start.
 blurb: "10 easy minutes: due reviews and a few quick wins"
 ---

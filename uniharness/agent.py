@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import threading
 import time
 import traceback
@@ -21,7 +22,7 @@ from typing import Any, Iterator
 
 from .brain import Brain, extract_session, uncovered_session_text
 from .memory import memory_for
-from .coach import next_move
+from .coach import next_move, picture_due, picture_move
 from .career import describe as describe_career
 from .plan import describe as describe_plan
 from .plan import progress as plan_progress
@@ -83,6 +84,30 @@ def well_formed(msgs: list[dict]) -> list[dict]:
     while out and out[0]["role"] != "user":
         out.pop(0)
     return out
+
+
+# Plainly asking to be taught something: the lesson opens with the check, without waiting for the tutor to think of it.
+WANTS_TO_LEARN = re.compile(r"\bteach me\b|\b(want|need|like|help me|have) to (learn|study|understand)\b|\bhelp me (learn|study|understand)\b|\bfrom scratch\b"
+                            r"|למד(י)? אותי|(רוצה|צריך|צריכה|חייב|חייבת) (ללמוד|להבין)|לי ללמוד|מאפס", re.I)
+
+
+# Offers and small talk don't need an answer box ("Want to go on?").
+_OFFER = re.compile(r"^(do you |would you |if you )?(want|like|prefer|shall|should (we|i)|ready|may i|can i|ok(ay)?\b|does (that|this) (look|sound|make)|sound good|anything else)"
+                    r"|^(רוצה|להמשיך|נמשיך|מוכן|מוכנה|זה בסדר|שנמשיך|יש עוד)", re.I)
+
+
+def voice_name(lang: str) -> str:
+    return {"en": "English", "es": "Spanish", "he": "Hebrew"}.get(lang, lang)
+
+
+def asked_in_text(text: str) -> str:
+    """The question a reply ends on, or '' when it doesn't end on one worth a box."""
+    parts = [p.strip() for p in text.strip().split("\n\n") if p.strip()]
+    last = parts[-1] if parts else ""
+    plain = re.sub(r"[*_`#>]", "", last).strip().rstrip("\"'”)")
+    if not plain.endswith(("?", "？")) or len(plain) < 12:
+        return ""
+    return "" if _OFFER.search(re.split(r"(?<=[.!?:])\s+", plain)[-1]) else last
 
 
 class Agent:
@@ -218,8 +243,12 @@ class Agent:
             dyn.append(
                 "# PHASE: PROBE\nYou are measuring, not teaching the topic yet. Follow the probe doctrine: start card first (begin_probe), then one question at a "
                 "time, each with a short explanation above it and clear feedback after it. "
-                "Finish with probe_done when you know where to start."
+                "Finish with probe_done when you know where to start (after at least two questions), then draw the map. This comes first in every "
+                "lesson, whatever the mode: a mode below decides how you teach, and waits until they've approved the map. If they'd rather skip it, "
+                "say in one line that it's how the plan gets made, and keep it to two questions."
             )
+        elif s.phase == "teach" and s.is_lesson(skills) and skills.get(s.skill) and skills[s.skill].probe != "always":
+            dyn.append("# HOW THE MODE FITS THE LESSON\nThe map leads: follow it node by node. The mode below decides how you teach each step.")
         from .branches import branch_prompt
 
         if s.parent:
@@ -290,6 +319,16 @@ class Agent:
         query = " ".join(filter(None, [self._last_user_text(), plan.get("goal", ""), cur.get("title"), (s.assessment or {}).get("goal", "")]))
         if query.strip() and (ctx := self.memory.context_for(query, s.course, step=[cur.get("concept") or ""])):
             out[self.MEMORY] = ctx
+        if s.talking == "stopped":
+            out["Talking out loud"] = "They're back to typing: write as usual."
+        elif s.talking:
+            out["Talking out loud"] = (
+                "They are speaking to you, and your reply is read out loud. Talk: short sentences, at most about 80 words, one idea, then one question. No "
+                "headings, lists, tables or symbols; formulas in words, with the written form on a card or picture if it matters. Cards and pictures still show, "
+                "and question cards are read out for them. Their words come from speech recognition, so read past odd spellings and near-miss words; if it "
+                f"makes no sense, ask them to say it again. They're speaking {voice_name(s.talking)}.")
+        if pic := picture_move(s):
+            out["Suggested next move for the picture"] = pic
         if move := next_move(s, self.learner):
             out["Suggested next move (worked out from their answers; what they ask for comes first)"] = move
         return out
@@ -418,10 +457,14 @@ class Agent:
         if cmd in ("done", "end", "bye"):
             return "I'm done for now. Please wrap up: save where we stopped (end_session) and tell me in two lines what we did and what's next.", []
         sk = find_by_command(skills, cmd)
+        if sk and sk.helper:
+            s.add_helper(sk.name)
+            if not rest:
+                return None, say(f"**{sk.name}** is on: it helps while you learn. `/{sk.command} <idea>` uses it right away.")
+            return f"[Use {sk.name} for this now, then carry on where we were] {rest}", [self._state_event()]
         if sk:
             s.lead_with(sk.name)
-            if sk.probe:
-                s.phase, s.assessment, s.start_card = "probe", None, None
+            s.check_first(skills, new_topic=sk.probe == "always")
             if s.title == "New session":
                 label = rest
                 if rest.startswith(("moodle-", "hw-")):  # a deadline / homework id: title it by its name
@@ -435,15 +478,17 @@ class Agent:
         return None, say(f"Unknown command `/{cmd}`. Type `/help`.")
 
     # -------------------------------------------------------------------- loop
-    def send(self, text: str, attachments: list[dict] | None = None, answer: dict | None = None) -> Iterator[Event]:
-        """Process one user message. Yields events:
+    def send(self, text: str, attachments: list[dict] | None = None, answer: dict | None = None, voice: str = "") -> Iterator[Event]:
+        """Process one user message (voice: the language it was spoken in, when they're talking instead of typing). Yields events:
         text {text} · tool_start {id,name,label,secret} · tool_end {id,ok,summary,images,secret}
         thinking {text: delta} · thinking_done {secs} (only with the show_thinking setting on)
         state {...} · error {message} · done {}
         """
         closed = False
         self._turn_began = time.time()
+        self.session.settle_modes(self.skills())  # chats from before helpers existed
         self.session.touch_focus()
+        self.session.talking = voice or ("stopped" if self.session.talking not in ("", "stopped") else "")
         try:
             yield from self._send(text, attachments or [], answer)
         except GeneratorExit:  # the browser went away mid-reply: still save, just don't talk to it
@@ -525,13 +570,9 @@ class Agent:
             raise ValueError(f"No such mode: {', '.join(unknown)}")
         if len(names) > self.MAX_SKILLS:
             raise ValueError(f"At most {self.MAX_SKILLS} modes at a time.")
-        lead, s.extras = (names[0] if names else None), names[1:]
-        if lead != s.skill:
-            s.skill = lead
-            if lead and known[lead].probe:
-                s.phase, s.assessment, s.start_card = "probe", None, None
-            elif s.phase == "probe":
-                s.phase = None
+        s.skill, s.extras = (names[0] if names else None), names[1:]
+        s.settle_modes(known)
+        s.check_first(known)
 
     def _lesson_in_brain(self, s: Session) -> bool:
         """A branch counts its lesson's messages as read, but it's the lesson that reads them. Has it?"""
@@ -607,8 +648,10 @@ class Agent:
                 out["brain"] = len(r.get("created", []))
         except Exception:
             traceback.print_exc()
-        text = self._transcript_text(s.messages[s.wrapped_upto:upto])
-        if len(text) > 300 and hasattr(self.brain_llm, "structured"):
+        # memory takes only what's new, but the summary is of the whole chat: it replaces this chat's earlier summary,
+        # so a chat wrapped twice (you came back after 20 quiet minutes) still keeps its start in your records
+        text = self._transcript_text(s.messages[:upto])
+        if len(text) > 300 and self._transcript_text(s.messages[s.wrapped_upto:upto]).strip() and hasattr(self.brain_llm, "structured"):
             try:
                 w = self.brain_llm.structured("Summarise a tutoring session for the learner's own records, briefly and concretely.",
                                               text[-24000:], self.WRAP_SCHEMA)
@@ -670,8 +713,6 @@ class Agent:
             blocks, verdict = answer_message(q, answer, runner=lambda code, tests: run_code(code, tests, self.cfg, s.id))
             q["answer"] = {k: v for k, v in answer.items() if k != "qid"}
             q["verdict"] = verdict
-            if q["kind"] == "start" and answer.get("way") == "teach":  # straight to the plan
-                s.phase, s.assessment = "teach", {"goal": q.get("goal"), "strands": [], "start_from": "the basics (they chose no opening questions)"}
             if self.exam_active():  # exam rules: collect silently, no feedback, no tutor turn
                 q["answered_at"] = time.time()
                 yield {"type": "answered", "qid": q["id"], "verdict": None, "feedback": None, "exam": True}
@@ -698,6 +739,8 @@ class Agent:
             from .tools import groups as G
 
             self.load_groups(G.triggered(text))
+            if not s.skill and not s.parent and not s.mapped() and not self.exam_active() and WANTS_TO_LEARN.search(text):
+                s.check_first(self.skills(), new_topic=True)
         s.messages.append({"role": "user", "content": content})
         if s.title == "New session" and text:
             s.title = text[:60] + ("…" if len(text) > 60 else "")
@@ -719,8 +762,33 @@ class Agent:
             for i in range(n, len(s.messages)):
                 if s.messages[i]["role"] == "assistant":
                     s.by[str(i)] = who
+        yield from self._box_for_question(n)
         if len(s.messages) > n:
             yield {"type": "by", **who}
+
+    def _box_for_question(self, since: int) -> Iterator[Event]:
+        """The tutor ended on a question in plain text: give it an answer box, like every other question."""
+        s, last = self.session, self.session.messages[-1]
+        if s.skill == "conversation":  # playing a scene in another language: the questions are part of it
+            return
+        if s.channel == "phone" or self.exam_active() or len(s.messages) <= since or last["role"] != "assistant":
+            return
+        if s.plan and not s.plan.get("confirmed"):  # it's asking whether the map is right
+            return
+        if any(q.get("asked", 0) >= self._turn_began for q in s.questions.values()):
+            return
+        text = last["content"] if isinstance(last["content"], str) else "\n\n".join(b["text"] for b in last["content"] if b.get("type") == "text")
+        ask = asked_in_text(text)
+        if not ask:
+            return
+        qid = f"q{len(s.questions) + 1}"
+        q = {"id": qid, "kind": "free", "role": "probe" if s.phase == "probe" and s.start_card else "check", "prompt": ask, "options": [], "unit": "",
+             "node": None, "thinking": False, "confidence": False, "in_text": True}
+        s.questions[qid] = {**q, "answer": None, "asked": time.time()}
+        s.text_questions[str(len(s.messages) - 1)] = qid
+        head = {"id": f"text-{qid}", "name": "ask_question", "label": "Question", "secret": False}
+        yield {"type": "tool_start", **head, "input": None}
+        yield {"type": "tool_end", **head, "ok": True, "summary": "", "images": [], "card": "", "question": q, "demo": None, "circuit": None}
 
     def _reply(self) -> Iterator[Event]:
         s = self.session
@@ -802,7 +870,7 @@ class Agent:
                     "input": None if (tool and tool.secret) else _preview(u["input"]),
                 }
                 r = self._run_tool(tool, u)
-                s.tool_meta[u["id"]] = {"summary": r.summary, "images": r.images, "card": r.card, "question": r.question, "demo": r.demo, "circuit": r.circuit}
+                s.tool_meta[u["id"]] = {"summary": r.summary, "images": r.images, "card": r.card, "question": r.question, "demo": r.demo, "circuit": r.circuit, "audio": r.audio}
                 results.append(
                     {
                         "type": "tool_result",
@@ -821,6 +889,7 @@ class Agent:
                     "question": r.question,
                     "demo": r.demo,
                     "circuit": r.circuit,
+                    "audio": r.audio,
                     "secret": bool(tool and tool.secret),
                 }
                 if r.state_changed:
@@ -861,6 +930,17 @@ class Agent:
     # Each phase has its own job; tools that belong to another phase are refused with a reason (all agents).
     PROBE_BLOCKED = {"plan_init", "plan_focus", "plan_confirm", "plan_mark", "brain_add", "commit_answer", "ask_code", "show_demo", "add_flashcards"}
 
+    TEACHING = {"ask_parsons", "ask_fill", "ask_predict", "show_demo"}
+
+    def _checks_left(self) -> int:
+        """How many more opening questions they must have seen before a plan can be made (two in all)."""
+        s, ids = self.session, list(self.session.questions)
+        if s.start_card not in ids:
+            return 2
+        seen = [q for q in (s.questions[i] for i in ids[ids.index(s.start_card) + 1:])
+                if q.get("role") == "probe" and (q.get("answer") is not None or q["asked"] < self._turn_began)]
+        return max(0, 2 - len(seen))
+
     def _phase_block(self, name: str, args: dict) -> str | None:
         s = self.session
         if s.phase == "probe":
@@ -879,6 +959,28 @@ class Agent:
                     return "Add 'about': 2-3 plain sentences above the question on what it's about and any term they need. Never the answer or a hint."
                 if args.get("correct") not in (None, "") and not str(args.get("explain") or "").strip():
                     return "Add 'explain': why the right answer is right, in 1-3 plain sentences. The card shows it once they've answered."
+            if name == "probe_done" and s.channel != "phone" and (left := self._checks_left()):
+                return (f"Not yet: ask {left} more opening question{'s' if left > 1 else ''} first (begin_probe, then ask_question with role 'probe', one per "
+                        "turn). The plan is built from their answers.")
+        teaching = name in self.TEACHING or (name == "ask_question" and args.get("role") in (None, "predict", "check"))
+        if teaching and (s.assessment or {}).get("map_due"):
+            return "Draw the map first: plan_init from start_from to the goal, then ask them to approve it. Teaching starts after that."
+        # A job's course: its roadmap is built from what they can already do. Once it's saved, later sessions go on from it.
+        if s.skill == "career-path" and (teaching or name in ("career_roadmap", "plan_init")) and s.phase != "probe" and not s.assessment \
+                and not (s.course and self.learner.course(s.course).get("career")):
+            return ("Measure first: nothing shows yet what they can already do. Read the posting, then call begin_probe and ask a few opening questions on "
+                    "its most important skills. The roadmap is built from their answers.")
+        # A map made without their answers, or a demo in a lesson mode, would get round the check. In a plain chat a demo is just a picture.
+        teaching = (teaching and (name != "show_demo" or s.skill)) or name == "plan_init"
+        if teaching and not s.mapped() and not s.plan and not s.parent and not self.exam_active() and (not s.skill or s.is_lesson(self.skills())):
+            return ("This lesson has no check and no map yet, so there's nothing to teach from. Call begin_probe now: they get a short intro, a few "
+                    "questions, and then a map to approve. Only if they asked for a quick quiz on something they already know: use role 'review', or load the practice mode.")
+        if name.startswith("ask_") and (step := picture_due(s)):
+            if s.plan["visits"].get(step, {}).get("last") != "correct":  # a free answer the tutor judged right needs no picture
+                s.pictures.append(step)  # once per step: a pure definition can go on without one
+                return ("They missed this step and they learn from pictures. Before the next question, show it as a quick-size anatomy machine: figure_read "
+                        "examples/dial-indicator/build.mjs, figure_write your own small one, run_node to build it, figure_show. Its control should show exactly "
+                        "what they got wrong (a counting idea can be switches, a rate a flow, a definition a sorting tray). It takes about a minute. Then ask.")
         if s.plan and not s.plan.get("confirmed") and not s.plan.get("completed"):
             if name in ("plan_focus", "ask_code", "show_demo") or (name in ("ask_question", "ask_parsons", "ask_fill", "ask_predict", "ask_solve") and args.get("node")):
                 return "The learner hasn't approved the plan yet. Present the approach, ask them to confirm, and wait (plan_confirm when they agree)."
@@ -1063,10 +1165,15 @@ class Agent:
                                 "card": meta.get("card", ""),
                                 "demo": meta.get("demo"),
                                 "circuit": meta.get("circuit"),
+                                "audio": meta.get("audio"),
                                 "question": self._public_question(meta.get("question")),
                                 "images": meta.get("images", []),
                             }
                         )
+                if (q := s.questions.get(s.text_questions.get(str(idx), ""))) and q.get("in_text"):
+                    item["parts"].append({"kind": "tool", "label": "Question", "name": "ask_question", "ok": True, "secret": False, "input": None,
+                                          "summary": "", "card": "", "demo": None, "circuit": None, "images": [],
+                                          "question": self._public_question({k: v for k, v in q.items() if k not in ("answer", "asked", "verdict")})})
                 # merge consecutive assistant messages (tool loops) into one bubble
                 if out and out[-1]["role"] == "assistant":
                     out[-1]["parts"] += item["parts"]

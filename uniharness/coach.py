@@ -19,12 +19,38 @@ def _short(t: str, n: int = 220) -> str:
     return t if len(t) <= n else t[: n - 1] + "…"
 
 
+def picture_move(session) -> str:
+    """With anatomy on: when a step needs a picture. Telling the tutor once, up front, wasn't enough; it wrote a table instead."""
+    s, plan = session, session.plan
+    if "anatomy" not in s.extras or s.phase == "probe" or not plan or not plan.get("confirmed") or plan.get("completed"):
+        return ""
+    step = P.node(plan, plan["current"]) if plan.get("current") else None
+    if not step or step["id"] in s.pictures:
+        return ""
+    q, last = _just_answered(s), plan["visits"].get(step["id"], {}).get("last")
+    if (q and q.get("role") != "probe" and q.get("verdict") != "correct") or last in ("wrong", "partial"):
+        return (f"They chose anatomy and “{step['title']}” has no picture yet. Unless their answer was right, build one now, before explaining in words: a "
+                "quick-size anatomy machine (figure_read the dial-indicator example, figure_write, run_node, figure_show) whose control shows exactly what "
+                "they got wrong. Then a question card on what it does.")
+    return f"They chose anatomy: if “{step['title']}” has a mechanism (parts that move, fit, block, split or combine), show it as a quick-size anatomy machine."
+
+
+def picture_due(session) -> str | None:
+    """The step they just missed that still has no picture, when anatomy is on."""
+    q = _just_answered(session)
+    if q and q.get("role") != "probe" and q.get("verdict") != "correct" and picture_move(session).startswith("They chose anatomy and"):
+        return session.plan["current"]
+    return None
+
+
 def _just_answered(session) -> dict | None:
-    """The question card the newest message answers, if it answers one."""
-    m = session.messages[-1] if session.messages else None
-    for b in (m["content"] if m and m["role"] == "user" and isinstance(m["content"], list) else []):
-        if b.get("type") == "text" and (hit := ANSWER.match(b["text"])):
-            return session.questions.get(hit.group(1))
+    """The question card the learner's newest message answers, if it answers one. While the tutor is replying, its own steps
+    (and their tool results) come after that message."""
+    for m in reversed(session.messages):
+        blocks = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": str(m["content"])}]
+        texts = [b["text"] for b in blocks if b.get("type") == "text"] if m["role"] == "user" else []
+        if texts:
+            return next((session.questions.get(hit.group(1)) for t in texts if (hit := ANSWER.match(t))), None)
     return None
 
 

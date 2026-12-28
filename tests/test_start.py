@@ -38,7 +38,7 @@ def test_intro_and_menu_come_before_any_question(cfg):
     evs = list(a.send("/teach lenses"))
     assert len(refused(evs)) == 3  # no start card yet; a card without an intro; a question before they chose
     c = card(evs)
-    assert c["kind"] == "start" and c["prompt"] == INTRO and [w["id"] for w in c["ways"]] == ["check", "overview", "teach"]
+    assert c["kind"] == "start" and c["prompt"] == INTRO and [w["id"] for w in c["ways"]] == ["check", "overview"]
     evs = list(a.send("", answer={"qid": c["id"], "way": "check", "focus": ["a"], "text": "for my exam"}))
     sent = str(a.session.messages)
     assert "Quick check first." in sent and "Draw the rays" in sent and "for my exam" in sent and a.session.phase == "probe"
@@ -72,9 +72,109 @@ def test_a_free_answer_gets_a_plain_verdict_from_the_tutor(cfg):
     assert "right, partly right or wrong" in told(llm)
 
 
-def test_no_questions_goes_straight_to_the_plan(cfg):
-    llm = FakeLLM([START, say(""), say("Here's the plan.")])
+PLAN = use("plan_init", goal="Lenses", nodes=[{"id": "ray", "title": "rays"}, {"id": "img", "title": "image", "kind": "goal"}], edges=[{"from": "ray", "to": "img"}])
+DONE = use("probe_done", goal="Lenses", strands=[{"concept": "image", "level": "gap"}], start_from="rays")
+CHECK = use("ask_question", prompt="Why?", kind="free", role="check")
+
+
+def test_no_plan_without_answers_and_no_teaching_without_a_plan(cfg):
+    llm = FakeLLM([DONE, START, say(""), DONE, use("ask_question", **FULL), say(""), DONE, use("ask_question", **FULL), say(""),
+                   DONE, CHECK, PLAN, say("OK?")])
     a = Agent(cfg, llm)
-    list(a.send("/teach lenses"))
-    list(a.send("", answer={"qid": "q1", "way": "teach"}))
-    assert a.session.phase == "teach" and "plan_init" in told(llm) and a._phase_block("plan_init", {}) is None
+    assert len(refused(a.send("/teach lenses"))) == 1  # not a single question asked
+    assert len(refused(a.send("", answer={"qid": "q1", "way": "teach"}))) == 1  # an old card's "skip" still means the check
+    assert len(refused(a.send("", answer={"qid": "q2", "choice": "a"}))) == 1  # one isn't enough
+    evs = list(a.send("I don't know, just start"))  # typed instead of using the card: it counts, so nobody gets stuck
+    assert len(refused(evs)) == 1  # a teaching question before the map
+    assert a.session.phase == "teach" and a.session.plan and not a.session.plan["confirmed"]
+    assert a._phase_block("plan_focus", {"node": "ray"})  # and the map waits for their yes
+
+
+@pytest.mark.parametrize("modes", [["anatomy", "intuition", "practice", "grill-me"], ["grill-me", "intuition"], ["code-training"]])
+def test_every_learning_mode_starts_with_the_check(cfg, modes):
+    a = Agent(cfg, FakeLLM([]))
+    a.choose_skills(modes)
+    assert a.session.phase == "probe" and "plan_init" in a.tools
+    a.session.phase, a.session.assessment = "teach", {"goal": "g"}
+    a.choose_skills(["intuition", "practice"])  # another way of teaching the same lesson
+    assert a.session.phase == "teach" and "HOW THE MODE FITS" in a.system_prompt()[1]["text"]
+
+
+def test_given_work_needs_no_check(cfg):
+    a = Agent(cfg, FakeLLM([]))
+    for modes in (["homework", "intuition"], ["presentation", "anatomy"], ["practice"], []):
+        a.choose_skills(modes)
+        assert a.session.phase is None
+
+
+def test_a_plain_chat_is_checked_too(cfg):
+    a = Agent(cfg, FakeLLM([say("Hi")] * 9))
+    list(a.send("what is the speed of light?"))
+    assert a.session.phase is None  # a quick question gets an answer
+    assert "begin_probe" in a._phase_block("ask_question", {"role": "check"}) and a._phase_block("ask_question", {"role": "review"}) is None
+    list(a.send("I want to learn optics"))
+    assert a.session.phase == "probe"
+    b = Agent(cfg, FakeLLM([say("שלום")]))
+    list(b.send("תלמד אותי אופטיקה"))
+    assert b.session.phase == "probe"
+
+
+def test_a_lesson_from_before_this_rule_gets_its_check(cfg):
+    a = Agent(cfg, FakeLLM([START, say("")]))
+    a.session.skill, a.session.extras = "anatomy", ["intuition", "practice"]
+    a.session.settle_modes(a.skills())
+    assert "begin_probe" in a._phase_block("ask_question", {"role": "check"})
+
+
+def test_a_new_topic_gets_its_own_map_to_approve(cfg):
+    from uniharness.plan import build_plan
+    a = Agent(cfg, FakeLLM([START, say(""), use("ask_question", **FULL), say(""), use("ask_question", **FULL), say(""), DONE, PLAN, say("OK?")]))
+    a.session.plan = {**build_plan("old", "", [{"id": "x", "title": "x", "kind": "goal"}, {"id": "y", "title": "y"}], [{"from": "y", "to": "x"}]), "confirmed": True}
+    list(a.send("/teach lenses")); list(a.send("", answer={"qid": "q1", "way": "check"}))
+    list(a.send("", answer={"qid": "q2", "choice": "a"})); list(a.send("", answer={"qid": "q3", "choice": "b"}))
+    assert a.session.plan["goal"] == "Lenses" and not a.session.plan["confirmed"]
+
+
+def test_anatomy_helps_and_never_leads(cfg):
+    a = Agent(cfg, FakeLLM([START, say("")]))
+    a.choose_skills(["anatomy", "teach-me", "practice"])
+    assert a.session.skill == "teach-me" and a.session.extras == ["practice", "anatomy"] and "figure_show" in a.tools
+    a.choose_skills(["anatomy"])
+    assert a.session.skill is None and a.session.extras == ["anatomy"] and "This mode never leads" in a.system_prompt()[1]["text"]
+    b = Agent(cfg, FakeLLM([say("Here it is.")]))
+    b.choose_skills(["teach-me"])
+    b.session.phase, b.session.assessment = "teach", {"goal": "g"}
+    list(b.send("/anatomy a lock"))  # a picture now; the lesson stays where it is
+    assert b.session.skill == "teach-me" and b.session.phase == "teach" and "a lock" in str(b.session.messages)
+
+
+def test_a_question_in_plain_text_gets_a_box(cfg):
+    ask = "A gene has 5 editing sites.\n\n**How many versions can it make?**"
+    a = Agent(cfg, FakeLLM([say(ask), say("Right."), say("Done.\n\nWant to go on?"), use("ask_question", prompt="Why does it double?", kind="free", role="review"), say("What do you think, why?")]))
+    q = card(a.send("go on"))
+    assert q["in_text"] and q["prompt"] == "**How many versions can it make?**"
+    shown = [p for m in a.transcript() if m["role"] == "assistant" for p in m["parts"] if p.get("question")]
+    assert [p["question"]["id"] for p in shown] == [q["id"]]  # still there after a reload
+    list(a.send("", answer={"qid": q["id"], "text": "32"}))
+    assert "[Answer to q1] 32" in str(a.session.messages)
+    assert not [e for e in a.send("ok") if e.get("question")]  # an offer isn't a question to answer
+    assert len([e for e in a.send("ok") if e.get("question")]) == 1  # one box, not two
+
+
+def test_a_missed_step_asks_for_its_picture_once(cfg):
+    from uniharness.coach import picture_move
+    from uniharness.plan import build_plan
+    s = Agent(cfg, FakeLLM([])).session
+    s.plan = {**build_plan("g", "", [{"id": "a", "title": "switches"}, {"id": "g", "title": "goal", "kind": "goal"}], [{"from": "a", "to": "g"}]), "confirmed": True, "current": "a"}
+    s.questions["q1"] = {"id": "q1", "role": "check", "verdict": "incorrect"}
+    s.messages.append({"role": "user", "content": [{"type": "text", "text": "[Answer to q1] 3"}]})
+    assert picture_move(s) == ""  # anatomy isn't on
+    s.extras = ["anatomy"]
+    assert "build one now" in picture_move(s)
+    a = Agent(cfg, FakeLLM([]), s)
+    s.messages += [{"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "plan_focus", "input": {}}]},
+                   {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": "ok"}]}]  # in the middle of its reply
+    assert "anatomy machine" in a._phase_block("ask_question", {"role": "check"}) and a._phase_block("ask_question", {"role": "check"}) is None
+    s.pictures.clear()
+    s.pictures.append("a")
+    assert picture_move(s) == ""

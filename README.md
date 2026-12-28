@@ -49,12 +49,14 @@ Prefer the terminal? `uv run uniharness cli` (math shows as raw LaTeX there).
 - **Subjects & files:** every subject with its files, sessions and facts. Drag files into the box to add them (or click it to choose), then open, move or delete them; see which ones have been read into memory, and read them in one at a time. Files you attached in a chat are listed too; every session in that subject can search them, whichever agent you use. Memory belongs to the subject: deleting a chat keeps what it taught, and asks whether to keep its files.
 - **Sessions:** which agent and model answered, how much each session taught you, and its size. Rename, move or delete them.
 - **Memory:** everything in the brain as one list. Search, filter (not tested, shaky, not linked to anything…), then delete or move many at once.
-- **Agents:** each agent's type, account, models and status, and where it was used. Every reply in the chat also shows the agent and model that wrote it.
+- **Agents:** each agent's type, account, models and status, where it was used, and how much of your Claude or ChatGPT plan is left (the sidebar shows this for the agent you're using; checking is free). Every reply in the chat also shows the agent and model that wrote it.
 - **Trash:** deleted things stay restorable until you empty it.
 
 ### How the tutor uses your files
 
 It doesn't read everything. For each question it searches page by page and opens only the pages it needs. PDFs over 20 pages that you attach in a chat aren't pasted into the conversation either; they're looked up the same way.
+
+When the tutor mentions a page ("lecture5.pdf p.12"), click it and the page opens next to the chat. **Quiz me on this page** hides it again and asks you about it, so you practise remembering instead of rereading.
 
 - **By words:** always on. Finds exact terms, names and symbols.
 - **By meaning:** finds the right page when you use other words or another language (ask in Hebrew, find the English slide). Install with `uv sync --extra semantic`, then press the button in 📚 Library to download the model once (135 MB). Run the app with `uv run --extra semantic uniharness` to keep the extra installed. It runs on your computer.
@@ -83,13 +85,17 @@ In 🧠, the **Light size** and **Glow** sliders control how the 3D view looks.
 | `/intuition <topic>` | Plots and physical pictures for things you can compute but don't *feel* |
 | `/cheatsheet <topic>` | A verified formula sheet in your course's notation |
 
+| `/talk <language, scene>` | Practise a language out loud: the tutor plays the waiter, the clerk, the friend |
+| `/podcast <topic or file>` | An audio lesson with two hosts, recorded on your computer |
+| `/walk` | A short spoken review for when you can't look at the screen |
+
 Other commands: `/subject <name>`, `/park <thought>`, `/break`, `/normal`, `/done` (saves a summary so next session picks up where you stopped), `/help`.
 
 You don't have to use commands; asking "quiz me on root locus" switches modes by itself.
 
 ## The probe: starting where you are
 
-`/teach`, `/lecture` (and plain "explain X" for anything non-trivial) start in a **probe phase** (🔍 badge in the top bar):
+Every lesson starts in a **probe phase**: `/teach`, `/lecture`, `/intuition`, `/code`, and a plain "teach me X" (🔍 badge in the top bar):
 
 1. The goal is made concrete ("understand entropy" → "predict the sign of ΔS for common processes and say why").
 2. The brain and learner model are checked first: what you've shown before isn't re-tested, and knowledge from *other* courses counts.
@@ -97,7 +103,7 @@ You don't have to use commands; asking "quiz me on root locus" switches modes by
 4. Binary search for your edge: a strong answer jumps ahead, a miss narrows back.
 5. You get a card: ✅ solid / 🟡 partial / ⭕ gap per strand, your floor, your edge, and where teaching starts. Those results go into your learner model.
 
-It opens with a **start card**: a short intro to the topic, what you could focus on, and how to begin (quick check, overview first, or no questions). Each question has a short explanation above it, and once you answer, the card shows whether you were right, the right answer and why. The assessment lists what you got right and wrong. The app enforces this: a question without its explanation is refused.
+It opens with a **start card**: a short intro to the topic, what you could focus on, and how to begin (quick check, or overview first). Each question has a short explanation above it, and once you answer, the card shows whether you were right, the right answer and why. The assessment lists what you got right and wrong. The app enforces this: a question without its explanation is refused.
 
 The rules live in `uniharness/prompts/probe.md`; edit them to change how it measures.
 
@@ -116,7 +122,7 @@ The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the mo
 
 ## Interactive learning (beyond chat)
 
-- **Question cards.** Checks, predictions and probe questions come as cards: multiple choice, free text, or a number (with tolerance). Each card has a box for your reasoning, which can be messy, and a confidence rating from 1 to 5. The correct answer stays hidden from the page; the server grades the card and tells the tutor. A confident wrong answer is treated as a misconception to fix.
+- **Question cards.** Every question gets an answer box: if the tutor asks one in plain text, the app adds the box. Checks, predictions and probe questions come as cards: multiple choice, free text, or a number (with tolerance). Each card has a box for your reasoning, which can be messy, and a confidence rating from 1 to 5. The correct answer stays hidden from the page; the server grades the card and tells the tutor. A confident wrong answer is treated as a misconception to fix.
 - **Coding questions.** You get a small editor (Tab indents). **▶ Run tests** runs hidden tests against your code in a sandboxed subprocess. Then you submit. The tests are checked against a reference solution before you ever see the question.
 - **🧮 Solve panel (math, physics, circuits).** Instead of typing just a final number, you work the problem out line by line in a **visual equation editor** (MathLive; no LaTeX needed). Type `/` for a fraction, `^` for a power, `sqrt`, `pi`, `omega`…, or use the ⌨ math keyboard. Enter starts a new line. Every line is checked as you type:
   - ✓ follows from your earlier lines (rearrangements, substitutions)
@@ -133,12 +139,12 @@ The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the mo
   - **✏️ Fill in the code.** Type into the blanks that carry the idea. Answers are checked against accepted answers (ignoring spacing and quote style) or against hidden tests.
 - **`/code` training track.** A gym for any programming skill: lists, numpy, recursion, C pointers, DSP code. It climbs a ladder: predict → arrange → fill in → fix a bug → write it → use it in a new context. Two right in a row moves you up a rung; a miss gets a smaller drill on exactly that mistake, and a confident miss is treated as a misconception to come back to.
 - **Interactive demos.** The tutor can build a small HTML/JS simulation, such as a step response with a damping slider. It runs inline in a sandboxed iframe with no network access.
-- **`/anatomy` isometric figures.** Ask for a figure that explains an idea, and the tutor builds a real working object whose mechanism *is* the concept: a cache key becomes a pin-tumbler lock, a rate limiter a coin-fed machine. It's made of many small shaded parts, with a live readout and calm motion you drive with the pointer and keyboard. It runs in the chat, sandboxed. The tutor writes a Node build script with the bundled [Anatomy](https://github.com/wheresryan22/anatomy) kit (MIT; see `licenses/`), runs its geometry audit and, if Chrome is installed, screenshots and close-ups to check its own work. Needs **Node.js 20.10+**. A figure takes anywhere from several minutes to an hour.
+- **`/anatomy` isometric figures.** A helper: it never leads a lesson, it draws while another mode teaches. In a lesson it makes small, quick machines by itself; ask for a big one when you want the full detail. Ask for a figure that explains an idea, and the tutor builds a real working object whose mechanism *is* the concept: a cache key becomes a pin-tumbler lock, a rate limiter a coin-fed machine. It's made of many small shaded parts, with a live readout and calm motion you drive with the pointer and keyboard. It runs in the chat, sandboxed. The tutor writes a Node build script with the bundled [Anatomy](https://github.com/wheresryan22/anatomy) kit (MIT; see `licenses/`), runs its geometry audit and, if Chrome is installed, screenshots and close-ups to check its own work. Needs **Node.js 20.10+**. A figure takes anywhere from several minutes to an hour.
 - **Annotated figures.** The tutor can cut out part of a page from your course PDFs and draw arrows, boxes and labels on it ("look *here*").
 - **Side questions.** Use 💬 **Aside**, or select any text in the lesson and click *Ask aside*. You get a quick answer in a side panel, and the lesson's flow and plan stay as they were.
 - **Branches.** For more than a quick question, use 🌿 **Branch** (top bar, or select text and click *🌿 Branch*). It opens a new conversation about that topic. The tutor there knows the whole lesson so far, so you can go as deep as you like, with checks. The lesson stays exactly where you left it. **↩ Back to lesson** returns you there, and the lesson's tutor gets a short summary of what you covered so it can build on it. Branches show up in the lesson as a marker you can click to reopen.
 - **Explanation first, then the next question.** When you answer a card, the tutor's feedback is shown first and the next question card appears below it once the reply is finished.
-- **Dictation.** The 🎤 button sits on the composer and on every reasoning box. **EN/HE** switches the language. This needs Chrome or Edge; the button hides itself when the browser has no speech recognition.
+- **Dictation.** The 🎤 button sits on the composer and on every reasoning box. **EN/HE** switches the language. Once 🎧 Talk is set up it runs on your own computer, in any browser. Before that it uses the browser's speech recognition (Chrome or Edge).
 - **Drawing pad.** 🖊 opens a canvas for circuits, diagrams and handwritten math, with pens, colours, an eraser and undo (Ctrl+Z). The sketch is attached to your next message as an image. **Optics stamps** let you sketch a setup in seconds: an optical axis, object/image arrows, rays (Shift for horizontal), dashed virtual rays, converging/diverging lenses, concave/convex/plane mirrors, stops, screens and labelled points (F, F′, C). Stamps snap onto the axis.
 - **🧮 Engineering calculator** (top bar). Type like you would on paper; units are tracked and checked:
   - `10 kΩ * 2 mA` → `20 V`, `12 V * 12 V / 8 Ω in W` → `18 W`, `c / 2.4 GHz in cm`, and `5 V + 2 A` gives an error (a voltage plus a current).
@@ -163,7 +169,28 @@ The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the mo
 - **Flashcards.** Use `/flashcards`, or the tutor adds cards while you learn. 🃏 reviews the cards that are due, with spaced repetition (SM-2: Again/Hard/Good/Easy, keys 1–4). Grades also feed the mastery model.
 - **Practice from memory.** In 🧠, open any fact, concept or mistake, then click **＋ Practice set**. **🏋️ Practise N selected →** starts a practice session on exactly those.
 
-Guard rails: during the opening probe, the tutor can only ask questions. It can't plan, teach or write to memory until it has finished assessing you. Until you confirm the plan, it can't start teaching from it. Extracted memory runs through an **identity auditor**, which checks that "the same fact" really is the same fact before merging.
+Guard rails: during the opening probe, the tutor can only ask questions. It can't plan, teach or write to memory until it has finished assessing you. It can't finish with fewer than two questions, and it can't ask its first teaching question until the map is drawn. The app refuses these itself, whichever agent runs the tutor. Until you confirm the plan, it can't start teaching from it. Extracted memory runs through an **identity auditor**, which checks that "the same fact" really is the same fact before merging.
+
+## 🎧 Talk: a tutor you can speak with
+
+Click **🎧 Talk** under the message box and speak. It answers when you pause, and you can interrupt it. It's the same tutor, with the same check, map and memory. Questions are read out, and your spoken answer goes into the box: say "B", a number, or a whole explanation.
+
+- **Only listen:** 🔊 **Read to me** reads every reply and question out loud while you type and click as usual. The microphone stays off. It stays on until you click it again.
+- **Hear a word:** select any text and click **🔊 Say it**, or click **🔊 Read** on any message or question to hear just that one (click again to stop). In a language lesson the tutor gives you words to hear, hear slowly, and say back.
+- **Audio lessons:** `/podcast` turns a topic, a lesson or your files into a conversation between two hosts. You get an MP3 to download and the script to read along.
+- **Languages:** English, Spanish and Hebrew, also mixed in one sentence.
+- **It runs on your computer.** Free, no key, and the sound never leaves it.
+
+Install it once with `uv sync --inexact --extra voice` (add `--extra voice-gpu` for faster Hebrew listening on an NVIDIA card), then click 🎧 Talk and **Download**: about 0.6 GB for English and Spanish, 2 GB more for Hebrew. Python 3.11 or newer is needed for the Hebrew voice.
+
+| Part | Model | Measured on a laptop (8 threads, MX450) |
+|---|---|---|
+| Listening, English and Spanish | Whisper small | about 1.2 s a sentence |
+| Listening, Hebrew | ivrit.ai Whisper large-v3-turbo | about 2.6 s on the graphics card, 5 s without |
+| Speaking, English and Spanish | Kokoro | about 3× faster than speech |
+| Speaking, Hebrew | Phonikud + Piper | about 12× faster than speech |
+
+The Hebrew voices and `phonikud-tts` are for **non-commercial** use.
 
 ## Getting things done: homework, exams, Moodle, phone
 
@@ -284,11 +311,11 @@ So asking about the distribution of X+Y in Probability also brings back the conv
 
 **Same idea?** One idea can get saved under two names ("critical angle" and "זווית קריטית"), which splits your answers. Every concept therefore has one permanent id and any number of names. 🧠 → **Same idea?** finds doubles and you decide; joining works out your mastery again from all the answers, and can be undone. During a lesson the tutor sees similar names before it adds a new one, and joins them only when it's sure. A similarity score never joins anything by itself.
 
-**Browsing:** **Memory map** in 🧠 shows your memory as a **3D neural cloud**: each course is a glowing cluster of neurons in its own colour, reasoning chains are the dendrites inside it, and faint curved filaments bridge courses. Your mastery tints each neuron (bright = solid, warm = shaky, dim = untested). It rotates slowly; drag to orbit, scroll to zoom, click a neuron to fly to it.
+**Browsing:** **Memory map** in 🧠 puts your memory in the middle and a coloured circle for each subject around it, with its main ideas as dots (the ones that need work first). Click a subject and it moves to the middle, with its own ideas around it; click any dot to see how well you know it and what to do next. A filled dot is something you've been tested on, brighter when you know it well; a red ring means it needs work. (`web/hubmap.js`)
 
 **Watch your memory fire.** Whenever the tutor recalls memory for your message, the recalled neurons light up (the direct matches first, then what they're linked to) and pulses travel along the links between them: the graph-RAG walk, made visible. If the 🧠 view is closed, the 🧠 button pulses and the firing replays when you open it.
 
-Prefer a flat map? The **2D** button switches (it remembers your choice). The 3D view needs WebGL, which any laptop GPU (including integrated graphics) handles; without WebGL it falls back to 2D automatically.
+The **3D** button shows the same memory as a 3D cloud that slowly turns: drag to orbit, scroll to zoom, click a dot to fly to it (the app remembers your choice). 3D needs WebGL; without it you stay on the map.
 
 The memory graph view also lets you toggle layers (facts, concepts, mistakes, lessons, sources, deadlines, courses), filter by course or session, search, and click any node. Concepts show your mastery per course and their mistakes and prerequisites; lessons can be reopened or turned into a recap quiz; mistakes have *Check if I still think this*.
 
@@ -307,7 +334,7 @@ description: Derive a formula with me doing each step.
 Instructions for the agent, in plain language…
 ```
 
-Add `probe: true` to the header to make the mode start with the probe phase. A file with the same `name` as a built-in mode **replaces** it, so you can make `/grill` harsher or `/teach` slower without touching code. See `examples/skills/derive-it.md`. The built-in modes in `uniharness/skills/` are good templates.
+Add `probe: true` to the header to make the mode start with the probe phase. `probe: once` is for a mode that shapes how a lesson is taught: it starts with the check too, but joins a lesson that already has a map. `task: true` is for given work such as homework or slides: no check. A file with the same `name` as a built-in mode **replaces** it, so you can make `/grill` harsher or `/teach` slower without touching code. See `examples/skills/derive-it.md`. The built-in modes in `uniharness/skills/` are good templates.
 
 ## How you like to learn
 
@@ -424,6 +451,7 @@ The tutor builds each turn's context from the active study mode, learner profile
 | `tools/session_tools.py` | Plan, parking lot, locked practice answers, mode switching, wrap-up |
 | `prompts/base.md` | The teaching approach: edit it to change how it teaches everywhere |
 | `skills/*.md`, `skills/<name>/SKILL.md` | The modes; a folder mode carries its own files (`skills/anatomy/`: the Anatomy kit, references and examples) |
+| `voice.py`, `podcast.py`, `tools/voice_tools.py`, `web/voice.js` | Voice: listening and speaking on this computer, audio lessons, words to hear, the 🎧 Talk bar |
 | `tools/figure_tools.py` | The figure workspace for `/anatomy`: read the kit, write and edit the build script, `run_node`, show the page |
 | `server.py`, `web/index.html` | Local web app (FastAPI + server-sent events, KaTeX math, 3D memory view with three.js + 3d-force-graph, d3 maps, all bundled offline) |
 

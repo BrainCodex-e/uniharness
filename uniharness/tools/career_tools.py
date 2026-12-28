@@ -14,6 +14,11 @@ def _save_note(ctx: ToolContext, road: dict) -> None:
 
 def t_roadmap(args, ctx: ToolContext) -> ToolResult:
     s = ctx.session
+    if s.course == "general" and ctx.cfg.course_locked():  # only the learner moves a chat to another subject
+        return ToolResult("Not saved: a roadmap is kept in the job's own subject, and only the learner can move this chat there. Create it if it doesn't exist "
+                          "(create_course, e.g. 'Junior Data Engineer'), show them the roadmap in a few lines, and end your turn by asking them to pick that "
+                          "subject in the Subject menu at the top of the sidebar and tell you when it's done. Then call career_roadmap again. Don't teach before that.",
+                          is_error=True, summary="pick the job's subject first")
     if not s.course or s.course == "general":
         return ToolResult("No course for this job yet. Create one for this job first (create_course, e.g. 'Junior Data Engineer'), then save the roadmap.",
                           is_error=True)

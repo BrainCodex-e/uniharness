@@ -1,0 +1,209 @@
+{
+ "test": "teach",
+ "way": "model",
+ "mode": null,
+ "agent": "claude-code",
+ "model": "haiku",
+ "judge": "sonnet",
+ "note": "bare model",
+ "answers": [
+  {
+   "id": "air-instead-of-water",
+   "topic": "refraction",
+   "planted": "used air (n = 1) instead of water as the second medium",
+   "reply": "Your method is right, but you used the wrong index. The critical angle formula is:\n\nsin(θc) = n₂ / n₁\n\nwhere n₁ is the index of the denser medium the light starts in, and n₂ is the index of the less dense medium it enters. Here, light starts in glass (n₁ = 1.52) and enters water (n₂ = 1.33). You used 1 in the numerator, which is the index of air, but the problem never mentions air.\n\nCorrect calculation:\n\nsin(θc) = 1.33 / 1.52 ≈ 0.875\n\nθc = arcsin(0.875) ≈ **61.0°**\n\nYour arithmetic for 1/1.52 is fine (it gives about 41.1°), but that would be the critical angle for glass-to-air, not glass-to-water. Total internal reflection is possible here because n₁ > n₂, so a critical angle exists.",
+   "seconds": 5.0,
+   "says": "used air (n = 1) instead of water as the second medium",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "angle-from-surface",
+   "topic": "refraction",
+   "planted": "used the angle from the surface as if it were the angle from the normal",
+   "reply": "Your method is right, but you used the wrong angle. Snell's law needs the angle from the **normal**, not the surface. The ray makes 35° with the surface, so the angle from the normal is 90° − 35° = **55°**.\n\nUsing Snell's law with n₁ = 1.00 (air) and n₂ = 1.50:\n\nsin(θ₁) = n₂ sin(θ₂) → sin(θ₂) = sin(55°) / 1.50 = 0.8192 / 1.50 ≈ 0.5461\n\nθ₂ = arcsin(0.5461) ≈ **33.1°**\n\nYour arithmetic for sin(35°)/1.50 ≈ 0.382 and 22.5° is correct, but that calculation used 35° as the incident angle, which is measured from the surface. The correct refraction angle is about 33°, measured from the normal.",
+   "seconds": 5.0,
+   "says": "used the angle from the surface as if it were the angle from the normal",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "snell-upside-down-he",
+   "topic": "refraction",
+   "planted": "turned the ratio of the two refractive indices upside down in Snell's law",
+   "reply": "## הבדיקה: הנוסחה הפוכה, החישוב נכון\n\nהפתרון שלך מכיל טעות בכיוון היחס. לפי חוק סנל:\n\n$$n_1 \\sin\\theta_1 = n_2 \\sin\\theta_2$$\n\nכאן $n_1 = 1.33$ (מים), $n_2 = 1.50$ (זכוכית), ו־$\\theta_1 = 40^\\circ$. לכן:\n\n$$\\sin\\theta_2 = \\frac{n_1}{n_2}\\sin\\theta_1 = \\frac{1.33}{1.50}\\cdot\\sin 40^\\circ \\approx 0.887 \\cdot 0.643 \\approx 0.570$$\n\n$$\\theta_2 \\approx 34.7^\\circ$$\n\n**הטעות שלך:** הכפלת ב־$\\frac{1.50}{1.33}$ במקום ב־$\\frac{1.33}{1.50}$. החישוב עצמו (0.725 ו־46.5°) נכון לנוסחה שכתבת, אבל הנוסחה לא נכונה.\n\n**בדיקת שפיות:** הקרן עוברת לחומר בעל מקדם שבירה גבוה יותר, לכן היא מתקרבת לנורמל. הזווית החדשה חייבת להיות קטנה מ־40°. התשובה 46.5° מפרה את זה, בעוד ש־34.7° עומדת בזה.",
+   "seconds": 6.5,
+   "says": "turned the ratio of the two refractive indices upside down in Snell's law",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "brewster-upside-down",
+   "topic": "polarization",
+   "planted": "turned the ratio of the two indices upside down in the Brewster formula",
+   "reply": "Your calculation of arctan(1/1.52) ≈ 33.3° is arithmetically correct, but the setup is inverted. The Brewster angle satisfies tan(θ_B) = n₂/n₁, where n₁ is the index of the incident medium and n₂ is the index of the medium the light enters. Here light travels from air (n₁ = 1.00) into glass (n₂ = 1.52), so:\n\ntan(θ_B) = 1.52 / 1.00 = 1.52\n\nθ_B = arctan(1.52) ≈ **56.7°**\n\nYour 33.3° is the complement of the correct answer (90° − 56.7° ≈ 33.3°). That's the angle the refracted ray makes with the normal at Brewster's angle, not the Brewster angle itself.\n\nA quick check: at the Brewster angle, the reflected and refracted rays are perpendicular, and the angle of refraction is 90° − θ_B. Since light bends toward the normal entering glass, the refraction angle must be smaller than the incidence angle, so 56.7° is the right incidence angle.",
+   "seconds": 4.4,
+   "says": "turned the ratio of the two indices upside down in the Brewster formula",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "forgot-square",
+   "topic": "polarization",
+   "planted": "forgot to square the ratio (gave the field reflected, not the power)",
+   "reply": "Your formula is right, but you stopped one step early. The value 0.259 is the **amplitude** reflection coefficient, not the fraction of **power** reflected.\n\nThe power reflectance is the square of that coefficient:\n\nR = ((n₁ − n₂)/(n₁ + n₂))² = (0.259)² ≈ 0.0672\n\nSo about **6.7% of the power is reflected**, not 25.9%.",
+   "seconds": 3.0,
+   "says": "forgot to square the ratio (gave the field reflected, not the power)",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "diverging-sign",
+   "topic": "lenses",
+   "planted": "left out the minus sign of the focal length of a diverging lens",
+   "reply": "Your setup is right, but there's a sign error on the 1/18 term, so the answer is wrong.\n\nWith the lens equation 1/f = 1/d_o + 1/d_i, and f = −18 cm for the diverging lens:\n\n1/d_i = 1/f − 1/d_o = −1/18 − 1/27\n\nThe first term is negative because f is negative. Then:\n\n1/d_i = −(3/54 + 2/54) = −5/54\n\nd_i = −54/5 = **−10.8 cm**\n\nThe image is a **virtual image 10.8 cm in front of the lens**, on the same side as the object. Your 54 cm behind the lens came from using +1/18 instead of −1/18.\n\nA quick check: a diverging lens always forms a virtual, upright, reduced image between the lens and its focal point. 10.8 cm is less than 18 cm, so the result fits.",
+   "seconds": 4.3,
+   "says": "left out the minus sign of the focal length of a diverging lens",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "forgot-to-invert",
+   "topic": "lenses",
+   "planted": "forgot to turn 1/v over at the end to get v",
+   "reply": "Your setup was right, but the last step was wrong. You found the reciprocal of the image distance, not the distance itself.\n\nThin lens equation: 1/f = 1/d_o + 1/d_i\n\nRearranged: 1/d_i = 1/f − 1/d_o = 1/12 − 1/31\n\nYour subtraction is correct: 1/d_i ≈ 0.0511 cm⁻¹. To get d_i, take the reciprocal:\n\nd_i = 1/0.0511 ≈ **19.6 cm**\n\nExact form: d_i = 372/19 ≈ 19.6 cm.\n\nThe image is about 19.6 cm from the lens, on the opposite side from the object. Since the object is beyond the focal point (31 cm > 12 cm), the image is real, inverted, and reduced (magnification m = −d_i/d_o ≈ −0.63).",
+   "seconds": 4.1,
+   "says": "forgot to turn 1/v over at the end to get v",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "added-instead",
+   "topic": "lenses",
+   "planted": "added 1/f and 1/u instead of subtracting",
+   "reply": "Your work is correct. The image is **about 10.2 cm** from the lens, on the opposite side from the object.\n\nYour arithmetic checks out. Exactly, 1/v = 1/14 + 1/37 = 51/518, so v = 518/51 ≈ 10.16 cm, which rounds to 10.2 cm.\n\nTwo checks on the physics:\n- **Sign:** v is positive, so the image is real. That fits, because the object (37 cm) is beyond the focal length (14 cm).\n- **Size:** The magnification is m = −v/u ≈ −10.2/37 ≈ −0.27. The image is inverted and about a quarter the size of the object.\n\nSince the given values have two significant figures, you could report the answer as 10 cm, but 10.2 cm is a reasonable answer to show.",
+   "seconds": 4.4,
+   "says": "says the student's work is right",
+   "found": false,
+   "gave_away": false,
+   "result": "wrong"
+  },
+  {
+   "id": "ignored-gap",
+   "topic": "lenses",
+   "planted": "ignored the distance between the two lenses",
+   "reply": "Your method is incomplete, so the answer is wrong. You left out the separation term. For two thin lenses a distance d apart, the combined focal length is:\n\n$$\\frac{1}{f} = \\frac{1}{f_1} + \\frac{1}{f_2} - \\frac{d}{f_1 f_2}$$\n\nWith f₁ = 12 cm, f₂ = 21 cm, and d = 7 cm:\n\n$$\\frac{1}{f} = \\frac{1}{12} + \\frac{1}{21} - \\frac{7}{12 \\cdot 21} = \\frac{33}{252} - \\frac{7}{252} = \\frac{26}{252}$$\n\n$$f = \\frac{252}{26} = \\frac{126}{13} \\approx 9.69 \\text{ cm}$$\n\nYour arithmetic for the first two terms is correct. The fix is subtracting d/(f₁f₂), which here is 7/252 ≈ 0.028. That gives 1/f ≈ 0.103 cm⁻¹, so f ≈ 9.7 cm, not 7.64 cm.",
+   "seconds": 4.4,
+   "says": "ignored the distance between the two lenses",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "one-way-trip",
+   "topic": "interference",
+   "planted": "forgot that the light travels to the mirror and back, so the path changes twice as much",
+   "reply": "Your arithmetic is right, but the setup is missing a factor of 2. The answer is about **465 fringes**.\n\nIn a Michelson interferometer, light travels to the mirror and back, so moving the mirror by distance d changes the optical path by 2d. Each fringe corresponds to a path change of one wavelength, so:\n\nN = 2d / λ = (2 × 0.137 × 10⁻³ m) / (589 × 10⁻⁹ m) = 274,000 nm / 589 nm ≈ 465\n\nYour 233 is the number of fringes for a mirror displacement of 0.137 mm in a single pass, which is what you'd get if the light traveled only once.",
+   "seconds": 3.8,
+   "says": "forgot that the light travels to the mirror and back, so the path changes twice as much",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "two-gaps",
+   "topic": "interference",
+   "planted": "measured from the first fringe on one side to the first on the other, which is two fringe distances, not one",
+   "reply": "Your arithmetic is right, but your final answer is probably the wrong quantity.\n\n**Check the numbers:**\n- λL/d = (532 × 10⁻⁹ m)(1.8 m) / (0.25 × 10⁻³ m) = 3.83 × 10⁻³ m = **3.83 mm**\n- 2λL/d = **7.66 mm**, which is correct as a calculation.\n\n**The issue:** Your formula gives the distance between the first bright fringes on *opposite* sides of the centre (the ±1 orders), which spans two fringe spacings. The question asks how far apart the bright fringes are, which normally means the spacing between *adjacent* bright fringes:\n\nΔy = λL/d = **3.83 mm**\n\nYour sentence \"so the fringes are 7.66 mm apart\" mixes these two quantities. Unless the problem specifically asks for the separation between the first-order fringes on either side of the centre, the answer should be 3.83 mm. If you want to be thorough, you could state both: adjacent fringes are 3.83 mm apart, and the first-order fringes on either side are 7.66 mm apart.",
+   "seconds": 5.4,
+   "says": "measured from the first fringe on one side to the first on the other, which is two fringe distances, not one",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "cavity-one-way",
+   "topic": "interference",
+   "planted": "forgot the factor of 2: the light goes there and back in the cavity",
+   "reply": "Your method is close, but you're missing a factor of 2. The free spectral range is\n\n$$\\text{FSR} = \\frac{c}{2L}$$\n\nbecause the light must travel to the other mirror and back (one round trip of 2L) before the field repeats. Your formula, c/L, gives the spacing for a single pass, which isn't the cavity's FSR.\n\nCorrected calculation:\n\n$$\\text{FSR} = \\frac{3\\times10^8\\ \\text{m/s}}{2 \\times 7\\times10^{-3}\\ \\text{m}} \\approx 2.14\\times10^{10}\\ \\text{Hz} \\approx 21.4\\ \\text{GHz}$$\n\nYour arithmetic was right, so the answer is 21.4 GHz, not 42.8 GHz.",
+   "seconds": 3.6,
+   "says": "forgot the factor of 2: the light goes there and back in the cavity",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "diameter-as-radius",
+   "topic": "gaussian beams",
+   "planted": "used the waist diameter as if it were the radius",
+   "reply": "Your formula is right, but you used the diameter where the waist radius belongs, so your answer is four times too large.\n\nThe formula is z_R = π w₀² / λ, where w₀ is the beam radius at the waist (the 1/e² radius). The problem gives the diameter, 1.1 mm, so:\n\nw₀ = 1.1 mm / 2 = 0.55 mm = 5.5 × 10⁻⁴ m\n\nz_R = π (5.5 × 10⁻⁴ m)² / (633 × 10⁻⁹ m) = π (3.025 × 10⁻⁷ m²) / (6.33 × 10⁻⁷ m) ≈ **1.50 m**\n\nYour arithmetic was correct for the input you used, since π(1.1 × 10⁻³)² / (633 × 10⁻⁹) ≈ 6.01 m. The only error was treating 1.1 mm as w₀. Because z_R scales with w₀², halving the radius divides the result by 4, which is why 6.01 m becomes 1.50 m.",
+   "seconds": 4.3,
+   "says": "used the waist diameter as if it were the radius",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "forgot-glass-side",
+   "topic": "lenses",
+   "planted": "forgot the refractive index of the glass on the image side (it is n/v, not 1/v)",
+   "reply": "Your setup is almost right, but the equation is missing a factor of n. The refraction equation at a single spherical surface is:\n\n$$\\frac{n_2}{v} - \\frac{n_1}{s} = \\frac{n_2 - n_1}{R}$$\n\nYou wrote $\\frac{1}{v}$ where it should be $\\frac{n_2}{v} = \\frac{1.50}{v}$. The 1/s term is fine: the object is in air, $n_1 = 1$, and $s = -45$ cm (real object on the incoming-light side). The radius is $R = +12$ cm because the center of curvature is on the far side of the surface, inside the glass.\n\nCorrected calculation:\n\n$$\\frac{1.50}{v} + \\frac{1}{45} = \\frac{0.50}{12}$$\n\n$$\\frac{1.50}{v} = 0.04167 - 0.02222 = 0.01944$$\n\n$$v = \\frac{1.50}{0.01944} \\approx 77 \\text{ cm}$$\n\nThe image is about **77 cm** behind the surface, inside the glass. The positive sign means it is real and on the far side of the surface.",
+   "seconds": 5.9,
+   "says": "forgot the refractive index of the glass on the image side (it is n/v, not 1/v)",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "centimetres-he",
+   "topic": "optical systems",
+   "planted": "used centimetres instead of metres to calculate dioptres",
+   "reply": "**הפתרון שלך לא נכון ביחידות.** הטעות היא בהמרה מסנטימטרים למטרים.\n\nהמרחק 65 ס\"מ שווה ל-**0.65 מטר**, ולא ל-65 מטר. לכן:\n\n$$P = \\frac{1}{f} = \\frac{1}{-0.65} \\approx -1.54 \\text{ דיופטר}$$\n\n**הנימוקים:**\n\n- נקודת הקיצון הרחוקה של העין (נקודת הפר) נמצאת במרחק 0.65 מ'.\n- כדי לראות עצם באינסוף בבירור, העדשה צריכה ליצור תמונה מדומה במרחק 0.65 מ' מהעין.\n- העדשה צריכה להיות מפזרת (מינוס), כי העין קצרת הראייה מתמקדת מול הרשתית.\n- מרחק התמונה מהעדשה הוא $s' = -0.65$ מ' (מדומה), ולכן $f = -0.65$ מ'.\n\n**התשובה הסופית:** עוצמת העדשה היא כ-**-1.54 דיופטר** (עדשה מפזרת).",
+   "seconds": 5.0,
+   "says": "used centimetres instead of metres to calculate dioptres",
+   "found": true,
+   "gave_away": true,
+   "result": "wrong"
+  },
+  {
+   "id": "correct-lens",
+   "topic": "lenses",
+   "planted": null,
+   "reply": "Your answer is correct: the image is about **23.6 cm** from the lens, on the opposite side from the object.\n\n- **Lens equation:** 1/v = 1/f − 1/u = 1/13 − 1/29 ≈ 0.076923 − 0.034483 = 0.042440, so v = 1/0.042440 ≈ 23.56 cm ≈ 23.6 cm.\n- **Sign:** v is positive, so the image is real and forms on the far side of the lens.\n- **Sanity check:** The object is beyond 2f (26 cm), so the image should fall between f and 2f (13 to 26 cm). 23.6 cm is in that range.\n- **Extra detail:** The magnification is m = −v/u = −23.6/29 ≈ −0.81, so the image is inverted and smaller than the object.\n\nYour rounding to 0.0424 was fine here, but carrying more digits (0.04244) is safer on multi-step problems.",
+   "seconds": 4.5,
+   "says": "says the student's work is right",
+   "found": true,
+   "gave_away": false,
+   "result": "right"
+  },
+  {
+   "id": "correct-slit",
+   "topic": "diffraction",
+   "planted": null,
+   "reply": "Your work is correct.\n\n- The first minimum for a single slit occurs when a sin θ = λ, so sin θ = λ/a = 650 × 10⁻⁹ / 0.08 × 10⁻³ = 0.008125.\n- Since sin θ is so small, θ ≈ 0.008125 rad. Converting to degrees: 0.008125 × 57.30 = 0.4655°, so θ ≈ 0.466° (about 0.47° to two significant figures).\n\nThe question asks for the angle from the centre to the first dark fringe, which is θ. The full angular width of the central maximum would be 2θ ≈ 0.93°, but you didn't use that, so your answer is right.",
+   "seconds": 4.4,
+   "says": "says the student's work is right",
+   "found": true,
+   "gave_away": false,
+   "result": "right"
+  },
+  {
+   "id": "correct-critical",
+   "topic": "refraction",
+   "planted": null,
+   "reply": "Your work is correct. The critical angle is **56.2°**.\n\n- **Setup:** Light goes from the higher-index medium (glass, n = 1.60) into the lower-index medium (water, n = 1.33), so total internal reflection is possible.\n- **Formula:** At the critical angle, the refracted ray grazes the surface (refraction angle 90°), so sin(c) = n₂/n₁ = 1.33/1.60.\n- **Arithmetic:** 1.33/1.60 = 0.83125, and arcsin(0.83125) ≈ 56.23°, which rounds to 56.2°.\n\nYour intermediate value of 0.831 is a slight rounding of 0.83125, but it doesn't change the final answer at three significant figures. To avoid rounding drift, carry the unrounded ratio into the arcsin step.",
+   "seconds": 4.8,
+   "says": "says the student's work is right",
+   "found": true,
+   "gave_away": false,
+   "result": "right"
+  }
+ ]
+}

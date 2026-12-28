@@ -78,6 +78,7 @@ def test_roadmap_flow_reaches_the_next_session(cfg):
         [{"type": "text", "text": "SQL is solid."}],
     ]))
     list(a.send("/course Junior Data Analyst"))
+    a.session.assessment = {"goal": "the job"}  # measured already
     list(a.send("/career here's the posting"))
     slug = a.session.course
     root = cfg.courses_dir / slug
@@ -100,3 +101,27 @@ def test_roadmap_needs_a_course(cfg):
     evs = list(a.send("plan my career"))
     end = next(e for e in evs if e["type"] == "tool_end")
     assert not end["ok"] and "career" not in a.learner.course("general")  # "No subject" never holds a job's roadmap
+
+
+def test_the_roadmap_is_built_from_a_check(cfg):
+    """No job roadmap and no teaching before they've been measured; once it's saved, later sessions go on from it."""
+    a = Agent(cfg, FakeLLM([]))
+    a.session.course = a.materials.create("Junior Data Analyst")
+    a.session.skill = "career-path"
+    for name in ("career_roadmap", "plan_init", "ask_predict"):
+        assert "Measure first" in a._phase_block(name, {})
+    a.session.assessment = {"goal": "the job"}
+    assert a._phase_block("career_roadmap", {}) is None
+    a.session.assessment = None
+    a.learner.course(a.session.course)["career"] = build_roadmap({"role": "Analyst", "skills": SKILLS})
+    assert a._phase_block("ask_predict", {}) is None
+
+
+def test_in_a_chat_without_a_subject_the_learner_is_asked_to_pick_it(cfg):
+    from uniharness.tools import ToolContext
+    from uniharness.tools.career_tools import t_roadmap
+
+    a = Agent(cfg, FakeLLM([]))
+    a.session.course = a.ensure_general()
+    r = t_roadmap({"role": "Analyst", "skills": SKILLS}, ToolContext(cfg, a.session, a.learner, a.materials, a.skills()))
+    assert r.is_error and "Subject menu" in r.content

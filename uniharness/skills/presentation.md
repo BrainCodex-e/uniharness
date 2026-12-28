@@ -1,6 +1,7 @@
 ---
 name: presentation
 command: present
+task: true
 description: Build a talk you'll actually give (final project, seminar, lab report) and rehearse it, using Claude's presentation method; opens with a presenter view and downloads as PowerPoint or PDF.
 blurb: "Builds a talk you'll give: outline, slides with notes, then rehearsal"
 ---

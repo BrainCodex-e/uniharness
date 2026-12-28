@@ -1,6 +1,7 @@
 ---
 name: mock-exam
 command: mock
+task: true
 description: Past-exam analysis and timed mock exams in your lecturer's style: what the exams actually test, then a realistic timed rehearsal with grading and a focus list.
 blurb: "Analyses past exams, then runs a timed mock in your lecturer's style"
 ---
