@@ -53,6 +53,13 @@ GROUPS: dict[str, dict] = {
         "triggers": r"\b(isometric|anatomy figure|explainer figure)\b",
         "prompt": "# Isometric figures\n- The figure tools (`figure_read`, `figure_write`, `figure_edit`, `run_node`, `figure_show`) build an idea as an interactive isometric machine with the Anatomy kit. They follow the /anatomy mode's method, so when the learner wants such a figure and that mode isn't active, switch to it (`load_skill` anatomy) instead of improvising one.",
     },
+    "career": {
+        "about": "career roadmap from a job posting: skills to learn in order, a capstone project, job prep (career_roadmap/career_update)",
+        "tools": ["career_roadmap", "career_update"],
+        "skills": ["career-path", "career-skills"],
+        "triggers": r"\b(job (posting|ad|offer|description)|linkedin|career|recruit\w*|hiring|portfolio|resume|cv|interview)\b|משרה|קריירה|ראיון עבודה|קורות חיים|תיק עבודות",
+        "prompt": "# Career roadmap\n- A course can carry a career roadmap (`career_roadmap`): the target job, its skills in learning order, and a capstone project. When one is in your context, the lesson serves it: teach the next skill on it, at the level the job needs, and move it with `career_update` only on evidence. Real tasks from that job beat textbook exercises.",
+    },
     "coursework": {
         "about": "homework plans and deadlines, past-exam analysis and timed mock exams",
         "tools": ["homework_setup", "homework_update", "homework_list", "exam_analysis_save", "mock_exam_start"],

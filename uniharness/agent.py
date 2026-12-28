@@ -22,6 +22,7 @@ from typing import Any, Iterator
 from .brain import Brain, extract_session, uncovered_session_text
 from .memory import memory_for
 from .coach import next_move
+from .career import describe as describe_career
 from .plan import describe as describe_plan
 from .plan import progress as plan_progress
 from .config import Config
@@ -114,6 +115,8 @@ class Agent:
             act.add("plan")  # the probe hands off to plan_init, so a probe (or its result) needs the map too
         if s.exam or self.exam_active():
             act.add("coursework")
+        if s.course and self.learner.course(s.course).get("career"):
+            act.add("career")  # a job's course: every lesson can move its roadmap
         plan = s.plan or {}
         step = next((n for n in plan.get("nodes", []) if n["id"] == plan.get("current")), {})
         subject = self.materials.meta(s.course).get("name") if s.course else ""
@@ -255,6 +258,8 @@ class Agent:
             out["How they're doing in this subject"] = self.learner.brief(s.course)
         elif due := self.learner.due():
             out["How they're doing"] = f"{len(due)} concept(s) due for review across courses."
+        if s.course and (road := self.learner.course(s.course).get("career")):
+            out["Career roadmap for this course"] = describe_career(road)
         if s.assessment and s.phase != "probe":
             a = s.assessment
             strands = "; ".join(f"{x.get('concept')}={x.get('level')}" for x in a.get("strands") or [])
