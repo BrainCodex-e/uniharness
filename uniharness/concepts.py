@@ -144,7 +144,7 @@ class ConceptBook:
                 c.setdefault("concepts", {}).update(copy.deepcopy(had))
                 if since and now:
                     base = c["concepts"].get(m["into"])
-                    c["concepts"][m["into"]] = learner.replay(base or {**now, "evidence": [], "mastery": 0.0, "interval_days": 0.0, "reps": 0, "misconceptions": []}, since)
+                    c["concepts"][m["into"]] = learner.replay(base or {**now, "evidence": [], "mastery": 0.0, "interval_days": 0.0, "reps": 0, "misconceptions": [], "proofs": [], "unaided": False}, since)
             self.aliases = {k: v for k, v in self.aliases.items() if k != m["gone"]}
             for k in m["aliases"]:
                 self.aliases[k] = m["gone"]

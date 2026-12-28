@@ -241,7 +241,7 @@ class PhoneBuddy:
                     from .tools.learner import LearnerModel
 
                     LearnerModel.shared(self.cfg.learner_path).record(c["course"], c["concept"], {"again": "wrong", "hard": "partial"}.get(grade, "correct"),
-                                                                      f"flashcard (phone): {c['front'][:80]}")
+                                                                      f"flashcard (phone): {c['front'][:80]}", proof="recall")
                 except Exception:
                     pass
             self.next_card(edit=message_id)

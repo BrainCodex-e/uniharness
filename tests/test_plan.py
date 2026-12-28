@@ -51,6 +51,9 @@ def test_goal_inferred_foundations_and_statuses():
     focus(p, "pdf-sum", "predict")
     assert progress(p)["statuses"]["conv"] == "visited" and progress(p)["done"] == 2  # conv covered + fourier held
     focus(p, "char-fn", "check", "correct")
+    assert not p["completed"]  # one right answer isn't the end
+    for proof in ("recall", "explain", "hard"):
+        focus(p, "char-fn", proof, "correct")
     assert p["completed"]
 
 

@@ -24,6 +24,10 @@ from .brain import Brain, extract_session, uncovered_session_text
 from .memory import memory_for
 from .coach import next_move, picture_due, picture_move
 from .career import describe as describe_career
+from .coursemap import describe as describe_course
+from .coursemap import open_plan
+from .coursemap import view as course_view
+from .levels import UNAIDED
 from .plan import describe as describe_plan
 from .plan import progress as plan_progress
 from .config import Config
@@ -289,16 +293,23 @@ class Agent:
             out["How they're doing"] = f"{len(due)} concept(s) due for review across courses."
         if s.course and (road := self.learner.course(s.course).get("career")):
             out["Career roadmap for this course"] = describe_career(road)
+        if s.course and s.course != self.GENERAL and not s.parent:
+            course = self.learner.course(s.course)
+            if cmap := course.get("course_map"):
+                out["The course map"] = describe_course(cmap, self.materials.kind(s.course))
+            elif not course.get("career") and s.phase != "probe" and (s.plan or s.assessment or course.get("active_plan")):
+                out["The course map"] = ("None yet. If they're learning this subject, not just one question in it, draw it with course_map_init (after the opening "
+                                         "check, before a new lesson plan); if a lesson is under way, finish its step first, then offer it.")
         if s.assessment and s.phase != "probe":
             a = s.assessment
             strands = "; ".join(f"{x.get('concept')}={x.get('level')}" for x in a.get("strands") or [])
             out["Assessment from the probe"] = (f"Goal: {a.get('goal')}\nStrands: {strands}\nFloor: {a.get('floor')}\n"
                                                 f"Ceiling: {a.get('ceiling')}\nStart from: {a.get('start_from')}")
         if s.plan:
-            out["The plan map (the learner sees it live)"] = describe_plan(s.plan)
+            out["The plan map (the learner sees it live)"] = describe_plan(s.plan, self.materials.kind(s.course))
         elif s.course and not s.parent:  # a branch never picks the lesson's plan back up
-            ap = self.learner.course(s.course).get("active_plan")
-            if ap and not ap.get("completed"):
+            ap = open_plan(self.learner.course(s.course))
+            if ap:
                 p = plan_progress(ap)
                 out["Unfinished plan from an earlier session"] = (
                     f"Goal: {ap['goal']} ({p['done']}/{p['total']} covered, last at {p['current_title'] or 'the start'}). If the learner wants "
@@ -329,7 +340,7 @@ class Agent:
                 f"makes no sense, ask them to say it again. They're speaking {voice_name(s.talking)}.")
         if pic := picture_move(s):
             out["Suggested next move for the picture"] = pic
-        if move := next_move(s, self.learner):
+        if move := next_move(s, self.learner, self.materials.kind(self.session.course)):
             out["Suggested next move (worked out from their answers; what they ask for comes first)"] = move
         return out
 
@@ -663,8 +674,8 @@ class Agent:
                              "next_steps": w.get("next_steps", "")}
                     c["sessions"] = ([x for x in c["sessions"] if x.get("session") != s.id] + [entry])[-20:]
                     self.learner.save()
-                if s.title in ("New session", "") and w.get("title"):
-                    s.title = w["title"][:80]
+                if (s.title in ("New session", "") or s.title_auto) and w.get("title"):
+                    s.title, s.title_auto = " ".join(w["title"].split())[:80], False
             except Exception:
                 traceback.print_exc()
         s.wrapped_upto = max(s.wrapped_upto, upto)
@@ -744,6 +755,7 @@ class Agent:
         s.messages.append({"role": "user", "content": content})
         if s.title == "New session" and text:
             s.title = text[:60] + ("…" if len(text) > 60 else "")
+            s.title_auto = True  # often pasted text or "help me with this": the wrap-up names it from what was studied
         yield from self._respond()
 
     def _respond(self) -> Iterator[Event]:
@@ -928,7 +940,7 @@ class Agent:
             return ToolResult(f"Tool failed: {type(e).__name__}: {e}", is_error=True, summary="failed")
 
     # Each phase has its own job; tools that belong to another phase are refused with a reason (all agents).
-    PROBE_BLOCKED = {"plan_init", "plan_focus", "plan_confirm", "plan_mark", "brain_add", "commit_answer", "ask_code", "show_demo", "add_flashcards"}
+    PROBE_BLOCKED = {"plan_init", "course_map_init", "plan_focus", "plan_confirm", "plan_mark", "brain_add", "commit_answer", "ask_code", "show_demo", "add_flashcards"}
 
     TEACHING = {"ask_parsons", "ask_fill", "ask_predict", "show_demo"}
 
@@ -962,9 +974,9 @@ class Agent:
             if name == "probe_done" and s.channel != "phone" and (left := self._checks_left()):
                 return (f"Not yet: ask {left} more opening question{'s' if left > 1 else ''} first (begin_probe, then ask_question with role 'probe', one per "
                         "turn). The plan is built from their answers.")
-        teaching = name in self.TEACHING or (name == "ask_question" and args.get("role") in (None, "predict", "check"))
+        teaching = name in self.TEACHING or (name == "ask_question" and args.get("role") in (None, "predict", "check", *UNAIDED))
         if teaching and (s.assessment or {}).get("map_due"):
-            return "Draw the map first: plan_init from start_from to the goal, then ask them to approve it. Teaching starts after that."
+            return "Draw the map first (a new subject: course_map_init, then unit_start): plan_init from start_from to the goal, then ask them to approve it. Teaching starts after that."
         # A job's course: its roadmap is built from what they can already do. Once it's saved, later sessions go on from it.
         if s.skill == "career-path" and (teaching or name in ("career_roadmap", "plan_init")) and s.phase != "probe" and not s.assessment \
                 and not (s.course and self.learner.course(s.course).get("career")):
@@ -972,6 +984,9 @@ class Agent:
                     "its most important skills. The roadmap is built from their answers.")
         # A map made without their answers, or a demo in a lesson mode, would get round the check. In a plain chat a demo is just a picture.
         teaching = (teaching and (name != "show_demo" or s.skill)) or name == "plan_init"
+        if name == "course_map_init" and s.course:  # a first course map is drawn from their answers too
+            c = self.learner.course(s.course)
+            teaching = not (c.get("course_map") or c.get("active_plan"))
         if teaching and not s.mapped() and not s.plan and not s.parent and not self.exam_active() and (not s.skill or s.is_lesson(self.skills())):
             return ("This lesson has no check and no map yet, so there's nothing to teach from. Call begin_probe now: they get a short intro, a few "
                     "questions, and then a map to approve. Only if they asked for a quick quiz on something they already know: use role 'review', or load the practice mode.")
@@ -1016,11 +1031,13 @@ class Agent:
             mm = self.learner.mastery_map(self.session.course)
             from .store import slugify as _sl
 
-            st["plan_progress"] = plan_progress(self.session.plan)
+            st["plan_progress"] = plan_progress(self.session.plan, self.materials.kind(self.session.course))
             st["plan_mastery"] = {n["id"]: mm.get(_sl(n["concept"])) for n in self.session.plan["nodes"] if n.get("concept")}
         elif self.session.course:
-            ap = self.learner.course(self.session.course).get("active_plan")
-            st["resumable_plan"] = {"goal": ap["goal"], **{k: v for k, v in plan_progress(ap).items() if k != "statuses"}} if ap and not ap.get("completed") else None
+            ap = open_plan(self.learner.course(self.session.course))
+            st["resumable_plan"] = {"goal": ap["goal"], **{k: v for k, v in plan_progress(ap).items() if k not in ("statuses", "levels")}} if ap else None
+        if self.session.course and (cmap := self.learner.course(self.session.course).get("course_map")):
+            st["course_map"] = course_view(cmap, self.materials.kind(self.session.course), self.learner.course(self.session.course)["concepts"], self.learner.book.key)
         if self.memory.fired:
             st["recall"] = self.memory.fired
         st["billing"] = getattr(self.llm, "billing", "api")

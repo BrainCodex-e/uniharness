@@ -6,7 +6,7 @@ from uniharness.config import Config
 from uniharness.llm import FakeLLM
 from uniharness.session import Session
 from uniharness.tools import ToolContext
-from uniharness.tools.brain_tools import t_node, t_search
+from uniharness.tools.brain_tools import t_link_subjects, t_node, t_search
 
 
 @pytest.fixture
@@ -203,3 +203,73 @@ def test_recall_is_recorded_for_the_firing_animation(world):
     assert any(n["seed"] for n in rec["nodes"]) and all(not n["id"].startswith("course:") for n in rec["nodes"])
     ids = {n["id"] for n in rec["nodes"]}
     assert "concept:convolution" in ids and all(a_ in ids and b_ in ids for a_, b_ in rec["edges"])
+
+
+# ------------------------------------------------- memory stays in its subject
+@pytest.fixture
+def apart(world):
+    """The world above, plus two subjects with no known connection to it: EEG and Spanish."""
+    a, old = world
+    a.brain.merge({"propositions": [
+        P("e1", "The distribution of EEG amplitudes across independent channels is close to Gaussian.", ["EEG signals"]),
+        P("e2", "Causal claims about EEG channel counts need the processing held fixed.", ["causal inference"], "pitfall")]},
+        "brain-activity", None)
+    a.brain.merge({"propositions": [P("s1", "In Spanish, 'I want' is 'quiero', from querer.", ["Spanish verbs"])]}, "spanish", None)
+    a.brain.save()
+    return a, old
+
+
+def test_a_subject_never_sees_an_unconnected_subject(apart):
+    a, _ = apart
+    q = "what's the distribution of X+Y for independent X and Y?"
+    ctx = a.memory.context_for(q, "probability")
+    assert "EEG" not in ctx                              # similar words, but no known connection
+    assert "LTI system is the convolution" in ctx        # the known one (a probability plan builds on convolution) still works
+    assert "EEG amplitudes" in a.memory.context_for(q, None)  # with no subject, memory is searched as a whole
+    assert "EEG amplitudes" in a.memory.context_for(q, "general")  # and a chat filed under "general" has no subject
+
+
+def test_untested_concepts_belong_to_the_subjects_of_their_facts(apart):
+    m = apart[0].memory.ensure()
+    assert m.home["concept:causal-inference"] == {"brain-activity"}  # never tested, so no mastery to tell its subject
+    assert m.home["concept:convolution"] == {"signals-and-systems", "probability"}
+    assert m.bridges["probability"] == {"signals-and-systems"} and "brain-activity" not in m.bridges
+
+
+def test_a_new_subject_gets_no_memory_note(apart):
+    a, _ = apart
+    a.materials.create("Italian")
+    assert a.memory.context_for("I want to learn Italian", "italian", step=[""]) == ""  # not Spanish's 'I want' fact
+
+
+def test_a_confirmed_link_opens_the_other_subject(apart):
+    a, _ = apart
+    a.materials.create("Italian")
+    a.session.course = "italian"
+    ctx = ToolContext(a.cfg, a.session, a.learner, a.materials, a.skills(), llm=a.llm, brain=a.brain)
+    r = t_link_subjects({"other": "spanish", "why": "Italian verbs work like Spanish ones"}, ctx)
+    assert not r.is_error and "spanish" in a.memory.ensure().bridges["italian"]
+    assert "quiero" in a.memory.context_for("how do I say I want", "italian")
+    assert "EEG" not in a.memory.context_for("how do I say I want", "italian")
+    t_link_subjects({"other": "spanish", "remove": True}, ctx)
+    assert "quiero" not in a.memory.context_for("how do I say I want", "italian")
+    assert t_link_subjects({"other": "italian"}, ctx).is_error  # a subject can't link to itself
+
+
+def test_an_explained_page_connection_links_subjects(apart, cfg):
+    from uniharness.store import write_json
+
+    a, _ = apart
+    write_json(cfg.data_dir / "brain" / "links.json", {"x~y": {"status": "explained", "same": "s", "different": "d",
+               "pages": [{"course": "probability", "file": "l.pdf", "page": 1}, {"course": "brain-activity", "file": "e.pdf", "page": 2}]}})
+    m = a.memory.ensure()
+    assert "brain-activity" in m.bridges["probability"]
+    assert "EEG amplitudes" in a.memory.context_for("what's the distribution of X+Y for independent X and Y?", "probability")
+
+
+def test_brain_search_stays_in_the_subject_unless_asked(apart):
+    a, _ = apart
+    a.session.course = "probability"
+    ctx = ToolContext(a.cfg, a.session, a.learner, a.materials, a.skills(), llm=a.llm, brain=a.brain)
+    assert "EEG" not in t_search({"query": "distribution of independent channels"}, ctx).content
+    assert "EEG" in t_search({"query": "distribution of independent channels", "scope": "all"}, ctx).content

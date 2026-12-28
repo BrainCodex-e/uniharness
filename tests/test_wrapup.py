@@ -57,7 +57,7 @@ def test_wrap_up_extracts_and_summarises_once(cfg):
     out = a.wrap_up()
     assert out["brain"] == 1 and out["summary"].startswith("Covered")
     assert a.learner.course("signals")["sessions"][-1]["summary"].startswith("Covered")
-    assert a.session.title == "teach me RC filter cutoff" or a.session.title
+    assert a.session.title == "RC filters and cutoff" and not a.session.title_auto  # named from what was studied, not the first message
     assert a.wrap_up() is None  # nothing new: no second summary
     n = len(brain.calls)
     chat(a, "and what about high-pass?")
@@ -147,3 +147,17 @@ def test_leaving_a_chat_open_in_another_tab_does_not_wrap_it(cfg):
             break
         time.sleep(0.05)
     assert any("summary" in x for x in brain.calls)
+
+
+def test_a_title_the_learner_gave_is_kept_at_wrap_up(cfg):
+    from uniharness.library import Library
+
+    llm = FakeLLM([[{"type": "text", "text": "The cutoff of an RC low-pass is $f_c = 1/(2\\pi RC)$. " * 12}]])
+    a = Agent(cfg, llm, brain_llm=StubBrainLLM())
+    chat(a, "Loading older messages… pasted from a page")
+    assert a.session.title_auto
+    a.session.save(cfg.sessions_dir)
+    lib = Library(cfg, a.brain, a.learner, a.materials, a.memory, agents={a.session.id: a})
+    lib.rename_session(a.session.id, "My RC notes")
+    a.wrap_up()
+    assert a.session.title == "My RC notes"

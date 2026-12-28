@@ -58,6 +58,10 @@ class Brain:
         self.imports: dict[str, float] = d.get("imports", {})
         # concept -> concept "needed for" links, learned from plan maps: {key: {from, to, courses, count}}
         self.concept_links: dict[str, dict] = d.get("concept_links", {})
+        # subject <-> subject links the learner confirmed: {"a~b": {"courses": [a, b], "why", "t"}}. With concept_links
+        # that cross subjects, shared memories and explained page connections, these are the only ways memory search
+        # looks into another subject (memory.py).
+        self.course_links: dict[str, dict] = d.get("course_links", {})
         self.version = 0  # bumps on every change; lets the memory graph know when to rebuild
         self.seq: int = d.get("seq", 0)
         self._tri = {k: trigrams(v["statement"]) for k, v in self.nodes.items()}
@@ -70,7 +74,7 @@ class Brain:
             write_json(
                 self.path,
                 {"version": 1, "seq": self.seq, "nodes": self.nodes, "chains": self.chains, "imports": self.imports,
-                 "concept_links": self.concept_links},
+                 "concept_links": self.concept_links, "course_links": self.course_links},
             )
 
     def _id(self, prefix: str) -> str:
@@ -199,6 +203,19 @@ class Brain:
                         chains.append(cid)
             self.save()
         return {"created": created, "reused": reused, "chains": chains}
+
+    def link_courses(self, a: str, b: str, why: str = "", remove: bool = False) -> None:
+        """Record (or take back) that two subjects are connected, after the learner agreed."""
+        a, b = slugify(a.strip()), slugify(b.strip())
+        if not a or not b or a == b:
+            raise ValueError("A subject link joins two different subjects.")
+        key = "~".join(sorted((a, b)))
+        with self.lock:
+            if remove:
+                self.course_links.pop(key, None)
+            else:
+                self.course_links[key] = {"courses": sorted((a, b)), "why": why.strip()[:300], "t": time.time()}
+            self.save()
 
     def link_concepts(self, a: str, b: str, course: str | None = None) -> None:
         """Record that concept a is needed before concept b (from a plan map)."""

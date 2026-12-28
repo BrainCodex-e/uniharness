@@ -1,7 +1,7 @@
 """Courses and their materials.
 
     data/courses/<course>/
-        course.yaml        name, lecturer, anything else
+        course.yaml        name, lecturer, kind (language / engineering / other), anything else
         conventions.md     the lecturer's notation & sign conventions (always in the agent's context)
         materials/         lecture PDFs, slides, homework, photos of the board, .md/.txt notes
         notes/             notes and cheat sheets the agent writes for you
@@ -16,6 +16,7 @@ from pathlib import Path
 
 import yaml
 
+from ..levels import COURSE_KINDS
 from ..store import read_json, safe_join, slugify, write_json
 from . import Tool, ToolContext, ToolResult, obj
 
@@ -131,6 +132,18 @@ class Materials:
             return {**m, "name": "No subject"} if slug == "general" else m
         except Exception:
             return {}
+
+    def kind(self, slug: str | None) -> str | None:
+        """language, engineering or other: which proof shows that a concept is mastered (levels.py). None: not set yet."""
+        k = self.meta(slug).get("kind") if slug else None
+        return k if k in COURSE_KINDS else None
+
+    def set_kind(self, slug: str, kind: str) -> None:
+        if kind not in COURSE_KINDS:
+            raise ValueError(f"kind must be one of {COURSE_KINDS}")
+        p = self.root / slug / "course.yaml"
+        m = yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None
+        p.write_text(yaml.safe_dump({**(m or {"name": slug}), "kind": kind}, allow_unicode=True), encoding="utf-8")
 
     def conventions(self, slug: str) -> str:
         p = self.root / slug / "conventions.md"

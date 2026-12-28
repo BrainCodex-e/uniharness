@@ -8,12 +8,13 @@ import json
 import re
 import time
 
+from ..levels import UNAIDED
 from ..plan import QTYPES, focus
 from ..store import safe_join
 from . import Tool, ToolContext, ToolResult, obj
 
 QKINDS = ("choice", "free", "number")
-QROLES = ("probe", "predict", "check", "review")
+QROLES = ("probe", "predict", "check", "review", *UNAIDED)  # UNAIDED: the answer proves something (levels.py)
 # How a new topic can start; the learner picks on the start card (begin_probe). Id -> what they see, what the tutor does.
 WAYS = {
     "check": ("Quick check first", "Ask the first question now."),
@@ -33,6 +34,12 @@ def t_ask(args, ctx: ToolContext) -> ToolResult:
         return ToolResult("A choice question needs at least 2 options.", is_error=True)
     role = args.get("role", "check")
     node = args.get("node")
+    if role in UNAIDED:
+        if kind == "choice":
+            return ToolResult(f"A '{role}' question needs a blank box: use kind free (or number). A pick from options can't show it.", is_error=True)
+        if not str(args.get("model_answer") or "").strip() or not args.get("key_points"):
+            return ToolResult(f"A '{role}' question needs model_answer and key_points (what a right answer must contain), so it's marked against something "
+                              "fixed before they answer.", is_error=True)
     if node and s.plan and role in QTYPES:
         try:
             focus(s.plan, node, role)
@@ -45,7 +52,8 @@ def t_ask(args, ctx: ToolContext) -> ToolResult:
         "node": node, "unit": args.get("unit", ""), "about": str(args.get("about") or "").strip(),
     }
     s.questions[qid] = {**public, "correct": args.get("correct"), "tolerance": args.get("tolerance"),
-                        "explain": str(args.get("explain") or "").strip(), "answer": None, "asked": time.time()}
+                        "explain": str(args.get("explain") or "").strip(),
+                        "model_answer": str(args.get("model_answer") or "").strip(), "key_points": [str(p) for p in args.get("key_points") or []], "answer": None, "asked": time.time()}
     return ToolResult(
         f"Question {qid} is shown to the learner as a card"
         + (" (with a box for their reasoning" + (" and a confidence rating)" if public["confidence"] else ")") if public["thinking"] else "")
@@ -139,6 +147,10 @@ def answer_message(q: dict, ans: dict, runner=None) -> tuple[list[dict], str | N
         exp = q.get("correct") if q["kind"] != "code" else None
         blocks.append({"type": "text", "text": f"[tutor-only] Auto-check: {verdict}" + (f" (expected {exp})" if exp not in (None, "") else "")
                        + ". Give feedback on their reasoning, record it (plan_focus outcome / record_learning)."})
+    if q.get("model_answer"):
+        blocks.append({"type": "text", "text": f"[tutor-only] Mark this '{q['role']}' answer against the key points: " + "; ".join(q.get("key_points") or [])
+                       + f". Model answer: {q['model_answer']}\nEvery point there, in their own way = correct; some = partial; the idea missing or wrong = wrong. "
+                       f"Say which point is missing. Then plan_focus with the outcome and proof '{q['role']}'."})
     return blocks, verdict
 
 
@@ -681,7 +693,8 @@ TOOLS = [
         "Ask the learner a question as an interactive CARD (preferred over asking in prose for probes and checks): "
         "kind choice (options), number (with unit), or free text. By default it includes a box for their reasoning "
         "(the best evidence of how they think) and, for probes/checks, a 1–5 confidence rating. For choice/number questions, "
-        "give the correct answer (hidden from them) and the card is auto-checked. Pass the plan node and role so the map moves. "
+        "give the correct answer (hidden from them) and the card is auto-checked. Roles recall (bring it back), explain (own words), hard "
+        "(multi-step, new context), say (build and say it from their own language) and apply (a new case) prove understanding: a blank box, no hints. Pass the plan node and role so the map moves. "
         "After calling it, END YOUR TURN: the answer arrives as their next message.",
         obj(
             {
@@ -699,6 +712,8 @@ TOOLS = [
                           "they need to read it, and why it matters for the goal. Never the answer or a hint to it. Required in the probe."},
                 "explain": {"type": "string", "description": "why the right answer is right, in 1-3 plain sentences. Hidden until they answer, then "
                             "shown on the card with the right answer. Required in the probe when 'correct' is given."},
+                "model_answer": {"type": "string", "description": "for roles recall/explain/hard/say/apply: the answer you'd accept. Hidden; you get it back when they answer"},
+                "key_points": {"type": "array", "items": {"type": "string"}, "description": "for those roles: 1-5 points a right answer must contain"},
             },
             ["prompt", "kind"],
         ),

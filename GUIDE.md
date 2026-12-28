@@ -108,13 +108,36 @@ It opens with a **start card**: a short intro to the topic, what you could focus
 
 The rules live in `uniharness/prompts/probe.md`; edit them to change how it measures.
 
+## The course map
+
+A whole subject (a language, a university course, a skill) is more than one lesson. After the opening questions the tutor draws its **course map**: every unit the subject needs, in the order they build on each other. Open it with 🧭 *map* under the subject in the sidebar, or 🧭 *Course map* in the memory map.
+
+- **Units, then steps.** Each unit has its own goal and its own lesson map (below). *Continue* opens it where you stopped, however many sittings it takes.
+- **Nothing is locked.** Pick any unit; the tutor says so if it builds on one you haven't finished.
+- **Nothing is skipped.** The opening questions decide where you start and how fast. A unit you seem to know gets a quick pass, and is still checked.
+- **Every unit ends with a unit check**, and a card shows how well you hold each step. What isn't mastered comes back in reviews.
+
+**How well you know a step** comes from the kinds of answers you gave, not from how many:
+
+| Level | What you showed |
+|---|---|
+| introduced | it was taught, no right answer yet |
+| recognises it | you picked the right option |
+| recalls it | you brought it back in an empty box |
+| explains it | you put it in your own words |
+| mastered | all of these, and you used it: solved a hard problem (engineering, science, maths), said it yourself (a language), or handled a new case (anything else) |
+
+The tutor tells you the level and what it would do next; **you decide when to move on**. Choose what proves mastery for a subject at the bottom of its course map. Picking right options alone never makes a concept "solid", and a wrong answer later takes "mastered" back.
+
+The rules live in `levels.py` and `coursemap.py`, and the teaching loop in `tools/groups.py` ("The plan").
+
 ## The plan map
 
 After the probe, the tutor plans (it's told to think hard here) and draws the plan as a **dependency map** in a panel beside the chat (🗺 in the top bar):
 
 - **Nodes are landmarks**, not lesson steps: ◆ foundations (taken as given) at the bottom, the stations in between, ★ your goal on top. An arrow means "needed before". Only what's on the path to your goal is on the map, and what you already know is shown dashed and skipped.
 - **You approve it first.** The tutor explains the approach in a few sentences and waits: *✓ Looks good* or *✎ Change something*.
-- **It moves with you.** Every question is tagged with its node, so 📍 *you are here* moves as you go. Covered nodes fill in, answer dots show how each one went (green / amber / red), and a small dot shows your mastery of that node's concept.
+- **It moves with you.** Every question is tagged with its node, so 📍 *you are here* moves as you go. Covered nodes fill in, answer dots show how each one went (green / amber / red), and a small dot shows your mastery of that node's concept. A step counts as covered after a right answer, and its level is written on it.
 - **It changes when it was wrong.** If teaching shows a missing foundation or something you already know, the tutor redraws the map (progress is kept, and the reason is shown under the map). "A map that can't change is a wrong map."
 - **Click a node** to see what it builds on, then *▶ Work on this next*, *✓ I already know this* (it checks you quickly first), or *❓ Why is this on the path?*
 - **It carries over.** An unfinished plan is offered at your next session in that course (*↻ Continue…*).
@@ -302,11 +325,22 @@ Everything UniHarness remembers is **one graph**, which it calls the brain:
 
 They're linked by typed edges: *because* (reasoning chains between facts), *about* (fact → concept), *mistake* (misconception → concept), *needed for* (concept → concept, **learned from your plan maps**), *taught* / *practised* (lesson → fact / concept), *from* (fact → source), *tests* (deadline → concept), and course links.
 
-**Retrieval is graph RAG.** On every message, a lexical search (BM25 + fuzzy trigrams) finds matching nodes of *any* type. Activation then spreads three steps along the weighted links, normalised so course hubs don't flood everything. The best nodes of each type go to the tutor as a structured brief:
+**Retrieval is graph RAG.** On every message, a word search (BM25 + fuzzy trigrams, with Hebrew's one-letter prefixes like ה and ו also stripped) and, when the multilingual-e5-small model is installed, a meaning search find matching nodes of *any* type; their two rankings are merged by place. Activation then spreads three steps along the weighted links, normalised so course hubs don't flood everything. The best nodes of each type go to the tutor as a structured brief:
 
 > *Facts already in your memory* (with their reasoning) · *your state on these concepts* (and what they build on) · *misconceptions caught before* · *past lessons on this* · *sources to cite* · *related deadlines*
 
 So asking about the distribution of X+Y in Probability also brings back the convolution facts you learned in Signals (via a "needed for" link), the misconception you had last week, the lesson where you did flip-and-slide, the lecture page to cite, and the midterm that tests it.
+
+**It stays in the subject you're studying.** Every memory knows its subjects (a concept takes those of its facts, lessons, mistakes and plans). A search in a subject looks at another subject's memories only when the two are known to be connected:
+
+- a memory they share, such as a concept used in both;
+- a plan in one that builds on a concept of the other (the Signals → Probability example above);
+- a page connection the tutor read and explained (*save_connection*);
+- a link you confirmed: the tutor proposes it ("Italian builds on your Spanish") and saves it with *link_subjects* once you agree.
+
+Similar wording alone never opens another subject, and a match there counts less than one in the subject itself. A new subject with nothing in it yet gets no memory note at all. `brain_search` follows the same rule, unless you ask it to look at all your subjects.
+
+**Checking it:** `scripts/memory_bench.py` runs your own questions (`data/memory_bench.json`) through the same retrieval and reports, for each, which expected memories came back, any from an unconnected subject, and the note's size in tokens.
 
 **How it fills up:** the tutor writes facts as steps land (`brain_add`); a background extractor reads what was taught (in long sessions and at `/done`); course files and web pages can be imported; the learner model, lessons, plans and deadlines join automatically.
 

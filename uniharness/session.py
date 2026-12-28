@@ -25,6 +25,7 @@ FOCUS_AWAY = 10 * 60  # away this long: that was a break, start from zero
 class Session:
     id: str = field(default_factory=lambda: datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4])
     title: str = "New session"
+    title_auto: bool = False  # the title is a stand-in (the first message): the wrap-up's summary title replaces it
     course: str | None = None  # course slug
     skill: str | None = None  # active skill name
     extras: list = field(default_factory=list)  # more skills the learner added to this session; `skill` leads
