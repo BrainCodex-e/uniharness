@@ -42,7 +42,7 @@ const iconFor = name => (HWORDS.find(([, re]) => re.test(name)) || ["book"])[0];
 
 const hubInk = document.createElement("canvas").getContext("2d");
 const hubText = new Map();
-function wrapText(...a){ const k = a.join("\u0001"); if (!hubText.has(k)) hubText.set(k, wrapNow(...a)); return hubText.get(k); }
+function hubWrap(...a){ const k = a.join("\u0001"); if (!hubText.has(k)) hubText.set(k, wrapNow(...a)); return hubText.get(k); }
 function wrapNow(text, width, lines, font){  // the text in up to `lines` rows; the last one ends in … when it doesn't fit
   hubInk.font = font; const w = t => hubInk.measureText(t).width, out = [];
   const words = String(text).replace(/\$|\*\*|`/g, "").replace(/([\u0590-\u05ff])(?=[A-Za-z])|([A-Za-z])(?=[\u0590-\u05ff])/g, "$& ").replace(/\s+/g, " ").trim().split(" ");
@@ -102,7 +102,7 @@ function fanOut(h, facts){  // a circle's dots, spread round it with a gap on th
   if (rest > 1) kids.push({ more:rest, text:UI.t(`+${rest} more`) });
   const out = Math.atan2(h.y, h.x), n = kids.length, step = Math.min(1.1, (2 * Math.PI - 1.4) / Math.max(1, n - 1)), R = Math.max(h.r + 42, 38 / step), boxes = [];
   h.dots = kids.map((k, i) => {
-    const a = out + (i - (n - 1) / 2) * step, c = Math.cos(a), s = Math.sin(a), t = k.text ? wrapText(k.text, 108, 2, HFONT) : { rows:[], w:0 };
+    const a = out + (i - (n - 1) / 2) * step, c = Math.cos(a), s = Math.sin(a), t = k.text ? hubWrap(k.text, 108, 2, HFONT) : { rows:[], w:0 };
     const r = k.more ? 5 : k.n.type === "concept" ? 6.5 : k.n.type === "fact" ? 4 : 5.5, side = Math.abs(c) < .3 ? 0 : Math.sign(c), th = t.rows.length * 14;
     let q = R * (n > 5 && i % 2 ? 1.2 : 1), box;
     for (let go = 0; go < 9; go++, q += 13){  // move further out until the label is clear of the ones before it
@@ -195,14 +195,14 @@ function drawHubMap(d){
         press(t, k.text, () => h.subject ? openScope(h.key) : (HUB.open.add(h.key), drawHubMap(d))); }
       else { dotLook(dot, k.n, k.rad, h.hue); press(t, k.n.label, () => showNode(k.n.id)); watch(t, k.n); remember(k.n.id, t); }
     });
-    const c = s.append("g"), name = wrapText(h.label, h.icon ? 80 : 76, h.icon ? 2 : 3, "600 " + HFONT);
+    const c = s.append("g"), name = hubWrap(h.label, h.icon ? 80 : 76, h.icon ? 2 : 3, "600 " + HFONT);
     c.append("circle").attr("class", "core ring").attr("r", h.r).attr("fill", col(h.hue, 55, 8)).attr("stroke", h.node && h.node.mastery === "shaky" ? "hsl(355,90%,64%)" : col(h.hue, 70, 58)).attr("stroke-width", 2).style("--glow", col(h.hue, 85, 55, .55));
     if (h.icon) icon(c, h.icon, -14, 26, col(h.hue, 75, 70));
     rows(c, name.rows, 0, h.icon ? 14 : 4 - (name.rows.length - 1) * 7, "middle", 12, "#e6ebf2", 14); c.selectAll("text").style("font-weight", 600);
     if (h.subject) press(c, h.label, () => openScope(h.key)); else if (h.node){ press(c, h.label, () => showNode(h.node.id)); watch(c, h.node); remember(h.node.id, c); }
   });
 
-  const c = front.append("g").attr("class", "mid"), name = wrapText(plan.centre.label, 122, 2, "600 17px ui-sans-serif, system-ui, sans-serif");
+  const c = front.append("g").attr("class", "mid"), name = hubWrap(plan.centre.label, 122, 2, "600 17px ui-sans-serif, system-ui, sans-serif");
   c.append("circle").attr("class", "core ring big").attr("r", plan.centre.r).attr("fill", col(plan.centre.hue, 70, 10)).attr("stroke", col(plan.centre.hue, 90, 62)).attr("stroke-width", 3).style("--glow", col(plan.centre.hue, 95, 55, .8));
   icon(c, plan.centre.icon, -20, 40, col(plan.centre.hue, 90, 74));
   rows(c, name.rows, 0, name.rows.length > 1 ? 20 : 26, "middle", name.rows.length > 1 ? 15 : 17, "#f1f5fa", 18); c.selectAll("text").style("font-weight", 600);
