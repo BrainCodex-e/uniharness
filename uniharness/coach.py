@@ -1,7 +1,7 @@
 """The next teaching move, worked out in code from the learner's own answers.
 
 The model teaches; this only answers "what now?" the same way every time: repair a miss before moving on, check weak
-ground before building on it, go on when a step has landed, and bring back what's due. It's a suggestion in the tutor's
+ground before building on it, ask for the proof that is still missing, go on when a step is mastered, and bring back what's due. It's a suggestion in the tutor's
 context: what the learner asks for always comes first.
 """
 
@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from . import plan as P
+from .levels import UNAIDED, missing
 
 ANSWER = re.compile(r"^\[Answer to (q\d+)\]")
 
@@ -70,10 +71,25 @@ def _repair(plan: dict, n: dict, held) -> str:
     return f"Don't move on. Find the exact point where their reasoning on “{n['title']}” broke, repair that one step, then re-check with a different question."
 
 
-def _onward(plan: dict, n: dict, held) -> str:
+PROVE = {
+    "recall": "vary the practice while it still teaches them something, then have them bring it back from a blank box, with nothing in sight (role recall).",
+    "explain": "have them put it in their own words (role explain).",
+    "hard": "give them a hard one, without hints: several steps, a context they haven't met, combined with another idea (role hard).",
+    "say": "have them build it and say or write it from their own language, with no word bank (role say).",
+    "apply": "give them a new case (role apply).",
+}
+
+
+def _onward(plan: dict, n: dict, held, kind: str | None = None, q: dict | None = None) -> str:
+    proofs = [*plan["visits"].get(n["id"], {}).get("proofs", []), *([q["role"]] if q and q.get("role") in UNAIDED else [])]  # this answer isn't recorded yet
+    if left := missing(proofs, kind):
+        ask = PROVE.get(left[0], "have them use it: a hard problem (role hard), saying it themselves (say) or a new case (apply), whichever fits the subject.")
+        return f"Stay on “{n['title']}”: {ask} If they'd rather go on, tell them honestly how well they hold it, and go on."
     st = P.progress(plan)["statuses"]
     ready = [P.node(plan, i) for i in plan["order"] if st[i] == "ready" and i != n["id"]]
     if not ready:
+        if plan.get("unit") and all(s in ("held", "visited", "current") for s in st.values()):
+            return "Every step of this unit has been covered: offer the unit check (mixed questions over all of it, one from an earlier unit, then unit_check_done)."
         if n["id"] == plan["goal_id"]:
             return "The goal itself is in reach: have them use it in a situation they haven't seen, then offer to wrap up."
         return f"“{n['title']}” has landed. Check what's still missing before the goal and take the smallest open step."
@@ -86,7 +102,7 @@ def _onward(plan: dict, n: dict, held) -> str:
             + (f" Watch for this older wrong idea: “{_short(old[-1])}”." if old else ""))
 
 
-def next_move(session, learner) -> str:
+def next_move(session, learner, kind: str | None = None) -> str:
     """One or two sentences for the tutor, or '' when there's nothing worth steering."""
     s = session
     if s.phase == "probe" or (s.exam and not s.exam.get("finished")) or s.parent:
@@ -106,15 +122,15 @@ def next_move(session, learner) -> str:
             if q.get("role") == "predict":
                 return f"That was a guess made before being taught, so it isn't a mistake: show what really happens in “{n['title']}”, starting from what they expected."
             if q.get("verdict") == "correct":
-                return f"If their reasoning holds up too: {_onward(plan, n, held)}"
+                return f"If their reasoning holds up too: {_onward(plan, n, held, kind, q)}"
             if q.get("verdict") == "incorrect":
                 return _repair(plan, n, held)
-            return f"Judge their answer first. If it's right: {_onward(plan, n, held)} If not: {_repair(plan, n, held)}"
+            return f"Judge their answer first. If it's right: {_onward(plan, n, held, kind, q)} If not: {_repair(plan, n, held)}"
         last = plan["visits"].get(n["id"], {}).get("last")
         if last in ("wrong", "partial"):
             return _repair(plan, n, held)
         if last == "correct":
-            return _onward(plan, n, held)
+            return _onward(plan, n, held, kind)
         return ""
     if plan and plan.get("completed"):
         return "They reached the goal. Use it in a new situation, or offer to wrap up."

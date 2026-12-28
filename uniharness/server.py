@@ -528,7 +528,7 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
             raise HTTPException(400, str(e))
         if c.get("concept") and c.get("course"):  # reviews are evidence too
             outcome = {"again": "wrong", "hard": "partial", "good": "correct", "easy": "correct"}[g]
-            LearnerModel.shared(cfg.learner_path).record(c["course"], c["concept"], outcome, f"flashcard: {c['front'][:80]}")
+            LearnerModel.shared(cfg.learner_path).record(c["course"], c["concept"], outcome, f"flashcard: {c['front'][:80]}", proof="recall")
         return {"card": c, "stats": fc.stats()}
 
     @app.delete("/api/flashcards/{cid}")
@@ -616,6 +616,34 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
         if not podcast.status(folder, n)["ready"]:
             podcast.start(V.VOICE, folder, n)
         return podcast.status(folder, n)
+
+    def course_map_of(slug: str) -> dict:
+        from .coursemap import view
+        from .tools.materials import Materials
+
+        m, lm = Materials(cfg.courses_dir), LearnerModel.shared(cfg.learner_path)
+        if slugify(slug) != slug or not m.exists(slug):
+            raise HTTPException(404, "no such course")
+        c = lm.data["courses"].get(slug, {})
+        cmap = c.get("course_map")
+        return {"slug": slug, "name": m.meta(slug).get("name", slug), "kind": m.kind(slug), "map": view(cmap, m.kind(slug), c.get("concepts"), lm.book.key) if cmap else None}
+
+    @app.get("/api/courses/{slug}/map")
+    def course_map(slug: str):
+        return course_map_of(slug)
+
+    @app.post("/api/courses/{slug}/kind")
+    async def course_kind(slug: str, request: Request):
+        """What proves mastery in this subject is the learner's to change."""
+        from .tools.materials import Materials
+
+        kind = (await request.json()).get("kind")
+        course_map_of(slug)
+        try:
+            Materials(cfg.courses_dir).set_kind(slug, kind)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return course_map_of(slug)
 
     @app.get("/api/courses/{slug}/glossary")
     def glossary_get(slug: str):
@@ -1386,6 +1414,10 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     @app.get("/voice.js")
     def voice_js():
         return FileResponse(WEB / "voice.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/coursemap.js")
+    def coursemap_js():
+        return FileResponse(WEB / "coursemap.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     @app.get("/hubmap.js")
     def hubmap_js():

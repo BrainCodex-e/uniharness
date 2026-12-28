@@ -148,7 +148,7 @@ function drawHubMap(d){
   const m = prepareMap(d), v = $("#bScope").value, scope = v === "session" || v.startsWith("c:") ? v : "all", query = $("#bQuery").value.trim();
   const plan = mapPlan(m, scope, query), svg = d3.select("#bsvg"), el = svg.node(), W = el.clientWidth, H = el.clientHeight, empty = $("#bEmpty");
   svg.selectAll("*").remove(); HUB.els.clear(); HUB.tip(null); renderHubKey(plan, scope);
-  empty.hidden = !!plan.hubs.length; $("#bUp").hidden = scope === "all";
+  empty.hidden = !!plan.hubs.length; $("#bUp").hidden = scope === "all"; $("#bCourse").hidden = !scope.startsWith("c:") || scope === "c:general";
   if (!plan.hubs.length){
     empty.innerHTML = query ? "Nothing matches that search." : "Nothing here yet.<br><br>Your memory fills up as you learn: facts that land in lessons, how well you hold each concept, mistakes caught, lessons, and sources, all linked in one graph.<br>You can also <b>import course files</b> to seed it.";
     return;

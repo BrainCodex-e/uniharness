@@ -21,6 +21,11 @@ def lesson():
     return s
 
 
+def master(s, node):
+    for proof in ("recall", "explain", "hard"):
+        focus(s.plan, node, proof, outcome="correct")
+
+
 def answer(s, verdict=None, node="snell", role="check"):
     s.questions["q1"] = {"id": "q1", "node": node, "role": role, "verdict": verdict}
     s.messages = [{"role": "user", "content": [{"type": "text", "text": "[Answer to q1] 42"}]}]
@@ -41,12 +46,21 @@ def test_a_miss_goes_to_its_likeliest_cause(L):
 def test_a_landed_step_leads_on(L):
     s = lesson()
     focus(s.plan, "wave", outcome="correct")
+    assert "blank box" in next_move(s, L)  # one right answer isn't mastery: what's missing comes first
+    focus(s.plan, "wave", "recall", outcome="correct")
+    assert "own words" in next_move(s, L)
+    focus(s.plan, "wave", "explain", outcome="correct")
+    assert "role hard" in next_move(s, L, "engineering") and "role say" in next_move(s, L, "language") and "tell them honestly" in next_move(s, L)
+    master(s, "wave")
     assert "go on to “Snell's law”" in next_move(s, L)
     for _ in range(6):
         L.record("optics", "Snell", "correct")
     assert "no re-teaching" in next_move(s, L)
-    focus(s.plan, "snell", outcome="correct"), focus(s.plan, "lens", "predict", outcome="correct")
+    master(s, "snell"), master(s, "lens")
+    s.plan["completed"] = False
     assert "haven't seen" in next_move(s, L)
+    s.plan["unit"] = "optics-1"
+    assert "unit check" in next_move(s, L)
     s.plan["completed"] = True
     assert "reached the goal" in next_move(s, L)
 
@@ -57,6 +71,10 @@ def test_the_answer_that_just_came_in_counts(L):
     answer(s, "incorrect")
     assert next_move(s, L).startswith("Don't move on")
     answer(s, "correct")
+    assert "Stay on “Snell's law”" in next_move(s, L)
+    master(s, "snell")
+    s.plan["visits"]["snell"]["proofs"].remove("explain")
+    answer(s, "correct", role="explain")  # the proof they just gave counts before the tutor records it
     assert "go on to “Lenses”" in next_move(s, L)
     answer(s)  # nobody has judged it yet
     assert "If it's right" in next_move(s, L) and "If not" in next_move(s, L)

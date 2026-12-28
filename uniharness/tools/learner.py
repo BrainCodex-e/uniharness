@@ -2,7 +2,8 @@
 
 Stored in data/learner.json. Per course, per concept:
   mastery     0..1, moved by evidence (checks you answer), not by being told things
-  status      shaky / learning / solid (derived from mastery)
+  status      shaky / learning / solid (derived from mastery; picking right options alone never makes it solid)
+  proofs      the kinds of answers that stand (levels.py): what separates "picked it" from "mastered"
   next_review spaced repetition: right answers push the next review further out
   misconceptions  specific wrong beliefs observed, so they can be targeted later
 """
@@ -15,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..concepts import ConceptBook, note_new
+from ..levels import GAIN, PROOFS, after, level, shown_by
 from ..store import read_json, slugify, write_json
 from . import Tool, ToolContext, ToolResult, obj
 
@@ -23,8 +25,13 @@ DAY = 86400.0
 OUTCOMES = ("correct", "partial", "wrong", "taught")
 
 
-def status_of(m: float) -> str:
-    return "solid" if m >= 0.75 else "learning" if m >= 0.4 else "shaky"
+def status_of(m: float, unaided: bool = True) -> str:
+    return "solid" if m >= 0.75 and unaided else "learning" if m >= 0.4 else "shaky"
+
+
+def _unaided(c: dict) -> bool:
+    """Was it ever answered right other than by picking an option? (Answers from before proofs were kept count.)"""
+    return bool(c.get("unaided")) or any(e["outcome"] == "correct" and "k" not in e for e in c.get("evidence", []))
 
 
 def json_copy(x):
@@ -88,15 +95,18 @@ class LearnerModel:
         misconception: str | None = None,
         now: float | None = None,
         session: str | None = None,
+        proof: str | None = None,
     ) -> dict:
         if outcome not in OUTCOMES:
             raise ValueError(f"outcome must be one of {OUTCOMES}")
+        if proof is not None and proof not in PROOFS:
+            raise ValueError(f"proof must be one of {PROOFS}")
         with self.lock:
-            c = self._record(slug, concept, outcome, evidence, confidence, misconception, now, session)
+            c = self._record(slug, concept, outcome, evidence, confidence, misconception, now, session, proof)
             self.version = getattr(self, "version", 0) + 1
             return c
 
-    def _record(self, slug, concept, outcome, evidence, confidence, misconception, now, session=None):
+    def _record(self, slug, concept, outcome, evidence, confidence, misconception, now, session=None, proof=None):
         now = now or time.time()
         key = self.book.adopt(concept, {k for x in self.data["courses"].values() for k in x.get("concepts", {})})
         c = self.course(slug)["concepts"].setdefault(
@@ -105,7 +115,7 @@ class LearnerModel:
             {"name": concept, "mastery": 0.15 if outcome in ("correct", "partial") else 0.0,
              "interval_days": 0.0, "reps": 0, "evidence": [], "misconceptions": []},
         )
-        self._move(c, outcome, now)
+        self._move(c, outcome, now, proof)
         # Confidently wrong is the most important thing to catch: it's an illusion of competence.
         if outcome == "wrong" and confidence and confidence >= 4 and not misconception:
             misconception = f"confidently wrong: {evidence[:120]}"
@@ -114,6 +124,8 @@ class LearnerModel:
             entry["confidence"] = confidence
         if session:
             entry["s"] = session
+        if proof:
+            entry["k"] = proof
         c["evidence"] = (c["evidence"] + [entry])[-12:]
         if misconception and misconception not in c["misconceptions"]:
             c["misconceptions"] = (c["misconceptions"] + [misconception])[-6:]
@@ -121,14 +133,16 @@ class LearnerModel:
         return c
 
     @staticmethod
-    def _move(c: dict, outcome: str, now: float) -> None:
+    def _move(c: dict, outcome: str, now: float, proof: str | None = None) -> None:
         """Move one concept's mastery and next review by one piece of evidence."""
         m, iv = c["mastery"], c["interval_days"]
         if outcome == "taught":
             m = max(m, 0.3)
             iv = 1.0
         elif outcome == "correct":
-            m = m + 0.3 * (1 - m)
+            m = m + GAIN[proof] * (1 - m)
+            if proof != "choice":
+                c["unaided"] = True
             iv = 1.0 if iv < 1 else min(iv * 2.3, 120)
             c["reps"] += 1
         elif outcome == "partial":
@@ -139,14 +153,15 @@ class LearnerModel:
             iv = 0.5
         c["mastery"] = round(m, 3)
         c["interval_days"] = round(iv, 2)
-        c["status"] = status_of(m)
+        c["proofs"] = after(c.get("proofs"), outcome, proof)
+        c["status"] = status_of(m, _unaided(c))
         c["next_review"] = now + iv * DAY
         c["last_seen"] = now
 
     def replay(self, c: dict, evidence: list[dict]) -> dict:
         """The record after more evidence, in the order it happened."""
         for e in evidence:
-            self._move(c, e["outcome"], datetime.strptime(e["t"], "%Y-%m-%d %H:%M").timestamp())
+            self._move(c, e["outcome"], datetime.strptime(e["t"], "%Y-%m-%d %H:%M").timestamp(), e.get("k"))
         c["evidence"] = (c["evidence"] + evidence)[-12:]
         return c
 
@@ -161,7 +176,9 @@ class LearnerModel:
         na, nb = len(a["evidence"]) or 1, len(b["evidence"]) or 1
         m = round((a["mastery"] * na + b["mastery"] * nb) / (na + nb), 3)
         due = min((x for x in (a, b) if x.get("next_review")), key=lambda x: x["next_review"], default=a)
-        return {**a, "mastery": m, "status": status_of(m), "reps": a["reps"] + b["reps"], "interval_days": due["interval_days"], "next_review": due.get("next_review", 0),
+        free = _unaided(a) or _unaided(b)
+        return {**a, "mastery": m, "status": status_of(m, free), "unaided": free,
+                "proofs": list(dict.fromkeys(a.get("proofs", []) + b.get("proofs", []))), "reps": a["reps"] + b["reps"], "interval_days": due["interval_days"], "next_review": due.get("next_review", 0),
                 "last_seen": max(a.get("last_seen", 0), b.get("last_seen", 0)), "evidence": ev[-12:], "misconceptions": mis}
 
     def move_session(self, session_id: str, old: str, new: str) -> int:
@@ -181,6 +198,8 @@ class LearnerModel:
                 else:
                     d = dst[key]
                     d["evidence"] = (d.get("evidence", []) + mine)[-12:]
+                    for e in mine:
+                        d["proofs"] = after(d.get("proofs"), e["outcome"], e.get("k"))
                     d["misconceptions"] = list(dict.fromkeys(d.get("misconceptions", []) + c.get("misconceptions", [])))[-6:]
                 if len(mine) == len(c.get("evidence", [])):
                     del src[key]  # it only came from this session
@@ -199,6 +218,16 @@ class LearnerModel:
         c["misconceptions"] = [m for m in c["misconceptions"] if text.lower() not in m.lower()]
         self.save()
         return len(c["misconceptions"]) < before
+
+    def review_soon(self, slug: str, concept: str, days: float = 1.0) -> bool:
+        """Bring a concept back for review within `days`, unless it's due sooner already."""
+        with self.lock:
+            c = self.course(slug)["concepts"].get(self.book.key(concept))
+            if not c:
+                return False
+            c["next_review"] = min(c.get("next_review") or 9e12, time.time() + days * DAY)
+            self.save()
+            return True
 
     def due(self, slug: str | None = None, now: float | None = None) -> list[dict]:
         now = now or time.time()
@@ -294,12 +323,13 @@ def t_record(args, ctx: ToolContext) -> ToolResult:
             args.get("confidence"),
             args.get("misconception"),
             session=ctx.session.id,
+            proof=None if args["outcome"] == "taught" else shown_by(ctx.session, args.get("proof")),
         )
     except ValueError as e:
         return ToolResult(str(e), is_error=True)
     days = c["interval_days"]
     return ToolResult(
-        f"{c['name']}: {c['status']} (mastery {c['mastery']}), next review in {days:g} day(s)." + note,
+        f"{c['name']}: {c['status']} (mastery {c['mastery']}, level: {level(c['proofs'], ctx.materials.kind(course))}), next review in {days:g} day(s)." + note,
         summary=f"{c['name']} → " + ("introduced" if args["outcome"] == "taught" else c["status"]),
         state_changed=True,
     )
@@ -365,6 +395,11 @@ def t_set_exam(args, ctx: ToolContext) -> ToolResult:
     return ToolResult(f"Saved {args.get('kind', 'exam')} on {args['date']}.", summary=args["date"], state_changed=True)
 
 
+PROOF = {"type": "string", "enum": list(PROOFS),
+         "description": "what the answer showed: choice = picked an option; recall = brought it back unaided from a blank box; explain = own words, every "
+                        "key point; hard = multi-step, new context, combined with another idea, no hints; say = built the sentence from their own language, "
+                        "no word bank; apply = a new case. Leave out if they had hints or the answer in sight."}
+
 TOOLS = [
     Tool(
         "record_learning",
@@ -376,6 +411,7 @@ TOOLS = [
             {
                 "concept": {"type": "string"},
                 "outcome": {"type": "string", "enum": list(OUTCOMES)},
+                "proof": PROOF,
                 "evidence": {"type": "string", "description": "What they said/did, briefly"},
                 "confidence": {"type": "integer", "minimum": 1, "maximum": 5},
                 "misconception": {"type": "string", "description": "The learner reads this in their list of mistakes. One or two plain sentences TO them "
