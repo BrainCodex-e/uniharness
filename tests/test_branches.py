@@ -67,7 +67,7 @@ def test_branch_and_back_over_the_api(cfg):
                   structured_script=[{"summary": "Saw why branches start at open-loop poles (K=0)."}])
     c = TestClient(create_app(cfg, lambda: llm))
     sid = c.post("/api/sessions").json()["state"]["id"]
-    events(c.post(f"/api/sessions/{sid}/chat", data={"text": "teach me root locus"}))
+    events(c.post(f"/api/sessions/{sid}/chat", data={"text": "what is the root locus?"}))
 
     assert c.post(f"/api/sessions/{sid}/branch", json={"topic": ""}).status_code == 400
     d = c.post(f"/api/sessions/{sid}/branch", json={"topic": "why K=0 gives the open-loop poles", "quote": "Poles move"}).json()
@@ -76,13 +76,13 @@ def test_branch_and_back_over_the_api(cfg):
     assert "why K=0" in d["first"] and "Poles move" in d["first"]
     # the branch shows only its own chat, after a note pointing at the lesson
     assert d["transcript"] == [{"role": "note", "kind": "branch_of", "sid": sid, "topic": "why K=0 gives the open-loop poles",
-                                "parent_title": "teach me root locus"}]
+                                "parent_title": "what is the root locus?"}]
 
     events(c.post(f"/api/sessions/{bid}/chat", data={"text": d["first"]}))
     call = llm.calls[1]
-    assert "You're in a branch" in call["system"][1]["text"] and "teach me root locus" in call["system"][1]["text"]
+    assert "You're in a branch" in call["system"][1]["text"] and "what is the root locus?" in call["system"][1]["text"]
     sent = json.dumps(call["messages"])
-    assert "teach me root locus" in sent and "Poles move as K grows." in sent  # the tutor has the lesson as context
+    assert "what is the root locus?" in sent and "Poles move as K grows." in sent  # the tutor has the lesson as context
     tr = c.get(f"/api/sessions/{bid}").json()["transcript"]
     assert [m["role"] for m in tr] == ["note", "user", "assistant"]
 

@@ -1,6 +1,7 @@
 ---
 name: grill-me
 command: grill
+probe: once
 description: Rapid-fire, escalating questions that hunt for holes in what you think you know. Exam-pressure mode.
 blurb: "Rapid, harder-and-harder questions to expose gaps"
 ---

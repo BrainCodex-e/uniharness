@@ -104,6 +104,8 @@ Every lesson starts in a **probe phase**: `/teach`, `/lecture`, `/intuition`, `/
 4. Binary search for your edge: a strong answer jumps ahead, a miss narrows back.
 5. You get a card: ✅ solid / 🟡 partial / ⭕ gap per strand, your floor, your edge, and where teaching starts. Those results go into your learner model.
 
+**Every chat starts this way, with or without a mode.** Name a topic or ask for an explanation and you get the check and then a plan. Quick questions, small talk and given work (homework, a text to fix, slides) are simply answered. If the tutor starts teaching in plain text without a plan, the app sends it back to make one.
+
 It opens with a **start card**: a short intro to the topic, what you could focus on, and how to begin (quick check, or overview first). Each question has a short explanation above it, and once you answer, the card shows whether you were right, the right answer and why. The assessment lists what you got right and wrong. The app enforces this: a question without its explanation is refused.
 
 The rules live in `uniharness/prompts/probe.md`; edit them to change how it measures.
