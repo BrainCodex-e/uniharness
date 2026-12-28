@@ -1345,19 +1345,28 @@ async function loadSkills(){
 }
 
 /* ---------------- sessions ---------------- */
+// Each tab keeps its chat in its own address (/#<chat id>), so tabs don't pull each other onto one chat.
+// localStorage still holds the last chat opened anywhere, for a tab that has none in its address.
+function rememberChat(id){ localStorage.setItem("uh_sid", id); history.replaceState(null, "", "#" + id); tellOpen(); }
+// This tab's own id. The server wraps a chat up when the last tab that has it open leaves it, not while another tab still has it.
+const TAB = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const tellOpen = () => { if (state.sid) fetch(`/api/sessions/${state.sid}/open?tab=${TAB}`, { method:"POST" }).catch(() => {}); };
+setInterval(tellOpen, 60000);  // also while the tab is hidden: a hidden tab still has the chat open
+const chatInAddress = () => decodeURIComponent(location.hash.slice(1));
+window.addEventListener("hashchange", () => { const id = chatInAddress(); if (id && id !== state.sid) openSession(id); });
 async function openSession(id){
   closeBrain();
-  if (state.sid && state.sid !== id) fetch(`/api/sessions/${state.sid}/wrap`, { method:"POST" }).catch(() => {});  // wrap the one you're leaving
+  if (state.sid && state.sid !== id) fetch(`/api/sessions/${state.sid}/wrap?tab=${TAB}`, { method:"POST" }).catch(() => {});  // wrap the one you're leaving
   const r = await fetch(`/api/sessions/${id}`); if (!r.ok) return newSession();
-  const d = await r.json(); state.sid = id; localStorage.setItem("uh_sid", id);
+  const d = await r.json(); state.sid = id; rememberChat(id);
   applyState(d.state); renderTranscript(d.transcript);
 }
 async function newSession(subject = null){
   const fd = new FormData(); if (subject) fd.append("course", subject);  // a fresh session has no subject unless you asked for one
-  if (state.sid) fd.append("prev", state.sid);  // the session you're leaving gets wrapped up in the background
+  if (state.sid){ fd.append("prev", state.sid); fd.append("tab", TAB); }  // the session you're leaving gets wrapped up in the background
   const r = await fetch("/api/sessions", { method:"POST", body:fd });
   if (!r.ok){ $("#thread").innerHTML = `<div class="errbox">${esc((await r.json()).detail || "Could not start")}</div>`; return; }
-  const d = await r.json(); state.sid = d.state.id; localStorage.setItem("uh_sid", state.sid);
+  const d = await r.json(); state.sid = d.state.id; rememberChat(state.sid);
   applyState(d.state); renderTranscript(d.transcript); $("#input").focus();
 }
 
@@ -1488,7 +1497,7 @@ window.addEventListener("drop", e => { e.preventDefault(); dragDone(); if (!inLi
 
 /* ---------------- sidebar actions ---------------- */
 $("#newBtn").onclick = () => newSession();
-window.addEventListener("pagehide", () => { if (state.sid) navigator.sendBeacon(`/api/sessions/${state.sid}/wrap`); });
+window.addEventListener("pagehide", () => { if (state.sid) navigator.sendBeacon(`/api/sessions/${state.sid}/wrap?tab=${TAB}`); });
 $("#courseSel").onchange = async e => {
   let v = e.target.value;
   if (v === "__new"){
@@ -3395,7 +3404,7 @@ $("#agentSave").onclick = async () => {
 /* ---------------- boot ---------------- */
 (async () => {
   await loadSkills();
-  const saved = localStorage.getItem("uh_sid");
+  const saved = chatInAddress() || localStorage.getItem("uh_sid");
   if (saved){ const r = await fetch(`/api/sessions/${saved}`); if (r.ok){ return openSession(saved); } }
   const list = await (await fetch("/api/sessions")).json();
   const open = list.find(s => !s.ended);
