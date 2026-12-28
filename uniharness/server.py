@@ -157,6 +157,24 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
                 if s.wrapped_upto < len(s.messages) and _t.time() - s.last_active > 20 * 60:
                     wrap_async(sid)
 
+    # Which browser tabs have each chat open: {chat id: {tab id: last report}}. A tab reports every minute, even hidden,
+    # and says so when it closes. Leaving a chat wraps it only when no other tab still has it, so a chat open in two
+    # tabs isn't wrapped while you use it. A tab that went quiet (a crash) stops counting after OPEN_FOR seconds.
+    open_tabs: dict[str, dict[str, float]] = {}
+    OPEN_FOR = 10 * 60
+
+    def leave(sid: str | None, tab: str | None):
+        """This tab is done with that chat: wrap it, unless another tab still has it open."""
+        import time as _t
+
+        if not sid:
+            return
+        tabs = open_tabs.get(sid, {})
+        tabs.pop(tab or "", None)
+        if not any(_t.time() - seen < OPEN_FOR for seen in list(tabs.values())):
+            open_tabs.pop(sid, None)
+            wrap_async(sid)
+
     if managed:  # the real app: wrap sessions that have gone quiet for 20 minutes
         threading.Thread(target=idle_wrapper, daemon=True).start()
 
@@ -165,16 +183,26 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
         """The page saw you reading, scrolling or typing: count it as study time. Saved with the next message."""
         return {"focus_minutes": get_agent(sid).session.touch_focus()}
 
-    @app.post("/api/sessions/{sid}/wrap")
-    def wrap(sid: str):
+    @app.post("/api/sessions/{sid}/open")
+    def session_open(sid: str, tab: str):
+        """A tab still has this chat open (sent every minute, also while the tab is hidden)."""
+        import time as _t
+
         get_agent(sid)
-        wrap_async(sid)
+        open_tabs.setdefault(sid, {})[tab] = _t.time()
+        return {"ok": True}
+
+    @app.post("/api/sessions/{sid}/wrap")
+    def wrap(sid: str, tab: str = ""):
+        """The tab left this chat (another chat, or the tab closed)."""
+        get_agent(sid)
+        leave(sid, tab)
         return {"ok": True}
 
     @app.post("/api/sessions")
-    def new_session(course: str | None = Form(None), prev: str | None = Form(None)):
+    def new_session(course: str | None = Form(None), prev: str | None = Form(None), tab: str | None = Form(None)):
         """A fresh session. It has no subject unless one was asked for."""
-        wrap_async(prev)
+        leave(prev, tab)
         try:
             a = Agent(cfg, llm(), brain_llm=brain_llm())
         except Exception as e:

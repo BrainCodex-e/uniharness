@@ -630,8 +630,10 @@ class Agent:
                 out["brain"] = len(r.get("created", []))
         except Exception:
             traceback.print_exc()
-        text = self._transcript_text(s.messages[s.wrapped_upto:upto])
-        if len(text) > 300 and hasattr(self.brain_llm, "structured"):
+        # memory takes only what's new, but the summary is of the whole chat: it replaces this chat's earlier summary,
+        # so a chat wrapped twice (you came back after 20 quiet minutes) still keeps its start in your records
+        text = self._transcript_text(s.messages[:upto])
+        if len(text) > 300 and self._transcript_text(s.messages[s.wrapped_upto:upto]).strip() and hasattr(self.brain_llm, "structured"):
             try:
                 w = self.brain_llm.structured("Summarise a tutoring session for the learner's own records, briefly and concretely.",
                                               text[-24000:], self.WRAP_SCHEMA)
