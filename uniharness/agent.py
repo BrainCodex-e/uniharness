@@ -347,7 +347,7 @@ class Agent:
                 s.parked.append({"text": rest, "t": datetime.now().strftime("%H:%M"), "done": False})
             return None, say("Parked 🅿️" if rest else "Usage: `/park <thought>`")
         if cmd == "break":
-            s.focus_started_at = time.time()
+            s.reset_focus()
             return None, say("Timer reset. Enjoy the break. Water, stretch, look at something far away. Type anything when you're back.")
         if cmd in ("finish", "submit"):
             if not self.exam_active():
@@ -384,6 +384,7 @@ class Agent:
         state {...} · error {message} · done {}
         """
         closed = False
+        self.session.touch_focus()
         try:
             yield from self._send(text, attachments or [], answer)
         except GeneratorExit:  # the browser went away mid-reply: still save, just don't talk to it
@@ -484,7 +485,8 @@ class Agent:
                 w = self.brain_llm.structured("Summarise a tutoring session for the learner's own records, briefly and concretely.",
                                               text[-24000:], self.WRAP_SCHEMA)
                 out.update(w)
-                if s.course and s.id not in DELETED:
+                # a deleted chat still leaves its summary with its subject: memory belongs to the subject
+                if s.course and (s.id not in DELETED or (s.course != self.GENERAL and self.materials.exists(s.course))):
                     c = self.learner.course(s.course)
                     entry = {"date": datetime.now().strftime("%Y-%m-%d"), "session": s.id, "summary": w.get("summary", ""),
                              "next_steps": w.get("next_steps", "")}

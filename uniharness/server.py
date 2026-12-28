@@ -160,6 +160,11 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     if managed:  # the real app: wrap sessions that have gone quiet for 20 minutes
         threading.Thread(target=idle_wrapper, daemon=True).start()
 
+    @app.post("/api/sessions/{sid}/active")
+    def session_active(sid: str):
+        """The page saw you reading, scrolling or typing: count it as study time. Saved with the next message."""
+        return {"focus_minutes": get_agent(sid).session.touch_focus()}
+
     @app.post("/api/sessions/{sid}/wrap")
     def wrap(sid: str):
         get_agent(sid)
@@ -1150,6 +1155,10 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
     @app.get("/library.js")
     def library_js():
         return FileResponse(WEB / "library.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/i18n.js")
+    def i18n_js():
+        return FileResponse(WEB / "i18n.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     @app.get("/setup.js")
     def setup_js():

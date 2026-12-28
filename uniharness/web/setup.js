@@ -71,7 +71,7 @@
     "The sign-in isn't running any more. Start it again.": "ההתחברות כבר לא פעילה. צריך להתחיל אותה מחדש.",
     "It didn't answer. Check that it's signed in, then try again.": "לא התקבלה תשובה. כדאי לבדוק שהחשבון מחובר ולנסות שוב."
   };
-  let lang = localStorage.getItem("uh_setup_lang") || ((navigator.language || "").startsWith("he") ? "he" : "en");
+  let lang = UI.lang;  // one language for the whole app (i18n.js); this dialog brings its own words
   const t = s => (lang === "he" && HE[s]) || s, dir = () => lang === "he" ? "rtl" : "ltr";
   const side = v => v ? "auto" : dir();  // an empty field follows the page, a filled one follows its text
   const head = (title, lead) => { dlg.dir = dir(); dlg.lang = lang; return `<div class="sutop"><h2 id="suTitle">${t(title)}</h2><button class="btn" data-lang lang="${lang === "he" ? "en" : "he"}">${lang === "he" ? "English" : "עברית"}</button></div>
@@ -227,7 +227,7 @@
 
   body.addEventListener("click", async e => {
     const b = e.target.closest("button"); if (!b) return; const D = b.dataset;
-    if ("lang" in D){ lang = lang === "he" ? "en" : "he"; localStorage.setItem("uh_setup_lang", lang); if ($("#suName")){ if (SU.help) SU.help.typed = $("#suAnswer").value; readForm(); stepProfile(); } else stepAgent(); $("[data-lang]").focus(); }
+    if ("lang" in D){ UI.set(lang === "he" ? "en" : "he"); $("[data-lang]").focus(); }
     else if ("help" in D){ SU.undo = null; SU.help = { log:[{ who:"ai", text:"Think of something you learned well. What helped it click: an example, a picture, trying it yourself, or something else?" }], draft:"" }; drawHelp(); }
     else if ("use" in D) useDraft();
     else if ("unhelp" in D){ SU.help = null; drawHelp(); }
@@ -247,6 +247,10 @@
     }
     else if ("skip" in D){ if (SU.d.current.ready) api("/done", "POST").catch(() => {}); dlg.close(); }  // not connected yet: ask again next time
     else if ("close" in D) dlg.close();
+  });
+  window.addEventListener("uilang", () => {
+    lang = UI.lang; if (!dlg.open) return;
+    if ($("#suName")){ if (SU.help) SU.help.typed = $("#suAnswer").value; readForm(); stepProfile(); } else stepAgent();
   });
   dlg.addEventListener("close", () => { stopLogin(); });
 

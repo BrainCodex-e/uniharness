@@ -11,7 +11,7 @@ UniHarness is a locally run AI tutor that assesses what you know, builds a study
 - **Checks itself:** computable claims go through real Python (numpy, scipy, sympy, python-control) before you see them; factual claims are grounded in your course materials with file+page.
 - **Knows you:** a learner model per course (what's solid, learning or shaky, your misconceptions, spaced-repetition reviews, exam dates).
 - **Knows the course:** searches your lecture PDFs/notes/homework, and a `conventions.md` per course keeps it in your lecturer's notation.
-- **Attention-friendly (helps with ADHD):** short chunks, one question at a time, a visible plan, a parking lot for tangents, a focus timer with break nudges, a 10-minute `/quick` mode for low-energy days, and a focus mode that hides everything else.
+- **Attention-friendly (helps with ADHD):** short chunks, one question at a time, a visible plan, a parking lot for tangents, a focus timer with break nudges (it counts only while you're studying, and starts over after 10 minutes away), a 10-minute `/quick` mode for low-energy days, and a focus mode that hides everything else.
 
 The teaching approach is inspired by [LearnHarness](https://github.com/amosblomqvist/learnharness): find where your understanding ends, plan the shortest path to the goal, then teach one reasoning step at a time with a check after each step. The code here is a separate, much smaller Python implementation.
 
@@ -46,7 +46,7 @@ Prefer the terminal? `uv run uniharness cli` (math shows as raw LaTeX there).
 
 ## 📚 Library: see and control your data
 
-- **Subjects & files:** every subject with its files, sessions and facts. Open, add, move or delete files; see which ones have been read into memory, and read them in one at a time. Files you attached in a chat are listed too; every session in that subject can search them, whichever agent you use.
+- **Subjects & files:** every subject with its files, sessions and facts. Open, add, move or delete files; see which ones have been read into memory, and read them in one at a time. Files you attached in a chat are listed too; every session in that subject can search them, whichever agent you use. Memory belongs to the subject: deleting a chat keeps what it taught, and asks whether to keep its files.
 - **Sessions:** which agent and model answered, how much each session taught you, and its size. Rename, move or delete them.
 - **Memory:** everything in the brain as one list. Search, filter (not tested, shaky, not linked to anything…), then delete or move many at once.
 - **Agents:** each agent's type, account, models and status, and where it was used. Every reply in the chat also shows the agent and model that wrote it.
@@ -199,6 +199,7 @@ The bot runs from this computer (no server anywhere), and only answers the one c
 
 ## Hebrew (RTL)
 
+- **The whole app in Hebrew or English.** Click **עברית** / **English** at the top of the sidebar; it switches right away. The first time, it follows your browser's language. Your chats, subjects, files and notes are never translated. The circuit lab and the presentation page are still in English. To fix or add a translation, edit `uniharness/web/i18n.js`.
 - **Every paragraph picks its own direction.** Hebrew reads right-to-left and English left-to-right, even in a mixed message. Lists and quotes follow their first word; text boxes follow what you type.
 - **Math and code always stay left-to-right**, so $\omega_c = 1/RC$ inside a Hebrew sentence comes out the right way round.
 - **Backwards PDFs are fixed.** Many Hebrew lecture PDFs store text in visual order, which extracts as "לגעמה". Pages like that are detected from final letters (ם ן ץ…) that sit at the start of words, then flipped. Formulas and numbers inside them are kept intact.
