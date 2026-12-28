@@ -1,6 +1,8 @@
 """The learning plan map: validation, statuses, tools, carrying it into the next session."""
 import pytest
 
+from conftest import note_of
+
 from uniharness.agent import Agent
 from uniharness.config import Config
 from uniharness.llm import FakeLLM
@@ -79,8 +81,8 @@ def test_plan_tools_flow_and_next_session(cfg):
     assert "NOT" not in tool_res and "confirm" in tool_res and "STOP" in tool_res
     st = [e for e in evs if e["type"] == "state"][-1]["state"]
     assert st["plan"]["version"] == 1 and st["plan_progress"]["total"] == 4 and not st["plan"]["confirmed"]
-    assert "NOT YET CONFIRMED" in llm.calls[1]["system"][1]["text"]
     list(a.send("The plan looks good, let's start."))
+    assert "NOT YET CONFIRMED" in note_of(llm.calls[2])
     assert a.session.plan["confirmed"] and a.session.plan["current"] == "conv"
     evs = list(a.send("f*g = ∫ f(τ) g(t−τ) dτ"))
     st = [e for e in evs if e["type"] == "state"][-1]["state"]
@@ -91,7 +93,7 @@ def test_plan_tools_flow_and_next_session(cfg):
     b = Agent(cfg, FakeLLM([[{"type": "tool_use", "name": "plan_continue", "input": {}}], [{"type": "text", "text": "Welcome back."}]]))
     list(b.send("/course Probability"))
     st = [e for e in list(b.send("let's continue")) if e["type"] == "state"][-1]["state"]
-    assert "Unfinished plan" in b.llm.calls[0]["system"][1]["text"]
+    assert "Unfinished plan" in note_of(b.llm.calls[0])
     assert b.session.plan["goal"] == "Characteristic functions" and b.session.plan["confirmed"]
     assert b.session.plan["visits"]["conv"]["correct"] == 1
 

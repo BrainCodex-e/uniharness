@@ -3,6 +3,8 @@ import time
 
 import pytest
 
+from conftest import note_of
+
 from uniharness.agent import Agent
 from uniharness.config import Config
 from uniharness.llm import FakeLLM
@@ -141,8 +143,8 @@ def test_tool_loop_practice_flow(cfg):
     # second model call saw the tool results
     tr = llm.calls[1]["messages"][-1]["content"]
     assert tr[0]["type"] == "tool_result" and "4" in str(tr[0]["content"])
-    assert "Open problems" in llm.calls[1]["system"][1]["text"]
     run(a, "4")
+    assert "Open problems" in note_of(llm.calls[2]) and "answer: 4" in note_of(llm.calls[2])
     assert a.session.problems["p1"]["revealed"]
     assert a.learner.course("math")["concepts"]["addition"]["status"] in ("shaky", "learning")
     # transcript hides the secret but keeps chips
@@ -186,7 +188,7 @@ def test_end_session_saved_for_next_time(cfg):
     b = Agent(cfg, FakeLLM([[{"type": "text", "text": "hi"}]]))
     b.session.course = "control"
     run(b, "hi")
-    assert "Did Nyquist." in b.llm.calls[0]["system"][1]["text"]
+    assert "Did Nyquist." in note_of(b.llm.calls[0])
 
 
 # ---------------------------------------------------------------- web server
@@ -204,7 +206,7 @@ def test_server_roundtrip(cfg):
     events = [json.loads(l[6:]) for l in r.text.split("\n\n") if l.startswith("data: ")]
     assert "".join(e.get("text", "") for e in events if e["type"] == "text") == "Hello $x^2$"
     assert events[-1]["type"] == "done"
-    assert llm.calls[0]["messages"][0]["content"][0]["type"] == "image"
+    assert llm.calls[0]["messages"][0]["content"][1]["type"] == "image"
     got = c.get(f"/api/sessions/{sid}").json()
     assert got["transcript"][0]["attachments"] == 1
     assert c.post("/api/courses", data={"name": "Electronics 2"}).json()["slug"] == "electronics-2"

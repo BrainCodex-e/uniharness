@@ -431,6 +431,81 @@ def draw(spec: dict, path: str | None = None):
     return fig, info
 
 
+def draw_snell(spec: dict):
+    """Light hitting a flat surface, with exact angles (no small-angle approximation); returns (fig, info).
+
+    spec = {"n1": 1.5, "n2": 1.0, "angles_deg": [30, 41.8, 50], "show_outcome": true, "title": "..."}
+    One panel per angle (up to 4): incident, reflected and refracted rays, or total internal reflection.
+    show_outcome false draws only the incident ray, for the learner to predict the rest.
+    """
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Arc
+
+    n1, n2 = float(spec["n1"]), float(spec["n2"])
+    angles = [float(a) for a in spec["angles_deg"]]
+    if min(n1, n2) < 1:
+        raise ValueError("n1 and n2 must be at least 1")
+    if not 1 <= len(angles) <= 4 or not all(0 <= a < 90 for a in angles):
+        raise ValueError("give 1 to 4 angles, each from 0 up to (not including) 90 degrees from the normal")
+    shown = spec.get("show_outcome", True)
+    crit = math.degrees(math.asin(n2 / n1)) if n1 > n2 else None
+    fig, axes = plt.subplots(1, len(angles), figsize=(max(5.2, 4.1 * len(angles)), 4.7), squeeze=False)
+    fig.patch.set_facecolor("white")
+    info = [f"critical angle = {crit:.2f} deg" if crit is not None else "no critical angle (n1 <= n2)"]
+
+    def ray(ax, a, b, col, alpha=1.0):
+        ax.plot([a[0], b[0]], [a[1], b[1]], color=col, lw=2.4, alpha=alpha, zorder=4, solid_capstyle="round")
+        m, d = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), (b[0] - a[0], b[1] - a[1])
+        ax.annotate("", xy=(m[0] + 0.05 * d[0], m[1] + 0.05 * d[1]), xytext=m,
+                    arrowprops=dict(arrowstyle="-|>", color=col, alpha=alpha, lw=0, mutation_scale=18), zorder=5)
+
+    def angle(ax, start, end, text, col, r=0.32):
+        if end - start < 1:
+            return
+        ax.add_patch(Arc((0, 0), 2 * r, 2 * r, theta1=start, theta2=end, color=col, lw=1.4, zorder=5))
+        mid = math.radians((start + end) / 2)
+        ax.text((r + 0.17) * math.cos(mid), (r + 0.17) * math.sin(mid), text, color=col, ha="center", va="center", fontsize=10, zorder=6,
+                bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.75))
+
+    for ax, a in zip(axes[0], angles):
+        t, s = math.radians(a), n1 / n2 * math.sin(math.radians(a))
+        for y, n in ((0, n1), (-1.15, n2)):
+            ax.axhspan(y, y + 1.15, color="#bae6fd", alpha=min(0.08 + 0.55 * (n - 1), 0.7), lw=0, zorder=0)
+        ax.axhline(0, color="#0369a1", lw=2, zorder=2)
+        ax.plot([0, 0], [-1.05, 1.05], color="#64748b", lw=1, ls=(0, (5, 4)), zorder=1)
+        ax.text(-1.1, 1.03, f"$n_1$ = {n1:g}", va="top", fontsize=11, color="#0369a1")
+        ax.text(-1.1, -1.06, f"$n_2$ = {n2:g}", va="bottom", fontsize=11, color="#0369a1")
+        ray(ax, (-math.sin(t), math.cos(t)), (0, 0), "#dc2626")
+        angle(ax, 90, 90 + a, f"{a:g}°", "#dc2626")
+        tir = s > 1 + EPS
+        t2 = None if tir else math.asin(min(s, 1.0))
+        if tir:
+            info.append(f"theta1 = {a:g} deg: total internal reflection, no refracted ray")
+            name = "total internal reflection"
+        else:
+            info.append(f"theta1 = {a:g} deg: theta2 = {math.degrees(t2):.2f} deg")
+            name = f"$\\theta_2$ = {math.degrees(t2):.1f}°"
+        if shown:
+            # with a refracted ray, the reflected one is usually weak: draw it faint
+            ray(ax, (0, 0), (math.sin(t), math.cos(t)), "#d97706", 1.0 if tir else 0.35)
+            if tir:
+                angle(ax, 90 - a, 90, f"{a:g}°", "#d97706")
+            else:
+                ray(ax, (0, 0), (math.sin(t2), -math.cos(t2)), "#2563eb")
+                angle(ax, 270, 270 + math.degrees(t2), f"{math.degrees(t2):.1f}°", "#2563eb")
+        ax.set_title(f"$\\theta_1$ = {a:g}°" + (f"  →  {name}" if shown else "  →  ?"), fontsize=11)
+        ax.set(xlim=(-1.15, 1.15), ylim=(-1.15, 1.15), aspect="equal", xticks=[], yticks=[])
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+    if spec.get("title"):
+        fig.suptitle(spec["title"], fontsize=12.5)
+    fig.tight_layout()
+    return fig, "\n".join(info)
+
+
 def describe(elems, obj, imaging: Imaging, units="") -> str:
     lines = []
     for im in imaging.images:

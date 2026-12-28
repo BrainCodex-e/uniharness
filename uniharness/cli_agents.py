@@ -79,6 +79,9 @@ def build_prompt(agent: "Agent", content: list[dict], image_paths: list[str], ki
     user = ""
     if history:
         user += f"<conversation_so_far>\n{history}\n</conversation_so_far>\n\n"
+    note = agent.context_note()[0] if hasattr(agent, "context_note") else ""
+    if note:  # after the history: everything before it stays the same from turn to turn, so it can be reused from a cache
+        user += note + "\n\n"
     user += f"<learner_message>\n{text}\n" + ("\n".join(extra) + "\n" if extra else "") + "</learner_message>"
     return system, user
 

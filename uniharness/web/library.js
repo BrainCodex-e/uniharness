@@ -80,6 +80,35 @@ async function renderLib(){
 }
 
 /* ---- subjects & files */
+const MAX_FILE = 30 * 1024 * 1024;  // the server's limit
+function dropToLibrary(dt){  // a file dropped anywhere on the library goes to the subject that's open
+  const folders = new Set([...dt.items].filter(x => x.kind === "file").flatMap((x, n) => x.webkitGetAsEntry?.()?.isDirectory ? [n] : []));
+  const files = [...dt.files].filter((f, n) => !folders.has(n));
+  if (LIB.tab !== "subjects" || !$("#lsUp")) return toast("Open a subject first, then drop the files there");
+  if (folders.size && !files.length) return toast("Folders can't be added. Drop the files inside them");
+  addToLibrary(files, folders.size);
+}
+async function addToLibrary(files, folders = 0){
+  const to = LIB.target; if (!files.length || !to || LIB.adding) return;
+  LIB.adding = true;
+  try {
+    const big = files.filter(f => f.size > MAX_FILE), same = files.filter(f => f.size <= MAX_FILE && to.have.has(f.name));
+    let go = files.filter(f => f.size <= MAX_FILE);
+    if (same.length){
+      const k = await askChoice("Replace files you already have?", same.map(f => f.name).join(", "), [["replace", "Replace them", "The old versions aren't kept."], ["skip", "Keep the old ones", "Only files with new names are added."]]);
+      if (!k) return;
+      if (k === "skip") go = go.filter(f => !same.includes(f));
+    }
+    const left = [...(big.length ? [`Larger than 30 MB: ${big.map(f => f.name).join(", ")}`] : []), ...(folders ? ["Folders can't be added. Drop the files inside them"] : [])];
+    if (!go.length){ if (left.length) toast("⚠ " + left.join(" · ")); return; }
+    const box = $("#lsUp"); if (box){ box.disabled = true; box.querySelector("b").textContent = "Adding…"; }
+    const fd = new FormData(); go.forEach(f => fd.append("files", f));
+    let ok = false, d = {};
+    try { const r = await fetch(`/api/courses/${encodeURIComponent(to.slug)}/upload`, { method:"POST", body:fd }); ok = r.ok; d = await r.json(); } catch { ok = false; }
+    await libChanged();
+    toast(ok ? [`Added ${plural(d.saved.length, "file")} to ${to.name}`, ...left].join(" · ") : "⚠ " + (typeof d.detail === "string" ? d.detail : "Upload failed"));
+  } finally { LIB.adding = false; }
+}
 async function libSubjects(o){
   const subs = [...o.subjects].sort((a, b) => a.open - b.open || b.last - a.last);
   if (!subs.some(s => s.slug === LIB.subject)) LIB.subject = (subs.find(s => s.slug === (state.st || {}).course) || subs[0] || {}).slug || null;
@@ -102,12 +131,13 @@ async function libSubjects(o){
   const chatRead = f => { const own = files.find(x => x.path === f.kept);
     return own ? readState(own) : f.readable ? `<button class="lnkb" data-cread="${esc(f.path)}">Read into memory</button>` : `<span class="muted">not a text file</span>`; };
   $("#libSub").innerHTML = `<div class="libh"><h3>${own(s.name)}</h3>
-      <button class="btn" id="lsStart">＋ New session here</button><button class="btn" id="lsUp">📎 Add files</button>${s.open ? "" : `<button class="btn" id="lsRen">Rename</button><button class="btn" id="lsDel">🗑 Delete</button>`}</div>
+      <button class="btn" id="lsStart">＋ New session here</button>${s.open ? "" : `<button class="btn" id="lsRen">Rename</button><button class="btn" id="lsDel">🗑 Delete</button>`}</div>
     <p class="muted">${s.open ? "Sessions you started without picking a subject, and anything saved from them." : `${plural(s.concepts, "concept")} tracked${s.due ? ` · ${s.due} due for review` : ""}${s.last ? ` · last studied ${fmtDay(s.last)}` : ""}`}</p>
     ${ix.pages || ix.pictures ? `<div class="libix"><span>🔎 ${ix.model === "ready" ? (ix.meaning < ix.pages ? `Preparing search: ${ix.meaning} of ${plural(ix.pages, "page")}` : `${plural(ix.pages, "page")} searchable by words and by meaning, in any language`) : `${plural(ix.pages, "page")} searchable by exact words`}${ix.described ? ` · ${ix.described} picture pages described` : ""}</span>
       ${ix.model === "download" ? `<button class="btn" id="ixGet" title="Runs on this computer; your files aren't sent anywhere">Search by meaning too (${ix.model_mb} MB download)</button>` : ix.model === "install" ? `<span class="muted">For search by meaning: <code>pip install 'uniharness[semantic]'</code></span>` : ""}
       ${ix.pictures ? `<button class="btn" id="ixDesc" title="Your background agent looks at each page once and writes down what it shows. Uses a little of your plan.">Describe ${plural(ix.pictures, "picture page")}</button>` : ""}</div>` : ""}
     <h4>Files <span class="n">${files.length}</span></h4>
+    <button class="libdrop" id="lsUp"><b>Drop files here</b><span>or click to choose. PDFs, notes or photos, up to 30 MB each</span></button>
     ${files.length ? `<table class="libt"><thead><tr><th>Name</th><th>Size</th><th>Changed</th><th>Memory</th><th></th></tr></thead><tbody>${files.map(f => `<tr>
       <td class="nm"><a href="/api/library/file?subject=${encodeURIComponent(s.slug)}&path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener" title="${esc(f.path)}">${f.note ? "📝" : "📄"} ${esc(f.name)}</a>${f.note ? ` <span class="tag">note by the tutor</span>` : ""}</td>
       <td>${fmtSize(f.size)}</td><td>${fmtDay(f.modified)}</td><td>${readState(f)}</td>
@@ -142,10 +172,8 @@ async function libSubjects(o){
     if (!k) return; const r = await file("delete", b.dataset.del, { forget: k === "forget" }); toast("Moved to the trash", undoTo(r.trash)); libChanged(); });
   $("#lsMem").onclick = () => { LIB.f = { q:"", type:"", subject:s.slug, show:"", sort:"new" }; LIB.tab = "memory"; renderLib(); };
   $("#lsStart").onclick = () => { closeLibrary(); newSession(s.open ? null : s.slug); };
-  $("#lsUp").onclick = () => { const i = document.createElement("input"); i.type = "file"; i.multiple = true; i.onchange = async () => { if (!i.files.length) return;
-    const fd = new FormData(); [...i.files].forEach(f => fd.append("files", f));
-    const r = await fetch(`/api/courses/${encodeURIComponent(s.slug)}/upload`, { method:"POST", body:fd }), d = await r.json();
-    toast(r.ok ? `Added ${plural(d.saved.length, "file")} to ${s.name}` : "⚠ " + (d.detail || "Upload failed")); libChanged(); }; i.click(); };
+  $("#lsUp").onclick = () => { const i = document.createElement("input"); i.type = "file"; i.multiple = true; i.onchange = () => addToLibrary([...i.files]); i.click(); };
+  LIB.target = { slug:s.slug, name:s.name, have:new Set(files.filter(f => f.path.startsWith("materials/")).map(f => f.path.slice(10))) };
   if (!s.open){
     $("#lsRen").onclick = async () => { const name = await askText("Rename subject", s.name); if (name){ await libApi("/subject", { action:"rename", subject:s.slug, name }); libChanged(); } };
     $("#lsDel").onclick = async () => { const k = await askChoice(`Delete “${s.name}”?`, `Its ${plural(s.files, "file")} and progress go to the trash. Its ${plural(s.sessions, "session")} stay, without a subject.`, [

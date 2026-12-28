@@ -7,8 +7,9 @@ subscription instead of a pay-per-use API bill.
 How it fits the harness
 - UniHarness's tools (python, materials, brain, learner model, plan…) become an in-process MCP server.
 - Claude Code's own built-in tools (shell, file edits, web) are switched off; the tutor only gets ours.
-- Each message is one SDK `query`, resuming the same Claude Code session, with a freshly built system
-  prompt (so the brain context, phase and learner model are current every turn).
+- Each message is one SDK `query`, resuming the same Claude Code session. The system prompt only
+  changes with the mode, subject or tools; what changes every message (memory, learner model, plan) travels with the
+  message itself, so everything before it can be reused from the cache.
 - Events are translated into the same UI events the API backend produces, so the web app and CLI
   don't know or care which backend is running.
 """
@@ -79,6 +80,7 @@ class SubscriptionBackend:
         opts = dict(
             tools=[],  # no built-in Claude Code tools (shell, edits, web): only UniHarness tools
             setting_sources=[],  # don't pull in your global CLAUDE.md / settings
+            strict_mcp_config=True,  # nor the connectors of your Claude account: hundreds of unrelated tools, ~280k tokens a time
             permission_mode="default",
             # Claude Code echoes whole messages back (PDFs, photos, plots in tool results); the SDK's 1 MB default
             # makes a single big attachment fail the turn with "JSON message exceeded maximum buffer size".
@@ -105,7 +107,12 @@ class SubscriptionBackend:
         sess = agent.session
         from .turns import claude_handover
 
+        from .older import upto
+
         resume, content = claude_handover(sess, content)
+        started_from = upto(sess)  # if the older part is left to the brain while this reply runs, that's for the next one
+        note, told = agent.context_note(sess.sent if resume else {})
+        content = [{"type": "text", "text": note}, *content] if note else content
         model, effort = self.turn_model_effort(agent)
         rec = TurnRecorder(agent, events)
         rec.model_hint = model or self.model
@@ -121,7 +128,9 @@ class SubscriptionBackend:
         thinking = thinking_option(rec.thinking.on and which not in no_thinking)
         options = self._base_options(
             tools=native,  # only read-only web tools from Claude Code itself; no shell, no file edits
-            system_prompt=system,
+            # Without snapshot=False a resumed session keeps the instructions of its first message and silently ignores these:
+            # a mode, subject or phase chosen later would never reach the tutor.
+            system_prompt={"type": "custom", "prompt": system, "snapshot": False},
             mcp_servers={SERVER: server},
             allowed_tools=[mcp_name(t.name) for t in agent.tools.values()] + native,
             model=model,
@@ -156,7 +165,9 @@ class SubscriptionBackend:
             yield ev
         rec._flush_results()
         if sess.sdk_session_id and not rec.errored:
-            sess.sdk_synced = len(sess.messages)
+            sess.sdk_synced, sess.sent = len(sess.messages), told
+            if not resume:
+                sess.sdk_from = started_from
 
     # -- background jobs (brain extraction) ----------------------------------
     def structured(self, system: str, prompt: str | list[dict], schema: dict) -> dict:

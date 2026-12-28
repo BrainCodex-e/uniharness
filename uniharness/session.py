@@ -27,10 +27,12 @@ class Session:
     title: str = "New session"
     course: str | None = None  # course slug
     skill: str | None = None  # active skill name
+    extras: list = field(default_factory=list)  # more skills the learner added to this session; `skill` leads
     plan: dict | None = None  # {"goal": str, "steps": [{"title": str, "status": "todo|doing|done|skipped"}]}
     problems: dict = field(default_factory=dict)  # practice problems with committed answers
     parked: list = field(default_factory=list)  # tangents parked for later
     phase: str | None = None  # "probe" while measuring what the learner knows, then "teach"
+    start_card: str | None = None  # the start card of this probe (begin_probe); no opening questions before it
     assessment: dict | None = None  # result of the probe: goal, strands, floor, ceiling, start point
     brain_upto: int = 0  # messages before this index have been extracted into the brain
     questions: dict = field(default_factory=dict)  # question cards: public part + hidden answer + learner's answer
@@ -39,12 +41,16 @@ class Session:
     # leading messages are the lesson's, copied in as context (hidden in its transcript, never extracted again).
     branches: list = field(default_factory=list)  # [{"id", "topic", "at", "status": "open|back", "summary"?, "back_at"?}]
     parent: str | None = None
+    lineage: list = field(default_factory=list)  # on a branch: the lessons its copied messages come from
     branch_topic: str = ""
     branch_quote: str = ""
     branch_from: int = 0
     uploads: list = field(default_factory=list)  # names of the files the learner attached in this chat (kept in <id>_files/)
     sdk_session_id: str | None = None  # Claude Code session this conversation continues (subscription backend)
     sdk_synced: int = 0  # how many of our messages that Claude Code session has seen (anything newer came from another agent)
+    sdk_from: int = 0  # where the chat began for that Claude Code session (older["upto"]; 0: it saw the whole chat)
+    sent: dict = field(default_factory=dict)  # what that session was already told in context notes (Agent.context_note)
+    older: dict = field(default_factory=dict)  # the older part of a long chat, looked up in the brain (older.py)
     tool_groups: list = field(default_factory=list)  # tool groups loaded in this session (see tools/groups.py)
     agent: str | None = None  # the agent chosen for this conversation (None: the default from settings)
     agent_log: list = field(default_factory=list)  # [{"at": message index, "agent": label}] where the agent changed
@@ -69,6 +75,12 @@ class Session:
     wrapped_upto: int = 0  # messages before this index have been wrapped up (memory + summary)
     channel: str | None = None  # "phone" for the Telegram buddy's session
     exam: dict | None = None  # timed mock exam in progress: {started, minutes, ends, questions, submitted}
+
+    def lead_with(self, name: str) -> None:
+        """Make this skill the leading one. The one it replaces stays in the session if this one was already part of it."""
+        if name in self.extras:
+            self.extras = [x for x in self.extras if x != name] + ([self.skill] if self.skill else [])
+        self.skill = name
 
     # --- persistence -----------------------------------------------------
     def path(self, sessions_dir: Path) -> Path:
@@ -198,6 +210,7 @@ class Session:
             "title": self.title,
             "course": self.course,
             "skill": self.skill,
+            "extras": self.extras,
             "phase": self.phase,
             "assessment": self.assessment,
             "plan": self.plan,

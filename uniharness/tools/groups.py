@@ -33,11 +33,11 @@ GROUPS: dict[str, dict] = {
         "prompt": '# Circuit lab\n- **Circuit lab** (`show_circuit`): for any circuits or electronics topic, put the actual circuit in the simulator instead of describing it. The learner sees it live, with current flow, voltage colours, a scope, DC operating point and Bode plot, and can tweak values with sliders. Ask them to *predict* first ("what happens to V_C when I close the switch?"), then run. They can also draw their own circuit (🔌 in the top bar) and send it to you: you get its netlist, node voltages and scope readings.',
     },
     "optics": {
-        "about": "traced ray diagrams for lenses, mirrors and refraction (draw_optics)",
-        "tools": ["draw_optics"],
+        "about": "traced ray diagrams for lenses, mirrors and refraction (draw_optics, draw_snell)",
+        "tools": ["draw_optics", "draw_snell"],
         "skills": [],
-        "triggers": r"\b(lens|lenses|mirror|rays?|ray diagram|refract\w*|focal|optic\w*|snell|magnification|aperture|telescope|microscope)\b|עדשה|עדשות|מראה קעורה|מראה קמורה|מראה מישורית|אופטיקה|שבירת אור|מקדם שבירה|מוקד|קרני אור|קרן אור",
-        "prompt": '# Ray diagrams\n- **Ray diagrams** (`draw_optics`): for any geometric-optics question (lenses, mirrors, refraction at surfaces, stops, multi-element systems), draw the real traced diagram instead of describing one. It returns the computed image positions and magnifications, so check them against your own calculation. To make the learner predict, draw with `show_image: false` and ask a question card first. The learner can sketch setups too: the drawing pad has optics stamps (lens, mirror, axis, rays, F).',
+        "triggers": r"\b(lens|lenses|mirror|rays?|ray diagram|refract\w*|focal|optic\w*|snell|magnification|aperture|telescope|microscope|critical angle|total internal reflection)\b|חוק סנל|זווית קריטית|הזווית הקריטית|החזרה פנימית|עדשה|עדשות|מראה קעורה|מראה קמורה|מראה מישורית|אופטיקה|שבירת אור|מקדם שבירה|מוקד|קרני אור|קרן אור",
+        "prompt": '# Ray diagrams\n- Explaining where light goes? Draw it first, then explain from the drawing, even in a one-paragraph answer.\n- **Ray diagrams** (`draw_optics`): for any geometric-optics question (lenses, mirrors, refraction at surfaces, stops, multi-element systems), draw the real traced diagram instead of describing one. It returns the computed image positions and magnifications, so check them against your own calculation. To make the learner predict, draw with `show_image: false` and ask a question card first. For Snell\'s law, the critical angle and total internal reflection use `draw_snell`, which is exact at any angle. The learner can sketch setups too: the drawing pad has optics stamps (lens, mirror, axis, rays, F).',
     },
     "slides": {
         "about": "presentations you'll give: build, edit and rehearse slide decks (make_slides/edit_slides/read_slides)",
@@ -75,6 +75,15 @@ _TRIG = {k: re.compile(g["triggers"], re.I) for k, g in GROUPS.items()}
 def triggered(text: str) -> set[str]:
     """Groups a learner's message clearly calls for (cheap keyword check; the tutor can still load others)."""
     return {k for k, rx in _TRIG.items() if text and rx.search(text)}
+
+
+DRAWING = {"circuits", "optics"}
+
+
+def for_topic(text: str) -> set[str]:
+    """Drawing groups the lesson itself calls for (its subject, plan and current step). The learner may only be clicking
+    answers on cards, so their own words can't be the only way to a diagram."""
+    return triggered(text) & DRAWING
 
 
 def for_skill(skill: str | None) -> set[str]:

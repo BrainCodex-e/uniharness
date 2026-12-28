@@ -41,7 +41,6 @@ from collections import defaultdict
 from datetime import datetime
 
 from .search import BM25, similarity
-from .store import read_json, slugify
 
 W = {
     "because": 1.0,
@@ -89,7 +88,7 @@ class MemoryGraph:
         except OSError:
             sess = 0
         return (self.brain.version, len(self.brain.nodes), len(self.brain.chains), len(self.brain.concept_links),
-                getattr(self.learner, "version", 0), sess)
+                getattr(self.learner, "version", 0), self.learner.book.version, sess)
 
     def ensure(self) -> "MemoryGraph":
         with self._lock:
@@ -112,7 +111,7 @@ class MemoryGraph:
         with self._vector_lock:
             self._vector_generation += 1
         self.nodes, self.edges = {}, []
-        learner = self.learner.data.get("courses", {})
+        learner, book = self.learner.data.get("courses", {}), self.learner.book
         course_names = {c["slug"]: c["name"] for c in self.materials.courses()}
 
         # courses
@@ -125,7 +124,8 @@ class MemoryGraph:
             for key, v in c.get("concepts", {}).items():
                 cid = f"concept:{key}"
                 node = self.nodes.get(cid) or self.nodes.setdefault(
-                    cid, {"id": cid, "type": "concept", "label": v.get("name", key), "text": v.get("name", key), "per_course": {}}
+                    cid, {"id": cid, "type": "concept", "label": v.get("name", key), "text": " · ".join([v.get("name", key), *book.other_names(key, v.get("name", key))]),
+                          "names": book.other_names(key, v.get("name", key)), "per_course": {}}
                 )
                 node["per_course"][slug] = {
                     "status": v.get("status"), "mastery": v.get("mastery"), "next_review": v.get("next_review"),
@@ -133,7 +133,7 @@ class MemoryGraph:
                 }
                 self._edge(f"course:{slug}", cid, "covers")
                 for i, m in enumerate(v.get("misconceptions", [])):
-                    mid = self._add(f"mis:{slug}:{key}:{i}", "misconception", m[:80], m, course=slug, concept=v.get("name", key))
+                    mid = self._add(f"mis:{slug}:{key}:{i}", "misconception", m[:80], m, course=slug, concept=v.get("name", key), concept_id=cid)
                     self._edge(mid, cid, "mistake")
                 for ev in v.get("evidence", []):
                     if ev.get("s"):
@@ -168,7 +168,7 @@ class MemoryGraph:
         for n in self.brain.nodes.values():
             fid = self._add(f"fact:{n['id']}", "fact", n["statement"][:90], n["statement"], kind=n["kind"], courses=n["courses"], brain_id=n["id"])
             for con in n.get("concepts", []):
-                cid = f"concept:{slugify(con)}"
+                cid = f"concept:{book.key(con)}"
                 if cid not in self.nodes:  # a topic the brain knows but the learner model hasn't tested yet
                     self._add(cid, "concept", con, con, per_course={})
                 self._edge(fid, cid, "about")
@@ -187,7 +187,7 @@ class MemoryGraph:
             for p in c["premises"]:
                 self._edge(f"fact:{p}", f"fact:{c['conclusion']}", "because")
         for link in self.brain.concept_links.values():
-            a, b = f"concept:{slugify(link['from'])}", f"concept:{slugify(link['to'])}"
+            a, b = f"concept:{book.key(link['from'])}", f"concept:{book.key(link['to'])}"
             for x, name in ((a, link["from"]), (b, link["to"])):
                 if x not in self.nodes:
                     self._add(x, "concept", name, name, per_course={})
@@ -330,13 +330,13 @@ class MemoryGraph:
             frontier = nxt
         return act
 
-    def retrieve(self, query: str, course: str | None = None, quotas: dict | None = None) -> dict[str, list[str]]:
+    def retrieve(self, query: str, course: str | None = None, quotas: dict | None = None, least: float = 0.02) -> dict[str, list[str]]:
         self.ensure()
         q = quotas or {"fact": 10, "concept": 6, "misconception": 4, "session": 3, "source": 4, "exam": 2}
         seeds = self.seeds(query, course)
         act = self.spread(seeds)
         self._record_fire(seeds, act, query)
-        cut = 0.02 * max(act.values(), default=1)  # relative: keep what's meaningfully connected
+        cut = least * max(act.values(), default=1)  # relative: keep what's meaningfully connected
         by_type: dict[str, list[tuple[str, float]]] = defaultdict(list)
         for nid, a in act.items():
             n = self.nodes.get(nid)
@@ -360,15 +360,31 @@ class MemoryGraph:
         }
 
     # -------------------------------------------------------------- context
-    def context_for(self, query: str, course: str | None = None) -> str:
-        r = self.retrieve(query, course)
+    BRIEF = {"fact": 5, "concept": 4, "misconception": 3, "session": 2, "source": 2, "exam": 1}
+    BRIEF_CUT = 0.12  # and only what's clearly connected to the message: brain_search finds the rest
+
+    def around(self, names: list[str]) -> list[str]:
+        """The concepts a step is about, then what they build on: always relevant, whatever the words of the message match."""
+        self.ensure()
+        ids = [i for i in dict.fromkeys(f"concept:{self.learner.book.key(n)}" for n in names if n) if i in self.nodes]
+        return list(dict.fromkeys(ids + [a for a, b, k in self.edges if k == "needed_for" and b in ids]))
+
+    def context_for(self, query: str, course: str | None = None, step: list[str] | None = None) -> str:
+        """step=None: everything related (brain_search). A list: the short version for each message, built around the concepts of
+        the current step."""
+        brief = step is not None
+        r = self.retrieve(query, course, self.BRIEF, self.BRIEF_CUT) if brief else self.retrieve(query, course)
+        if brief and (near := self.around(step)):
+            r["concept"] = list(dict.fromkeys(near[:4] + r.get("concept", [])))[:5]
+            mine = [m for c in near for m, k, _ in self.adj.get(c, []) if k == "mistake"]
+            r["misconception"] = list(dict.fromkeys(mine + r.get("misconception", [])))[:3]
         if not r:
             return ""
         out = []
         facts = r.get("fact", [])
         if facts:
             ids = [self.nodes[f]["brain_id"] for f in facts]
-            nodes, chains = self.brain.expand(ids, limit=len(ids) + 8)
+            nodes, chains = self.brain.expand(ids, limit=len(ids) + (3 if brief else 8))
             out.append("## Facts already in their memory\n" + self.brain.describe(nodes, chains, self.learner.mastery_map()))
         cons = r.get("concept", [])
         if cons:
@@ -446,7 +462,13 @@ class MemoryGraph:
                 links[f"{k}→"].append(self.nodes[b])
             elif b == nid:
                 links[f"←{k}"].append(self.nodes[a])
-        return {**n, "links": {k: [{"id": x["id"], "type": x["type"], "label": x["label"]} for x in v[:30]] for k, v in links.items()}}
+        rank = ["shaky", "learning", "solid"]
+
+        def held(x):  # how well they hold a linked concept, None if it was never tested
+            got = [v["status"] for v in (x.get("per_course") or {}).values() if v.get("status") in rank]
+            return max(got, key=rank.index) if got else None
+
+        return {**n, "links": {k: [{"id": x["id"], "type": x["type"], "label": x["label"], "status": held(x)} for x in v[:30]] for k, v in links.items()}}
 
 
 _graphs: dict[str, MemoryGraph] = {}

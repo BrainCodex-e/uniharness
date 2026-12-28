@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import time
+
 from ..brain import EXTRACT_SCHEMA, import_files, unimported_files
+from ..concepts import note_new
 from . import Tool, ToolContext, ToolResult, obj
 
 LEVELS = {"solid": "✅", "partial": "🟡", "gap": "⭕", "untested": "·"}
@@ -22,10 +25,11 @@ def t_search(args, ctx: ToolContext) -> ToolResult:
 
 def t_add(args, ctx: ToolContext) -> ToolResult:
     payload = {"propositions": args.get("propositions") or [], "chains": args.get("chains") or []}
+    note = note_new(ctx, [c for p in payload["propositions"] for c in p.get("concepts") or []])
     r = ctx.brain.merge(payload, ctx.session.course, {"type": "session", "ref": ctx.session.id})
     msg = f"{len(r['created'])} new, {len(r['reused'])} already known, {len(r['chains'])} chain(s)."
     ids = ", ".join(r["created"] + r["reused"])
-    return ToolResult(f"{msg} Node ids: {ids}", summary=f"+{len(r['created'])} to brain", state_changed=True)
+    return ToolResult(f"{msg} Node ids: {ids}{note}", summary=f"+{len(r['created'])} to brain", state_changed=True)
 
 
 def t_node(args, ctx: ToolContext) -> ToolResult:
@@ -70,17 +74,50 @@ def t_import(args, ctx: ToolContext) -> ToolResult:
 
 # --------------------------------------------------------------------- probe
 def t_begin_probe(args, ctx: ToolContext) -> ToolResult:
-    ctx.session.phase = "probe"
-    ctx.session.assessment = None
-    return ToolResult(
-        "Probe phase on. Measure first; don't teach yet. Finish with probe_done.", summary="measuring", state_changed=True
-    )
+    from .interaction_tools import WAYS
+
+    s = ctx.session
+    intro = str(args.get("intro") or "").strip()
+    if len(intro) < 40:
+        return ToolResult("Give an intro: 2-4 plain sentences on what this topic is and why it matters, for someone who has never met it. "
+                          "It's shown on the start card, before any question.", is_error=True, summary="needs an intro")
+    s.phase, s.assessment = "probe", None
+    if s.channel == "phone":  # no cards there
+        s.start_card = "phone"
+        return ToolResult("Probe phase on. In your message: give the intro, then let them choose: " + " / ".join(w for w, _ in WAYS.values())
+                          + ". Wait for their choice.", summary="measuring", state_changed=True)
+    qid = f"q{len(s.questions) + 1}"
+    opts = [{"id": chr(97 + i), "text": str(t)} for i, t in enumerate([t for t in args.get("focus_options") or [] if str(t).strip()][:5])]
+    public = {"id": qid, "kind": "start", "role": "start", "goal": str(args.get("goal") or ""), "prompt": intro, "options": opts,
+              "ways": [{"id": k, "text": v[0]} for k, v in WAYS.items()], "thinking": False, "confidence": False, "node": None}
+    s.questions[qid] = {**public, "answer": None, "asked": time.time()}
+    s.start_card = qid
+    return ToolResult("The start card is shown: your intro, what they can focus on, and how to begin (check first, overview first, or no "
+                      "questions). End your turn now with at most one short line; their choice arrives as the next message.",
+                      summary="start card", question=public, state_changed=True)
+
+
+def _answers_so_far(s) -> list[str]:
+    """The opening questions with what was right and wrong, for the assessment card."""
+    from .interaction_tools import right_answer
+
+    ids = list(s.questions)
+    ids = ids[ids.index(s.start_card) + 1:] if s.start_card in ids else ids
+    asked, out = [s.questions[i] for i in ids if s.questions[i].get("role") == "probe" and s.questions[i].get("answer")], []
+    for n, q in enumerate(asked, 1):
+        if q.get("verdict"):
+            a = q["answer"]
+            yours = next((o["text"] for o in q["options"] if o["id"] == str(a.get("choice"))), "") if q["kind"] == "choice" else f"{a.get('number', '')} {q.get('unit') or ''}"
+            ok = q["verdict"] == "correct"
+            out.append(f"- {'✓' if ok else '✗'} **{n}.** {' '.join(yours.split())}" + ("" if ok else f" → {' '.join(right_answer(q).split())}"))
+    return out
 
 
 def t_probe_done(args, ctx: ToolContext) -> ToolResult:
     s = ctx.session
     strands = args.get("strands") or []
     course = s.course
+    note = note_new(ctx, [st.get("concept") for st in strands])
     for st in strands:
         lvl = st.get("level")
         if not course or lvl == "untested" or not st.get("concept"):
@@ -93,6 +130,8 @@ def t_probe_done(args, ctx: ToolContext) -> ToolResult:
     lines = [f"**Where you are** · goal: {args.get('goal', '')}"]
     for st in strands:
         lines.append(f"- {LEVELS.get(st.get('level'), '·')} **{st.get('concept', '')}**: {st.get('evidence', '')}")
+    if done := _answers_so_far(s):
+        lines += ["", "**Your answers**"] + done
     lines.append("")
     if args.get("floor"):
         lines.append(f"**Solid ground:** {args['floor']}  ")
@@ -102,7 +141,7 @@ def t_probe_done(args, ctx: ToolContext) -> ToolResult:
         lines.append(f"**Starting from:** {args['start_from']}")
     card = "\n".join(lines)
     return ToolResult(
-        "Assessment saved and shown to the learner as a card. Now plan: draw the map with plan_init from start_from to the goal (mark strands they hold as held), explain the approach, and ask them to confirm.",
+        "Assessment saved and shown to the learner as a card. Now plan: draw the map with plan_init from start_from to the goal (mark strands they hold as held), explain the approach, and ask them to confirm." + note,
         summary="assessment",
         card=card,
         state_changed=True,
@@ -165,8 +204,13 @@ TOOLS = [
     ),
     Tool(
         "begin_probe",
-        "Start the probe phase for a new learning goal: measure what the learner already knows before teaching anything.",
-        obj({"goal": {"type": "string"}}),
+        "Start a new learning goal. Shows a start card: your short intro to the topic, what they could focus on, and a menu of how to begin "
+        "(quick check / overview first / no questions). Always call it before the first opening question. After calling it, END YOUR TURN.",
+        obj({
+            "goal": {"type": "string", "description": "the topic or goal in a few words; the card's title"},
+            "intro": {"type": "string", "description": "2-4 plain sentences for someone new to it: what it is, why it matters, what it lets you do. Leave out the rules and results you are about to ask about. In the lesson's language."},
+            "focus_options": {"type": "array", "items": {"type": "string"}, "description": "2-5 concrete things they could want from it, a few words each; they can pick several or write their own"},
+        }, ["goal", "intro"]),
         t_begin_probe,
         label="Measuring what you know",
     ),

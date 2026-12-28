@@ -49,6 +49,14 @@ select{width:100%;font:inherit;font-size:14.5px;padding:7px 9px;border-radius:9p
 .mode .mblurb{display:block;color:var(--muted);font-size:11.5px;line-height:1.3;margin-top:3px}
 .mode{display:flex;flex-direction:column;justify-content:flex-start}
 .mode:hover{border-color:var(--accent)}
+.picker{text-align:start}.pickhelp{font-size:13.5px;margin-bottom:8px}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
+.pick{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;text-align:start;font:inherit;font-size:12.5px;line-height:1.35;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.pick:hover{border-color:var(--accent)}.pick[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.pickn{font-size:14px;font-weight:600}.picklead{font-style:normal;font-size:11px;color:var(--accent);margin-inline-start:6px}
+.startmodes{max-width:640px;margin:26px auto 0}.startmodes h3{font-size:14px;font-weight:600;color:var(--ink);margin:0 0 4px;text-align:start}
+.compact .pickgrid{display:flex;flex-wrap:wrap}.compact .pick{border-radius:999px;padding:5px 12px}.compact .pick>.muted{display:none}.compact .pickn{font-weight:500}
+.pickmsg{color:var(--bad);font-size:13px;min-height:18px;margin-top:4px}
 .mode.on{background:var(--accent-soft);border-color:var(--accent)}
 .plan .goal{font-size:13.5px;color:var(--muted);margin-bottom:6px}
 .bar{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin:4px 0 8px}
@@ -208,6 +216,17 @@ textarea{width:100%;border:none;outline:none;resize:none;background:transparent;
 .qopt b{min-width:18px}
 .qcard textarea,.qcard input[type=text],.qcard input[type=number]{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--bg);color:var(--ink);resize:vertical}
 .qcard textarea.code{font-family:var(--mono);font-size:13.5px;min-height:150px;tab-size:4;white-space:pre}
+.qabout{font-size:14.5px;color:var(--muted);border-inline-start:3px solid var(--accent-soft);padding-inline-start:10px;margin:6px 0 10px}
+.qabout p,.qright p{margin:0 0 4px}
+.qresult{border:1px solid var(--good);background:color-mix(in srgb, var(--good) 9%, var(--panel));border-radius:10px;padding:9px 12px;margin-top:10px;font-size:14.5px}
+.qresult.bad{border-color:var(--bad);background:color-mix(in srgb, var(--bad) 7%, var(--panel))}
+.qresult .qverdict{color:var(--good);font-size:14.5px}.qresult.bad .qverdict{color:var(--bad)}
+.qright{margin-top:6px}.qright b{font-size:12.5px;color:var(--muted)}
+.stitle{font-size:19px;font-weight:650;margin:2px 0 4px}
+.sfocus{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.sf{border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:var(--bg);color:inherit;font:inherit;font-size:14px;cursor:pointer;text-align:start}
+.sf:hover{border-color:var(--accent)}.sf[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.shint{display:block;font-size:13px}
 .qlabel{font-size:12.5px;color:var(--muted);margin:10px 0 4px;display:flex;justify-content:space-between;align-items:center}
 .qconf{display:flex;gap:5px;flex-wrap:wrap}
 .qconf button{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:4px 10px;font-size:13px}
@@ -447,6 +466,27 @@ body.brain .mainwrap{display:none}
 .plancard b{font-weight:600}
 @media (max-width: 1100px){ body.planopen .mainwrap{grid-template-columns:1fr} body.planopen #planPanel{position:fixed;inset-inline-end:0;top:0;bottom:0;width:min(400px,92vw);z-index:15;box-shadow:-8px 0 30px rgba(0,0,0,.15)} }
 
+/* ---------- my mistakes (the brain's first page) ---------- */
+#bMis{flex:1;overflow:auto;display:none;padding:18px 24px 60px}
+#bMis>div{max-width:820px;margin:0 auto}
+body.bmis #brainView{grid-template-columns:1fr !important}
+body.bmis #bMis{display:block}
+body.bmis #bsvg,body.bmis #b3d,body.bmis .blayers,body.bmis .blegend,body.bmis .bright,body.bmis #bEmpty,body.bmis #bMode,body.bmis #bImport,body.bmis #bManage,body.bmis #pracBar{display:none !important}
+.bviews{display:flex;gap:2px;border:1px solid var(--line);border-radius:10px;padding:2px}
+.bviews button{border:0;background:none;color:var(--muted);font:inherit;font-size:14px;padding:4px 11px;border-radius:8px;cursor:pointer}
+.bviews button.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
+body.bsame #bScope,body.bsame #bQuery{display:none}
+.pair{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap} .pair>div{flex:1 1 220px;padding:10px 12px;border:1px solid var(--line);border-radius:10px} .pair .muted{font-size:13px;margin-top:4px}
+#bMis h3{margin:22px 0 8px;font-size:17px} #bMis h3 .n{color:var(--muted);font-weight:400;font-size:13px}
+.mk{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:12px 16px;margin:10px 0}
+.mk .mkh{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted)} .mk .mkh b{color:var(--ink);font-size:14px}
+.mk .mkq{margin:8px 0;font-size:15.5px} .mk .md p:first-child{margin-top:0} .mk .md p:last-child{margin-bottom:0}
+.mk .mka{border-inline-start:3px solid var(--bad);padding:2px 12px;margin:8px 0} .mk .mka.ok{border-color:var(--good)}
+.mk .mkl{font-size:12px;color:var(--muted)} .mk details{margin:8px 0;font-size:14.5px} .mk summary{cursor:pointer;color:var(--accent);font-size:13.5px}
+.mk .mkb{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px} .mk.isdone{opacity:.7}
+.mk .since{color:var(--good)}
+.qcard.lookhere{animation:lookhere 2.4s ease-out}
+@keyframes lookhere{0%,45%{box-shadow:0 0 0 5px var(--accent-soft),0 0 0 7px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
 /* ---------- brain ---------- */
 #brainView{flex:1;display:none;min-height:0}
 body.brain #brainView{display:grid;grid-template-columns:1fr 360px}
@@ -458,6 +498,7 @@ body.brain #scroll, body.brain .composer{display:none}
 #bsvg{flex:1;width:100%;min-height:0;cursor:grab;background:radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 0) 0 0/22px 22px}
 #bsvg text{font-size:11px;fill:var(--ink);pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
 .blegend span{white-space:nowrap}
+.bwrap .blegend{max-width:calc(100% - 24px);box-sizing:border-box;flex-wrap:wrap} .bwrap .blegend span{white-space:normal}
 #b3d{flex:1;min-height:0;display:none;background:#000;position:relative;overflow:hidden}
 body.b3d #b3d{display:block} body.b3d #bsvg{display:none}
 body.b3d .blegend{background:rgba(10,12,20,.75);color:#a5acb8;border-color:#1f2430}
@@ -507,6 +548,8 @@ body.lib #libView{display:flex}
 .libsizes{margin-top:16px;font-size:12.5px;color:var(--muted)} .libsizes summary{cursor:pointer} .libsizes div{display:flex;justify-content:space-between;padding:2px 0} .libsizes code{font-size:11px;overflow-wrap:anywhere}
 .libh{display:flex;align-items:center;gap:8px;flex-wrap:wrap} .libh h3{margin:0;font-size:19px;flex:1;overflow-wrap:anywhere}
 #libBody h4{margin:22px 0 6px;font-size:14px}
+.libdrop{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;margin:8px 0 12px;padding:22px 16px;border:2px dashed var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;font-size:14px;cursor:pointer} .libdrop span{color:var(--muted);font-size:12.5px}
+.libdrop:hover,.libdrop:focus-visible,.libdrop.over{border-color:var(--accent);background:var(--accent-soft)} .libdrop:disabled{opacity:.6;cursor:default}
 .libt{width:100%;border-collapse:collapse;font-size:13.5px} .libt th{text-align:start;font-weight:500;color:var(--muted);font-size:12px;padding:5px 8px;border-bottom:1px solid var(--line)}
 .libt td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle} .libt .nm{overflow-wrap:anywhere;min-width:180px} .libt a,.libl a{color:var(--ink);cursor:pointer;text-decoration:none} .libt a:hover,.libl a:hover{text-decoration:underline}
 .libt .act{white-space:nowrap;text-align:end} #libView select,.libin{font:inherit;font-size:13px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);max-width:190px} .libin{max-width:none;padding:7px 10px;font-size:14px}
@@ -536,6 +579,12 @@ body.lib #libView{display:flex}
 .bdetail h5{margin:14px 0 6px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .bdetail .lnk{display:block;padding:6px 8px;border-radius:8px;background:var(--bg);margin-bottom:5px;font-size:14px;cursor:pointer}
 .bdetail .lnk:hover{outline:1px solid var(--accent)}
+.cstate{border-radius:12px;background:var(--bg);padding:10px 12px;margin:8px 0;font-size:14px} .cstate b{font-size:15.5px} .cstate .muted{display:block;font-size:13px;margin-top:2px}
+.cbar{height:5px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0 6px} .cbar i{display:block;height:100%;border-radius:9px}
+.cnext{border:1.5px solid var(--accent);border-radius:12px;padding:10px 12px;margin:12px 0} .cnext p{margin:0 0 8px;font-size:14px} .cnext .btn{white-space:normal;text-align:start}
+.bdetail .lnk.ans{display:flex;gap:8px} .lnk.ans .md{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical} .lnk.ans .md p{margin:0}
+.lnk .st{float:inline-end;font-size:12px;margin-inline-start:8px}
+.bdetail details.more{margin-top:14px} .bdetail details.more>summary{cursor:pointer;font-size:13px;color:var(--muted)}
 .bdetail .why{font-size:12.5px;color:var(--muted);margin:-2px 0 6px 8px}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);margin:0 4px 4px 0}
 .sec > h4.fold{cursor:pointer;user-select:none;justify-content:flex-start;gap:2px;align-items:center}
@@ -659,7 +708,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
       <div class="title" id="title">UniHarness</div>
       <span class="badge course" id="courseBadge" hidden></span>
       <span class="badge probe" id="probeBadge" hidden>🔍 measuring what you know</span>
-      <button class="badge" id="modeBadge" hidden title="Click to leave this mode"></button>
+      <button class="badge" id="modeBadge" title="Choose the modes of this chat"></button>
       <button class="btn" id="calcBtn" title="Engineering calculator (units, ||, complex, conversions)">🧮</button>
       <button class="btn" id="labBtn" title="Circuit lab: draw and simulate circuits">🔌</button>
       <button class="btn" id="phoneBtn" title="Phone buddy: reviews, deadlines and questions in Telegram">📱</button>
@@ -696,6 +745,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
     <div id="brainView">
       <div class="bwrap">
         <div class="bbar">
+          <span class="bviews" id="bViews"><button data-v="mistakes">My mistakes</button><button data-v="map">Memory map</button><button data-v="same">Same idea?</button></span>
           <select id="bScope"></select>
           <input id="bQuery" placeholder="Search your memory… (e.g. stability, enzyme, contract)">
           <button class="btn" id="bImport" title="Read this subject's files into the brain">⤓ Read files into memory</button>
@@ -705,6 +755,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
           <button class="btn" id="bClose">← Back to chat</button>
         </div>
         <div class="blayers"><span id="bLayers" style="display:contents"></span><span class="blook" id="bLook"><label>Light size <input type="range" id="bSize" min="30" max="200" step="5"></label><label>Glow <input type="range" id="bGlow" min="0" max="100" step="5"></label></span></div>
+        <div id="bMis"></div>
         <svg id="bsvg"></svg>
         <div id="b3d"></div>
         <div id="bFire" class="bfire"></div>
@@ -742,6 +793,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
   <div class="row"><button class="btn" id="cdCancel">Cancel</button></div>
 </dialog>
 
+<dialog id="modesDlg" aria-labelledby="modesT" style="width:min(640px,92vw)"><h3 id="modesT" style="margin:0 0 4px">Modes for this chat</h3><div class="pickslot"></div><div style="text-align:end;margin-top:12px"><button class="btn primary">Done</button></div></dialog>
 <dialog id="glossDlg">
   <div style="display:flex;justify-content:space-between;align-items:center"><b>🔤 Terms · עברית ↔ English</b><span class="muted" id="glossCourse"></span></div>
   <p class="muted" style="font-size:12.5px;margin:6px 0">So Hebrew lectures and English textbooks line up: the tutor uses these words, and adds new ones as you go.</p>
@@ -1007,7 +1059,12 @@ function emptyState(){
     b.onclick = () => { if (cmd === "@library") openLibrary("subjects"); else if (cmd.endsWith(" ")) { setInput(cmd); } else send(cmd); };
     s.appendChild(b);
   }
-  d.appendChild(s); return d;
+  d.appendChild(s);
+  const box = document.createElement("div"); box.className = "startmodes";
+  box.innerHTML = `<h3>Modes for this chat</h3>`; const p = modePicker(); p.classList.add("compact"); box.appendChild(p);
+  const go = document.createElement("button"); go.className = "btn primary pickgo"; go.textContent = "Start"; go.hidden = true;
+  go.onclick = () => $("#input").value.trim() || state.files.length ? send() : send(`/${state.skills.find(x => x.name === chosen()[0]).command}`);
+  box.appendChild(go); d.appendChild(box); return d;
 }
 
 /* ---------------- state / sidebar ---------------- */
@@ -1017,7 +1074,7 @@ function applyState(st){
   $("#title").innerHTML = mathTitle(st.title || "UniHarness");
   const course = (st.courses || []).find(c => c.slug === st.course);
   $("#courseBadge").hidden = !course || st.course === "general"; if (course) $("#courseBadge").textContent = course.name;
-  $("#modeBadge").hidden = !st.skill; if (st.skill) $("#modeBadge").textContent = st.skill + " ✕";
+  $("#modeBadge").innerHTML = st.skill ? `<span>${esc(st.skill.replace(/-/g, " "))}</span>${st.extras && st.extras.length ? ` <span dir="ltr">+${st.extras.length}</span>` : ""} ▾` : "<span>＋ Modes</span>"; paintPicks();
   $("#branchBar").hidden = !st.branch; if (st.branch) $("#branchText").textContent = `🌿 Branch: ${st.branch.topic} · the lesson is waiting where you left it`;
   $("#probeBadge").hidden = st.phase !== "probe";
   $("#brainCount").textContent = (st.brain && st.brain.nodes) || 0;
@@ -1041,7 +1098,7 @@ function applyState(st){
   $("#filesLink").textContent = `📄 ${(course && course.files) || 0} file${course && course.files === 1 ? "" : "s"}`;
   $("#glossLink").style.display = st.course ? "" : "none";
   // modes
-  document.querySelectorAll(".mode").forEach(b => b.classList.toggle("on", b.dataset.name === st.skill));
+  document.querySelectorAll(".mode").forEach(b => b.classList.toggle("on", b.dataset.name === st.skill || (st.extras || []).includes(b.dataset.name)));
   // plan
   const plan = st.plan, pp = st.plan_progress;
   $("#planSec").hidden = !plan; $("#planBtn").hidden = !plan;
@@ -1155,12 +1212,32 @@ function histMenu(sid, anchor, title){  // pick a course to move a session to
   m.querySelectorAll("[data-c]").forEach(b => b.onclick = async () => { m.remove(); if (await courseChoice(b.dataset.c, { title }) === "move") moveSession(sid, b.dataset.c); });
   setTimeout(() => document.addEventListener("click", function off(e){ if (!m.contains(e.target)){ m.remove(); document.removeEventListener("click", off); } }), 0);
 }
+/* Modes for this chat: pick one or more, no message needed. The first one picked leads. */
+const chosen = () => state.st ? [state.st.skill, ...(state.st.extras || [])].filter(Boolean) : [];
+function modePicker(){
+  const d = document.createElement("div"); d.className = "picker";
+  d.innerHTML = `<div class="muted pickhelp">Pick up to 4. The first one leads, and the tutor brings in the others when they fit.</div>
+    <div class="pickgrid">${state.skills.map(s => `<button class="pick" data-name="${esc(s.name)}" aria-pressed="false" title="${esc((s.blurb || "").replace(/\*/g, ""))}"><span class="pickn">${s.icon} <span>${esc(s.name.replace(/-/g, " "))}</span><em class="picklead" hidden>leads</em></span><span class="muted">${esc((s.blurb || "").replace(/\*/g, ""))}</span></button>`).join("")}</div><div class="pickmsg" role="status"></div>`;
+  d.querySelectorAll(".pick").forEach(b => b.onclick = async () => {
+    const have = chosen(), n = b.dataset.name, next = have.includes(n) ? have.filter(x => x !== n) : [...have, n], msg = d.querySelector(".pickmsg");
+    msg.textContent = ""; if (next.length > 4){ msg.textContent = "That's 4 already. Remove one first."; return; }
+    const r = await fetch(`/api/sessions/${state.sid}/skills`, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ names:next }) });
+    if (r.ok) applyState(await r.json()); else msg.textContent = (await r.json().catch(() => ({}))).detail || "Could not change the modes";
+  });
+  setTimeout(paintPicks); return d;
+}
+function paintPicks(){
+  const have = chosen();
+  document.querySelectorAll(".pick").forEach(b => { b.setAttribute("aria-pressed", have.includes(b.dataset.name)); b.querySelector(".picklead").hidden = !(have.length > 1 && have[0] === b.dataset.name); });
+  document.querySelectorAll(".pickgo").forEach(b => b.hidden = !have.length);
+}
 async function loadSkills(){
   const ORDER = ["teach-me","homework","practice","mock-exam","presentation","grill-me","teach-and-grill","verify","quick","unstuck","research","explain-lecture","exam-plan","code-training","flashcards","feynman","intuition","cheatsheet"];
   state.skills = (await (await fetch("/api/skills")).json()).sort((a, b) => {
     const ia = ORDER.indexOf(a.name), ib = ORDER.indexOf(b.name);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.name.localeCompare(b.name); });
   const icons = {"presentation":"🎞","homework":"📥","mock-exam":"📝","code-training":"💻","flashcards":"🃏","research":"🌐","teach-me":"📖","grill-me":"🔥","teach-and-grill":"⚔️","practice":"🏋️","verify":"✅","explain-lecture":"🎓","exam-plan":"📅","quick":"⚡","feynman":"🗣️","unstuck":"🪜","cheatsheet":"📝","intuition":"💡"};
+  state.skills.forEach(s => s.icon = icons[s.name] || "✨");
   $("#modes").innerHTML = state.skills.map(s =>
     `<button class="mode" data-name="${s.name}" data-cmd="${s.command}" title="${esc(s.description)}"><span class="mname">${icons[s.name] || "✨"} ${esc(s.name.replace(/-/g," "))}</span><span class="mblurb">${esc((s.blurb || "").replace(/\*/g, ""))}</span><small>/${s.command}</small></button>`).join("");
   document.querySelectorAll(".mode").forEach(b => b.onclick = () => {
@@ -1300,10 +1377,12 @@ $("#sendBtn").onclick = () => send();
 $("#attachBtn").onclick = () => $("#fileInput").click();
 $("#fileInput").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
 let dragN = 0;
-window.addEventListener("dragenter", e => { if (e.dataTransfer?.types?.includes("Files")){ dragN++; $("#drop").style.display = "flex"; } });
-window.addEventListener("dragleave", () => { if (--dragN <= 0){ dragN = 0; $("#drop").style.display = "none"; } });
+const inLib = () => document.body.classList.contains("lib");  // the library has its own box for files
+window.addEventListener("dragenter", e => { if (e.dataTransfer?.types?.includes("Files")){ dragN++; if (inLib()) $("#lsUp")?.classList.add("over"); else $("#drop").style.display = "flex"; } });
+const dragDone = () => { dragN = 0; $("#drop").style.display = "none"; $("#lsUp")?.classList.remove("over"); };
+window.addEventListener("dragleave", () => { if (--dragN <= 0) dragDone(); });
 window.addEventListener("dragover", e => e.preventDefault());
-window.addEventListener("drop", e => { e.preventDefault(); dragN = 0; $("#drop").style.display = "none"; addFiles(e.dataTransfer.files); });
+window.addEventListener("drop", e => { e.preventDefault(); dragDone(); if (!inLib()) addFiles(e.dataTransfer.files); else if (e.dataTransfer.files.length) dropToLibrary(e.dataTransfer); });
 
 /* ---------------- sidebar actions ---------------- */
 $("#newBtn").onclick = () => newSession();
@@ -1377,7 +1456,8 @@ $("#uploadInput").onchange = async e => {
   else alert(d.detail || "Upload failed");
 };
 $("#normalLink").onclick = () => send("/normal");
-$("#modeBadge").onclick = () => send("/normal");
+$("#modeBadge").onclick = () => { const d = $("#modesDlg"); d.querySelector(".pickslot").replaceChildren(modePicker()); d.showModal(); };
+$("#modesDlg .primary").onclick = () => $("#modesDlg").close();
 $("#timer").onclick = () => send("/break");
 $("#focusBtn").onclick = () => { if (innerWidth <= 820) document.body.classList.toggle("side"); else document.body.classList.toggle("focus"); };
 document.addEventListener("keydown", e => {
@@ -1412,7 +1492,93 @@ function openBrain(opts = {}){
   sel.add(new Option("This session", "session"));
   sel.value = opts.session ? "session" : (!opts.all && st.course && st.course !== "general" ? "c:" + st.course : "all");
   B.focus = opts.focus ? (opts.focus.includes(":") ? opts.focus : "fact:" + opts.focus) : null;
+  brainPage(opts.focus || opts.session ? "map" : localStorage.getItem("uh_brainpage") || "mistakes");
+}
+function brainPage(v){  // the brain's pages: what you got wrong, the map of everything, and names that may be one idea
+  document.body.classList.toggle("bmis", v !== "map"); document.body.classList.toggle("bsame", v === "same");
+  $("#bViews").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  $("#bQuery").placeholder = v === "mistakes" ? "Search your mistakes…" : "Search your memory… (e.g. stability, enzyme, contract)";
   loadBrain();
+}
+$("#bViews").querySelectorAll("button").forEach(b => b.onclick = () => { localStorage.setItem("uh_brainpage", b.dataset.v); brainPage(b.dataset.v); });
+
+/* ---- my mistakes: the question, your answer, and the way back to it ---- */
+const MK = { done:false };
+const subjectName = slug => slug === "general" ? "No subject" : (((state.st || {}).courses || []).find(c => c.slug === slug) || { name:slug }).name;
+function mistakeCard(x){
+  const c = document.createElement("div"); c.className = "mk" + (x.status === "open" ? "" : " isdone");
+  const day = x.asked ? new Date(x.asked * 1000).toLocaleDateString(UI.he ? "he-IL" : "en-GB", { day:"numeric", month:"short" }) : "";
+  const block = t => `<div class="md">${renderMd(t)}</div>`;
+  c.innerHTML = `<div class="mkh">${x.topic ? `<b class="md">${mathTitle(x.topic)}</b>` : ""}<bdi>${esc(day)}</bdi>${x.guess ? `<span class="tag">A guess before it was taught</span>` : ""}${x.right_since ? `<span class="since">✓ You got this topic right later</span>` : ""}</div>
+    <div class="mkq">${block(x.question)}</div>
+    <div class="mka"><div class="mkl">Your answer</div>${block(x.yours || "–")}${x.reasoning ? `<div class="mkl" style="margin-top:6px">Your reasoning</div>${block(x.reasoning)}` : ""}</div>
+    ${x.right ? `<details><summary>Show the right answer</summary><div class="mka ok">${block(x.right)}</div></details>` : ""}
+    ${x.why || x.tutor ? `<details><summary>What went wrong</summary>${x.why ? block(x.why) : ""}${x.tutor ? `<div class="mkl" style="margin-top:8px">What the tutor told you</div>${block(x.tutor)}` : ""}</details>` : ""}
+    <div class="mkb"><button class="btn primary" data-a="go">↩ Go to this question</button><button class="btn" data-a="again">Try a similar question</button>
+      ${x.status === "open" ? `<button class="btn" data-a="done">✓ I get it now</button><button class="btn" data-a="not_mine">Not a mistake</button>` : `<button class="btn" data-a="open">Put it back</button>`}</div>`;
+  c.querySelectorAll(".md").forEach(dirFix);
+  c.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
+    const a = b.dataset.a;
+    if (a === "go") return goToQuestion(x);
+    if (a === "again"){ if (!await goToQuestion(x)) return; setInput(UI.say(`Ask me a new question on the same idea as ${x.qid}, which I got wrong. Let me try before you explain.`)); return; }
+    const r = await fetch(`/api/mistakes/${x.session}/${x.qid}`, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ status:a }) });
+    if (r.ok) loadBrain();
+  });
+  return c;
+}
+async function goToQuestion(x){
+  if (state.busy && state.sid !== x.session){ toastB("The tutor is still answering. Try again in a moment."); return false; }
+  if (state.sid === x.session) closeBrain(); else await openSession(x.session);
+  if (state.sid !== x.session) return false;
+  await new Promise(r => setTimeout(r, 250));  // after the lesson has scrolled to its end
+  const q = document.querySelector(`#thread .qcard[data-qid="${CSS.escape(x.qid)}"]`); if (!q) return true;
+  userScrolled = true; q.scrollIntoView({ block:"center" });
+  q.classList.remove("lookhere"); void q.offsetWidth; q.classList.add("lookhere");
+  return true;
+}
+async function loadMistakes(){
+  const v = $("#bScope").value, words = $("#bQuery").value.trim().toLowerCase();
+  const r = await fetch("/api/mistakes"), box = $("#bMis"); if (!r.ok) return;
+  const all = (await r.json()).filter(x => (v === "all" || (v === "session" ? x.session === state.sid : x.course === v.slice(2)))
+    && (!words || [x.topic, x.question, x.yours, x.why].join(" ").toLowerCase().includes(words)));
+  if (!document.body.classList.contains("bmis") || document.body.classList.contains("bsame")) return;
+  const open = all.filter(x => x.status === "open"), done = all.filter(x => x.status !== "open"), list = MK.done ? done : open;
+  box.innerHTML = `<div><div class="bviews" style="width:max-content"><button data-d="0" class="${MK.done ? "" : "on"}">To look at again · ${open.length}</button><button data-d="1" class="${MK.done ? "on" : ""}">Sorted out · ${done.length}</button></div></div>`;
+  const page = box.firstChild;
+  page.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { MK.done = b.dataset.d === "1"; loadMistakes(); });
+  if (!list.length){ const e = document.createElement("p"); e.className = "muted";
+    e.textContent = words ? "Nothing matches that search." : MK.done ? "Nothing here yet." : "No mistakes to look at. When you miss a question, it shows up here with your answer and a way back to it."; page.appendChild(e); }
+  for (const slug of [...new Set(list.map(x => x.course))]){
+    const of = list.filter(x => x.course === slug), h = document.createElement("h3");
+    h.innerHTML = `${own(subjectName(slug))} <span class="n">${of.length}</span>`; page.appendChild(h);
+    of.forEach(x => page.appendChild(mistakeCard(x)));
+  }
+}
+/* ---- the same idea under two names: you decide, and can undo it ---- */
+async function loadSame(said){
+  const r = await fetch("/api/concepts/same"), box = $("#bMis"); if (!r.ok || !document.body.classList.contains("bsame")) return;
+  const d = await r.json(), post = (u, b) => fetch(u, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(b || {}) });
+  const side = x => `<div><b class="md">${mathTitle(x.name)}</b><div class="muted">${x.answers ? (x.answers === 1 ? "1 answer" : `${x.answers} answers`) : "No answers yet"}</div></div>`;
+  box.innerHTML = `<div><p class="muted">Sometimes one idea gets saved under two names, and your answers are split between them. Join the ones that mean the same thing. You can always undo it.</p>
+    <button class="btn" id="sameFind">Look for the same idea twice</button> <span class="muted" id="sameSaid"></span></div>`;
+  const page = box.firstChild; if (said) $("#sameSaid").textContent = said;
+  $("#sameFind").onclick = async e => { e.target.disabled = true; $("#sameSaid").textContent = "Reading the list… this takes about half a minute.";
+    const f = await post("/api/concepts/same/find"); loadSame(!f.ok ? "That didn't work. Try again in a moment." : (await f.json()).found ? "" : "Nothing new found."); };
+  for (const x of d.asks){
+    const c = document.createElement("div"); c.className = "mk";
+    c.innerHTML = `<div class="pair">${side(x.a)}${side(x.b)}</div>${x.why ? `<p class="md">${renderMd(x.why)}</p>` : ""}<div class="mkb"><button class="btn primary" data-s="1">Same idea</button><button class="btn" data-s="">Different ideas</button></div>`;
+    c.querySelectorAll(".md").forEach(dirFix);
+    c.querySelectorAll("[data-s]").forEach(b => b.onclick = async () => { c.querySelectorAll("button").forEach(y => y.disabled = true); await post(`/api/concepts/same/${x.id}`, { same: !!b.dataset.s }); loadSame(); });
+    page.appendChild(c);
+  }
+  if (!d.joined.length) return;
+  const h = document.createElement("h3"); h.textContent = "Joined"; page.appendChild(h);
+  for (const m of d.joined){
+    const c = document.createElement("div"); c.className = "mk isdone";
+    c.innerHTML = `<b class="md">${mathTitle(m.name)}</b> <span class="muted">${m.by === "tutor" ? "The tutor joined this with" : "Joined with"}</span> <span class="md">${mathTitle(m.other)}</span><div class="mkb"><button class="btn">Undo</button></div>`;
+    c.querySelector("button").onclick = async () => { const u = await post(`/api/concepts/joined/${m.id}/undo`); loadSame(u.ok ? "" : "Undo the newer change to this concept first."); };
+    page.appendChild(c);
+  }
 }
 function closeBrain(){ document.body.classList.remove("brain"); if (B.sim) B.sim.stop(); if (G3.graph) G3.graph.pauseAnimation(); }
 function renderLayers(counts){
@@ -1420,6 +1586,7 @@ function renderLayers(counts){
   $("#bLayers").querySelectorAll("input").forEach(i => i.onchange = () => { i.checked ? B.layers.add(i.dataset.t) : B.layers.delete(i.dataset.t); loadBrain(); });
 }
 async function loadBrain(){
+  if (document.body.classList.contains("bmis")){ if (B.sim) B.sim.stop(); if (G3.graph) G3.graph.pauseAnimation(); return document.body.classList.contains("bsame") ? loadSame() : loadMistakes(); }
   const v = $("#bScope").value, q = $("#bQuery").value.trim();
   const params = new URLSearchParams({ types:[...B.layers].join(",") });
   if (v.startsWith("c:")) params.set("course", v.slice(2));
@@ -1738,7 +1905,7 @@ function onRecall(rec){
   if (!rec || rec.seq === G3.lastSeq) return;
   const first = G3.lastSeq === 0; G3.lastSeq = rec.seq;
   if (first && !state.busy) return;  // an old recall from before the page loaded: nothing to show
-  if (document.body.classList.contains("brain") && G3.graph && document.body.classList.contains("b3d")) fire(rec);
+  if (document.body.classList.contains("brain") && !document.body.classList.contains("bmis") && G3.graph && document.body.classList.contains("b3d")) fire(rec);
   else { G3.pendingFire = rec; const b = $("#brainBtn"); b.classList.remove("firing"); void b.offsetWidth; b.classList.add("firing"); }
 }
 $("#bMode").onclick = () => { G3.enabled = !G3.enabled; localStorage.setItem("uh_3d", G3.enabled ? "1" : "0"); $("#bMode").textContent = G3.enabled ? "2D" : "3D"; if (!G3.enabled && G3.graph) G3.graph.pauseAnimation(); loadBrain(); };
@@ -1790,11 +1957,52 @@ async function manageCourse(slug){
     const r = await (await fetch(`/api/sessions/${sl.dataset.lesson}/course`, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ course: sl.value }) })).json();
     after(`Moved the lesson and ${r.moved || 0} memories to ${courseName(sl.value)}`); });
 }
+/* ---- a concept, told to the learner: how it's going, what to do next, and the answers that show it ---- */
+const HELD = { solid:["You know this well", 100], learning:["Getting there", 60], shaky:["Needs work", 25] };
+function conceptPanel(n, box){
+  const pc = Object.entries(n.per_course || {}), links = n.links || {}, ans = n.answers || [], now = Date.now() / 1000;
+  const due = pc.some(([, v]) => v.next_review && v.next_review <= now), best = bestStatus(n.per_course);
+  const missed = ans.find(a => a.again), weak = best === "solid" ? null : (links["←needed_for"] || []).find(x => x.status === "shaky");
+  const day = t => new Date(t * 1000).toLocaleDateString(UI.he ? "he-IL" : "en-GB", { day:"numeric", month:"short" });
+  const states = pc.map(([c, v]) => { const [say, w] = HELD[v.status] || ["Not checked yet", 0];
+    return `<div class="cstate"><b style="color:${MCOL[v.status] || "inherit"}">${say}</b>${pc.length > 1 || c !== "general" ? ` <span class="tag">📚 ${own(subjectName(c))}</span>` : ""}
+      <div class="cbar"><i style="width:${w}%;background:${MCOL[v.status] || "var(--faint)"}"></i></div>
+      ${v.last ? `<span class="muted"><span>Last practised</span> <bdi>${esc(day(new Date(v.last.replace(" ", "T")).getTime() / 1000))}</bdi></span>` : ""}
+      ${v.next_review ? `<span class="muted">${v.next_review <= now ? "Time to review it" : `<span>Next review</span> <bdi>${esc(day(v.next_review))}</bdi>`}</span>` : ""}</div>`; }).join("")
+    || `<div class="cstate"><b>Not checked yet</b><span class="muted">You met this, but haven't answered a question on it.</span></div>`;
+  const next = missed ? ["You missed a question here. Look at it again first.", "↩ Go to this question", () => goToQuestion(missed)]
+    : weak ? ["This builds on something that still needs work. Start there:", weak.label, () => showNode(weak.id), true]
+    : !best ? ["See what you already know with a few questions.", "🔎 Check me on this", () => { closeBrain(); send(`/grill ${n.label}`); }]
+    : due ? ["It's been a while. A few questions will keep it fresh.", "🏋️ Review it now", () => { closeBrain(); send(`/practice ${n.label}`); }]
+    : best === "solid" ? ["You hold this well. Try something harder.", "🔥 Grill me", () => { closeBrain(); send(`/grill ${n.label}`); }]
+    : ["Practise it a little more to make it stick.", "🏋️ Practice", () => { closeBrain(); send(`/practice ${n.label}`); }];
+  const row = x => `<span class="lnk" data-id="${esc(x.id)}">${x.type === "concept" ? `<span class="st" style="color:${MCOL[x.status] || "var(--faint)"}">${x.status ? HELD[x.status][0] : "Not checked yet"}</span>` : ""}<bdi>${renderMd(x.label).replace(/^<p[^>]*>|<\/p>\s*$/g, "")}</bdi></span>`;
+  const list = (title, xs) => xs && xs.length ? `<h5>${title}</h5>${xs.map(row).join("")}` : "";
+  const right = ans.filter(a => !a.wrong).length;
+  box.innerHTML = `<div class="stmt md">${renderMd(n.label)}</div>${(n.names || []).length ? `<div class="muted" style="margin-bottom:8px"><span>Also called</span> <bdi>${esc(n.names.join(" · "))}</bdi></div>` : ""}${states}
+    <div class="cnext"><p>${next[0]}</p><button class="btn primary">${next[3] ? own(next[1]) : esc(next[1])}</button></div>
+    ${ans.length ? `<h5>Your answers</h5><div class="muted" style="font-size:13px;margin-bottom:6px">${right} of ${ans.length} right</div>${ans.slice(0, 6).map((a, i) => `<span class="lnk ans" data-ans="${i}"><b style="color:${a.wrong ? "var(--bad)" : "var(--good)"}">${a.wrong ? "✗" : "✓"}</b><span class="md">${renderMd(a.question.split("\n").find(l => l.trim()) || "")}</span></span>`).join("")}` : ""}
+    ${list("Learn these first", links["←needed_for"])}${list("This opens the way to", links["needed_for→"])}${list("Facts about it", links["←about"])}
+    <h5>More ways to work on it</h5><div style="display:flex;gap:6px;flex-wrap:wrap" id="cActs"></div>
+    <details class="more"><summary>Lessons and details</summary>${list("Practised in lesson", links["←practised"])}${list("On deadline", links["←tests"])}<div style="margin-top:10px" id="cDel"></div></details>`;
+  box.querySelector(".cnext button").onclick = next[2];
+  box.querySelectorAll("[data-ans]").forEach(e => e.onclick = () => goToQuestion(ans[+e.dataset.ans]));
+  box.querySelectorAll(".lnk[data-id]").forEach(e => e.onclick = () => showNode(e.dataset.id));
+  const button = (to, text, fn) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = text; b.onclick = fn; box.querySelector(to).append(b); };
+  button("#cActs", "📖 Teach me this", () => { closeBrain(); setInput(`/teach ${n.label}`); });
+  button("#cActs", "🏋️ Practice", () => { closeBrain(); send(`/practice ${n.label}`); });
+  button("#cActs", "🔥 Grill me", () => { closeBrain(); setInput(`/grill ${n.label}`); });
+  button("#cActs", B.practice.has(n.id) ? "✓ In practice set" : "＋ Practice set", () => { B.practice.has(n.id) ? B.practice.delete(n.id) : B.practice.set(n.id, n.label.slice(0, 140)); renderPracBar(); showNode(n.id); });
+  button("#cDel", "🗑 Delete", () => { B.focus = null; box.innerHTML = `<div class="muted">Moved to the trash.</div>`; deleteMemories([n.id]); });
+  box.scrollTop = 0;
+}
 async function showNode(id){
   B.focus = id;
   if (B.nodeSel && !document.body.classList.contains("b3d")) B.nodeSel.selectAll("circle,rect,path").attr("stroke", n => n.id === id ? "var(--ink)" : (n.type === "course" ? "var(--ink)" : "var(--panel)")).attr("stroke-width", n => n.id === id ? 3 : (n.type === "course" ? 2 : 1.5));
   const r = await fetch(`/api/memory/node/${encodeURIComponent(id)}`); if (!r.ok) return;
   const n = await r.json(), md = t => renderMd(t);
+  if (B.focus !== id) return;
+  if (n.type === "concept") return conceptPanel(n, $("#bDetail"));
   const courseName = slug => (((state.st||{}).courses||[]).find(c => c.slug === slug) || {name:slug}).name;
   let head = `<span class="tag">${TICON[n.type]} ${n.type === "misconception" ? "mistake caught" : n.type === "session" ? "lesson" : n.type === "exam" ? "deadline" : n.type}</span>`;
   let body = "", acts = [];
@@ -1813,11 +2021,7 @@ async function showNode(id){
     acts = [["teach","📖 Teach me this"],["grill","🔥 Grill me"],["why","❓ Why is this true?"]];
   } else {
     body += `<div class="stmt md">${md(n.type === "session" ? n.label : plain)}</div>`;
-    if (n.type === "concept"){
-      const pc = n.per_course || {};
-      body += Object.keys(pc).length ? `<h5>How well you hold it</h5>` + Object.entries(pc).map(([c, v]) => `<div><span class="tag">📚 ${own(courseName(c))}</span> <b style="color:${MCOL[v.status] || "inherit"}">${esc(v.status || "?")}</b> <span class="muted">mastery ${v.mastery ?? "–"}${v.last ? " · last " + esc(v.last) : ""}</span></div>`).join("") : `<div class="muted">Not tested yet</div>`;
-      acts = [["teach","📖 Teach me this"],["grill","🔥 Grill me"],["practice","🏋️ Practice"]];
-    } else if (n.type === "misconception"){
+    if (n.type === "misconception"){
       body += `<div class="muted">About: ${own(n.concept || "")} · ${own(courseName(n.course || ""))}</div>`;
       acts = [["checkmis","🔎 Check if I still think this"]];
     } else if (n.type === "session"){
@@ -1835,10 +2039,15 @@ async function showNode(id){
     if (n.type === "fact" && ["because→","←because","from→","←taught"].includes(k)) continue;  // already shown above
     body += `<h5>${esc(LINK_NAMES[k] || k)}</h5>` + list.map(x => `<span class="lnk" data-id="${esc(x.id)}">${TICON[x.type] || ""} <bdi>${md(x.label).replace(/^<p[^>]*>|<\/p>\s*$/g, "")}</bdi></span>`).join("");
   }
-  if (["fact","concept","misconception"].includes(n.type)) acts.push(["pset", B.practice.has(id) ? "✓ In practice set" : "＋ Practice set"]);
+  if (["fact","misconception"].includes(n.type)) acts.push(["pset", B.practice.has(id) ? "✓ In practice set" : "＋ Practice set"]);
   if (n.type !== "course") acts.push(["del", "🗑 Delete"]);
   $("#bDetail").innerHTML = head + body + (acts.length ? `<h5>Do something with it</h5><div style="display:flex;gap:6px;flex-wrap:wrap">${acts.map(([a, l]) => `<button class="btn" data-act="${a}">${l}</button>`).join("")}</div>` : "");
   $("#bDetail").querySelectorAll(".lnk").forEach(a => a.onclick = () => showNode(a.dataset.id));
+  if (n.type === "misconception"){
+    const mine = (await (await fetch("/api/mistakes")).json()).filter(x => x.course === n.course && ("concept:" + x.concept) === n.concept_id && x.status !== "not_mine");
+    if (B.focus !== id) return;
+    if (mine.length){ const h = document.createElement("h5"); h.textContent = "The questions you missed"; $("#bDetail").append(h, ...mine.map(mistakeCard)); }
+  }
   $("#bDetail").querySelectorAll("[data-untag]").forEach(b => b.onclick = async () => { await setFactCourses([n.brain_id], "remove", null, b.dataset.untag); showNode(id); });
   $("#bDetail").querySelectorAll("[data-cm]").forEach(sl => sl.onchange = async () => { if (!sl.value) return; await setFactCourses([n.brain_id], sl.dataset.cm, sl.value); showNode(id); });
   $("#bDetail").querySelectorAll("[data-lesson]").forEach(sl => sl.onchange = async () => { if (!sl.value) return;
@@ -1853,7 +2062,7 @@ async function showNode(id){
     if (a === "pset"){ B.practice.has(id) ? B.practice.delete(id) : B.practice.set(id, (n.text || n.label).slice(0, 140)); renderPracBar(); showNode(id); return; }
     closeBrain();
     const L = n.label;
-    ({ teach:() => setInput(`/teach ${plain}`), grill:() => setInput(`/grill ${n.type === "concept" ? L : plain}`), practice:() => send(`/practice ${L}`),
+    ({ teach:() => setInput(`/teach ${plain}`), grill:() => setInput(`/grill ${plain}`),
        why:() => setInput(`Why is this true? "${plain}" (memory node ${id})`), checkmis:() => send(`Last time I had this misconception: "${plain}". Check with one or two questions whether I still think that.`),
        recap:() => send(`Give me a quick 3-question recap quiz on the lesson "${L}" (memory node ${id}).`), teachsrc:() => setInput(`/teach the key ideas from ${n.ref}`),
        exam:() => send(`/exam ${L}: ${n.topics || ""}`) })[a]?.();
@@ -1878,30 +2087,61 @@ $("#bImport").onclick = async () => {
   };
   poll();
 };
-window.addEventListener("resize", () => { if (document.body.classList.contains("brain") && B.data) drawBrain(B.data); });
+window.addEventListener("resize", () => { if (document.body.classList.contains("brain") && !document.body.classList.contains("bmis") && B.data) drawBrain(B.data); });
 
 /* ---------------- question cards ---------------- */
+/* How a new topic starts: a short intro, what to focus on, and how to begin. */
+function startCard(q){
+  const c = document.createElement("div"), A = q.answer; c.className = "qcard startcard" + (A ? " qdone" : ""); c.dataset.qid = q.id;
+  const focus = new Set((A && A.focus) || []), hint = { check:"2 to 6 short questions, so we skip what you know", overview:"The big picture in a minute, then the questions", teach:"Straight to a lesson plan from the basics" };
+  const icon = { check:"🔍", overview:"📖", teach:"⏩" };
+  c.innerHTML = `<div class="qhead">Before we start</div>${q.goal ? `<div class="stitle" dir="auto">${mathTitle(q.goal)}</div>` : ""}<div class="qprompt md">${renderMd(q.prompt)}</div>
+    ${q.options.length ? `<div class="qlabel">What do you want from it? <span class="muted">(pick any)</span></div><div class="sfocus">${q.options.map(o => `<button class="sf" data-id="${esc(o.id)}" aria-pressed="${focus.has(o.id)}" dir="auto">${mathTitle(o.text)}</button>`).join("")}</div>` : ""}
+    <input type="text" class="sown" dir="auto" placeholder="Something else? Write it here (optional)" value="${esc((A && A.text) || "")}">
+    <div class="qlabel">How do you want to start?</div>
+    <div class="qopts">${q.ways.map(w => `<button class="qopt sway${A && A.way === w.id ? " sel" : ""}" data-id="${esc(w.id)}"><b>${icon[w.id] || "•"}</b><span><strong>${esc(w.text)}</strong><span class="muted shint">${hint[w.id] || ""}</span></span></button>`).join("")}</div>`;
+  const all = c.querySelectorAll("button,input");
+  if (A){ all.forEach(x => x.disabled = true); return c; }
+  c.querySelectorAll(".sf").forEach(b => b.onclick = () => { focus.has(b.dataset.id) ? focus.delete(b.dataset.id) : focus.add(b.dataset.id); b.setAttribute("aria-pressed", focus.has(b.dataset.id)); });
+  c.querySelectorAll(".sway").forEach(b => b.onclick = () => {
+    if (state.busy) return;
+    const ans = { qid:q.id, way:b.dataset.id, focus:[...focus], text:c.querySelector(".sown").value.trim() };
+    q.answer = ans; b.classList.add("sel"); all.forEach(x => x.disabled = true); c.classList.add("qdone");
+    send("", { answer:ans, label:q.ways.find(w => w.id === ans.way).text });
+  });
+  return c;
+}
 const ROLE = { probe:"Where are you?", predict:"Predict first", check:"Check", review:"Review" };
 function questionCard(q){
   if (["parsons","fill","predict"].includes(q.kind)) return codeTrainCard(q);
   if (q.kind === "solve") return solveCard(q);
+  if (q.kind === "start") return startCard(q);
   const c = document.createElement("div"); c.className = "qcard" + (q.answer ? " qdone" : ""); c.dataset.qid = q.id;
   const A = q.answer || {}; let sel = A.choice ?? null, conf = A.confidence ?? null;
   const head = q.kind === "code" ? "💻 Coding question" : (ROLE[q.role] || "Question");
-  let html = `<div class="qhead">${head}</div><div class="qprompt md">${renderMd(q.prompt)}</div>`;
+  let html = `<div class="qhead">${head}</div>${q.about ? `<div class="qabout md">${renderMd(q.about)}</div>` : ""}<div class="qprompt md">${renderMd(q.prompt)}</div>`;
   if (q.kind === "choice") html += `<div class="qopts">${q.options.map(o => `<button class="qopt" data-id="${esc(o.id)}"><b>${esc(o.id)}</b><span class="md">${renderMd(o.text).replace(/^<p>|<\/p>\s*$/g, "")}</span></button>`).join("")}</div>`;
   if (q.kind === "free") html += `<div class="qlabel"><span></span><button class="iconbtn eqmini" data-for="qtext" title="Insert an equation (Ctrl+M)">∑</button></div><textarea class="qtext" rows="3" placeholder="Your answer… (∑ or Ctrl+M for equations)">${esc(A.text || "")}</textarea>`;
   if (q.kind === "number") html += `<div style="display:flex;gap:8px;align-items:center"><input type="text" inputmode="decimal" class="qnum" placeholder="number" value="${esc(A.number ?? "")}" style="max-width:220px"><span class="muted">${esc(q.unit || "")}</span></div>`;
   if (q.kind === "code") html += `<textarea class="code qcode" spellcheck="false">${esc(A.code ?? q.starter ?? "")}</textarea><div class="qrun" hidden></div>`;
   if (q.thinking && q.kind !== "code") html += `<div class="qlabel"><span>Your reasoning <span class="muted">(messy is fine: this is what I learn the most from)</span></span><span><button class="iconbtn eqmini" title="Insert an equation (Ctrl+M)">∑</button><button class="iconbtn micbtn qmic" title="Dictate">🎤</button></span></div><textarea class="qthink" rows="3" placeholder="Why do you think so? What were you unsure about?">${esc(A.thinking || "")}</textarea>`;
   if (q.confidence && q.kind !== "code") html += `<div class="qlabel">How sure are you?</div><div class="qconf">${[1,2,3,4,5].map(n => `<button data-c="${n}" class="${conf == n ? "sel" : ""}">${n}${n === 1 ? " · guess" : n === 5 ? " · certain" : ""}</button>`).join("")}</div>`;
-  const verdict = q.verdict ? `<span class="qverdict" style="color:${q.verdict === "correct" ? "var(--good)" : "var(--bad)"}">${q.verdict === "correct" ? "✓ correct" : "✗ not quite"}</span>` : "";
-  html += `<div class="qfoot">${verdict}${q.kind === "code" ? `<button class="btn qrunbtn">▶ Run tests</button>` : ""}<button class="btn primary qsend" ${q.answer ? "disabled" : ""}>${q.answer ? "Answered" : "Submit"}</button></div>`;
+  html += `<div class="qresult" role="status" hidden></div><div class="qfoot">${q.kind === "code" ? `<button class="btn qrunbtn">▶ Run tests</button>` : ""}<button class="btn primary qsend" ${q.answer ? "disabled" : ""}>${q.answer ? "Answered" : "Submit"}</button></div>`;
   c.innerHTML = html;
   const opts = [...c.querySelectorAll(".qopt")];
   const paint = () => opts.forEach(o => { o.classList.toggle("sel", o.dataset.id == sel);
     if (q.answer && q.verdict && o.dataset.id == sel) o.classList.add(q.verdict === "correct" ? "right" : "wrong"); });
   paint();
+  c.applyFeedback = (verdict, fb) => {
+    if (!verdict) return;
+    q.verdict = verdict; paint();
+    const ok = verdict === "correct", r = c.querySelector(".qresult"); r.hidden = false; r.classList.toggle("bad", !ok);
+    r.innerHTML = `<div class="qverdict">${ok ? "✓ correct" : "✗ not quite"}</div>`
+      + (fb && fb.right && !ok ? `<div class="qright"><b>The right answer</b><div class="md">${renderMd(fb.right)}</div></div>` : "")
+      + (fb && fb.why ? `<div class="qright"><b>Why</b><div class="md">${renderMd(fb.why)}</div></div>` : "");
+    dirFix(r); scrollDown();
+  };
+  if (q.answer && q.verdict) c.applyFeedback(q.verdict, q.feedback);
   if (!q.answer){
     opts.forEach(o => o.onclick = () => { sel = o.dataset.id; paint(); });
     c.querySelectorAll(".qconf button").forEach(b => b.onclick = () => { conf = +b.dataset.c; c.querySelectorAll(".qconf button").forEach(x => x.classList.toggle("sel", x === b)); });

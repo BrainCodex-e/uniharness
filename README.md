@@ -46,7 +46,7 @@ Prefer the terminal? `uv run uniharness cli` (math shows as raw LaTeX there).
 
 ## 📚 Library: see and control your data
 
-- **Subjects & files:** every subject with its files, sessions and facts. Open, add, move or delete files; see which ones have been read into memory, and read them in one at a time. Files you attached in a chat are listed too; every session in that subject can search them, whichever agent you use. Memory belongs to the subject: deleting a chat keeps what it taught, and asks whether to keep its files.
+- **Subjects & files:** every subject with its files, sessions and facts. Drag files into the box to add them (or click it to choose), then open, move or delete them; see which ones have been read into memory, and read them in one at a time. Files you attached in a chat are listed too; every session in that subject can search them, whichever agent you use. Memory belongs to the subject: deleting a chat keeps what it taught, and asks whether to keep its files.
 - **Sessions:** which agent and model answered, how much each session taught you, and its size. Rename, move or delete them.
 - **Memory:** everything in the brain as one list. Search, filter (not tested, shaky, not linked to anything…), then delete or move many at once.
 - **Agents:** each agent's type, account, models and status, and where it was used. Every reply in the chat also shows the agent and model that wrote it.
@@ -59,11 +59,14 @@ It doesn't read everything. For each question it searches page by page and opens
 - **By words:** always on. Finds exact terms, names and symbols.
 - **By meaning:** finds the right page when you use other words or another language (ask in Hebrew, find the English slide). Install with `uv sync --extra semantic`, then press the button in 📚 Library to download the model once (135 MB). Run the app with `uv run --extra semantic uniharness` to keep the extra installed. It runs on your computer.
 - **Memory by meaning:** the same optional model also helps find relevant memories across subjects. It combines word and semantic matches, favors the current subject, then follows existing memory links. New memories may be indexed in the background; word search remains available while indexing or if the model is unavailable. Each memory is embedded once and kept in `data/index/memory_vectors.npz`.
+- **Connections between subjects:** with search by meaning on, the tutor also sees pages from your other subjects that are close in meaning, such as filtering an image in optics and filtering noise from EEG. A link starts as a guess. When it matters in a lesson, the tutor reads both pages and saves what is the same and what is different, or removes the link for good. Links follow your files: add one and it can connect right away, delete it and its links go too. Your progress stays separate in each subject. Finding links runs on your computer without AI calls (`uniharness/links.py`); the saved explanations are in `data/brain/links.json`.
 - **Picture pages:** slides whose equations are images have almost no text to search. **Describe picture pages** in the Library has your background agent look at each one once and write down what it shows. This uses your plan, so it only runs when you ask, and a page is never read twice: the text is kept in `data/index/described.json`.
 
 In 🧠, the **Light size** and **Glow** sliders control how the 3D view looks.
 
 ## Modes
+
+**Choose them before you start.** A new chat shows all modes: pick up to 4, then write your first message (or press **Start**). The first one leads; the tutor brings in the others when they fit. To change them later, click the mode name in the top bar. No message is needed.
 
 | Command | What it's for |
 |---|---|
@@ -93,6 +96,8 @@ You don't have to use commands; asking "quiz me on root locus" switches modes by
 3. A few questions, one at a time, chosen so different mental models give different answers. It asks for your reasoning, not definitions.
 4. Binary search for your edge: a strong answer jumps ahead, a miss narrows back.
 5. You get a card: ✅ solid / 🟡 partial / ⭕ gap per strand, your floor, your edge, and where teaching starts. Those results go into your learner model.
+
+It opens with a **start card**: a short intro to the topic, what you could focus on, and how to begin (quick check, overview first, or no questions). Each question has a short explanation above it, and once you answer, the card shows whether you were right, the right answer and why. The assessment lists what you got right and wrong. The app enforces this: a question without its explanation is refused.
 
 The rules live in `uniharness/prompts/probe.md`; edit them to change how it measures.
 
@@ -153,6 +158,7 @@ The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the mo
 
   The engine is modified nodal analysis like SPICE: trapezoidal integration, Newton–Raphson for diodes, transistors and op-amps (with rail saturation), and a small-signal AC analysis. It's checked against hand calculations (`tests/js/`).
 - **Optics ray diagrams.** For geometric optics the tutor draws *traced* diagrams with `draw_optics`, not hand-waved sketches. It supports thin lenses, mirrors, refracting surfaces, stops and screens, an object or an incoming beam, and principal, fan or marginal rays. Real and virtual images (with dashed back-extensions), intermediate images in multi-lens systems, and F, F′ and C are all marked. The tutor gets the computed image positions and magnifications, so it checks its algebra against them. It can also hide the image and ask you to predict it first.
+- **Refraction diagrams.** `draw_snell` draws light at a flat surface with exact angles, up to four side by side: below, at and above the critical angle. It can hide the outcome so you predict it first.
 - **Optics code.** Inside `run_python`, the tutor has `optics`: ABCD matrices, the thin-lens equation, Snell, Fresnel, Brewster, thin films, Gaussian beams (q-parameter), single slit, double slit, gratings, Airy, and angular-spectrum propagation.
 - **Flashcards.** Use `/flashcards`, or the tutor adds cards while you learn. 🃏 reviews the cards that are due, with spaced repetition (SM-2: Again/Hard/Good/Easy, keys 1–4). Grades also feed the mastery model.
 - **Practice from memory.** In 🧠, open any fact, concept or mistake, then click **＋ Practice set**. **🏋️ Practise N selected →** starts a practice session on exactly those.
@@ -218,13 +224,17 @@ Click 🤖 at the top to pick which agent answers **in this conversation**: Clau
 
 Claude Code keeps its own copy of a conversation. If another agent answered in between, UniHarness starts it a fresh session with the full history instead of resuming its outdated copy.
 
-What the new agent gets: every message, each tool call with the start of its result (e.g. what `run_python` printed), a line where each switch happened, and a note that it is the same tutor continuing, so it keeps the plan and the level instead of starting over. The plan map, probe assessment, open problems and memory are part of every agent's instructions anyway. Very long conversations (over ~40k tokens of text) keep their opening and their most recent part, and the middle is dropped. API agents get the conversation as real messages.
+What the new agent gets: every message, each tool call with the start of its result (e.g. what `run_python` printed), a line where each switch happened, and a note that it is the same tutor continuing, so it keeps the plan and the level instead of starting over. The plan map, probe assessment, open problems and memory are part of every agent's instructions anyway. Long conversations are passed on as a summary plus the most recent part (see [below](#model-effort-and-context)). API agents get the conversation as real messages.
 
 ### Tools load when needed
 
-Every message carries a small core of tools (question cards, Python, memory, materials, modes). The rest come in groups (plan map, practice panels, circuits, optics, slides, homework/exams, web), each with its own instructions. A group loads when the mode needs it, when your message is clearly about it ("RC circuit", "עדשה"), or when the tutor asks for it (`more_tools`). Once loaded, a group stays for the rest of the session. In a fresh session this roughly halves the fixed per-message overhead (tool descriptions plus system prompt, measured in characters).
+Every message carries a small core of tools (question cards, Python, memory, materials, modes). The rest come in groups (plan map, practice panels, circuits, optics, slides, homework/exams, web), each with its own instructions. A group loads when the mode needs it, when your message is clearly about it ("RC circuit", "עדשה"), when your subject or the current plan step is about it (optics and circuits), or when the tutor asks for it (`more_tools`). Once loaded, a group stays for the rest of the session. In a fresh session this roughly halves the fixed per-message overhead (tool descriptions plus system prompt, measured in characters).
 
 ## Model, effort and context
+
+**Long chats stay light.** An agent rereads the whole chat with every message, PDFs and pictures included. Once a chat's context passes 60k tokens (`UNIHARNESS_COMPACT_TOKENS`), its older part is left to the brain: from the next message every agent gets what the brain holds of this chat (the facts taught, your answers, what you asked for in your own words) plus your last five or more messages with their replies, word for word. No model writes a summary; anything the brain hasn't read yet is read into it first. You still see the whole chat, and the tutor can look things up in it and in the brain. What changes from message to message (the time, relevant memory, your progress, the plan) travels beside your newest message, and Claude Code is only told what's new, so the rest can be reused from the cache.
+
+**The next move is worked out in code** (`coach.py`): repair a miss before moving on, check weak ground before building on it, go on when a step has landed, bring back what's due. The tutor sees it as a suggestion; what you ask for comes first.
 
 - In the 🤖 menu, **Model & effort** sets these for this conversation only. Use a faster model or lower effort for quick questions, and raise it for proofs and debugging. Claude Code and the Anthropic API support Low to Max; Codex Low to XHigh; OpenAI-style endpoints Low to High; Gemini CLI has no effort setting. For **Codex** the model list is the one your ChatGPT plan offers, read from Codex's own cache (`~/.codex/models_cache.json`, refreshed whenever Codex runs); *Default* shows the model in `~/.codex/config.toml`, and the context meter uses that model's real window. The default effort for new conversations is in *Default agent & settings…*.
 - If a model refuses an effort level, the reply uses the model's default, you're told once, and that level isn't sent again for that model.
@@ -270,7 +280,11 @@ So asking about the distribution of X+Y in Probability also brings back the conv
 
 **How it fills up:** the tutor writes facts as steps land (`brain_add`); a background extractor reads what was taught (in long sessions and at `/done`); course files and web pages can be imported; the learner model, lessons, plans and deadlines join automatically.
 
-**Browsing:** 🧠 (Ctrl+B) opens your memory as a **3D neural cloud**: each course is a glowing cluster of neurons in its own colour, reasoning chains are the dendrites inside it, and faint curved filaments bridge courses. Your mastery tints each neuron (bright = solid, warm = shaky, dim = untested). It rotates slowly; drag to orbit, scroll to zoom, click a neuron to fly to it.
+**My mistakes:** 🧠 (Ctrl+B) opens on the questions you missed, by subject: the question, your answer, the right one (hidden until you ask) and what the tutor told you. **Go to this question** takes you back to that exact spot in the lesson. You decide when one is sorted out, or that it wasn't a mistake. The list comes from your own answers in your chats (`mistakes.py`), so deleting a chat removes its mistakes too.
+
+**Same idea?** One idea can get saved under two names ("critical angle" and "זווית קריטית"), which splits your answers. Every concept therefore has one permanent id and any number of names. 🧠 → **Same idea?** finds doubles and you decide; joining works out your mastery again from all the answers, and can be undone. During a lesson the tutor sees similar names before it adds a new one, and joins them only when it's sure. A similarity score never joins anything by itself.
+
+**Browsing:** **Memory map** in 🧠 shows your memory as a **3D neural cloud**: each course is a glowing cluster of neurons in its own colour, reasoning chains are the dendrites inside it, and faint curved filaments bridge courses. Your mastery tints each neuron (bright = solid, warm = shaky, dim = untested). It rotates slowly; drag to orbit, scroll to zoom, click a neuron to fly to it.
 
 **Watch your memory fire.** Whenever the tutor recalls memory for your message, the recalled neurons light up (the direct matches first, then what they're linked to) and pulses travel along the links between them: the graph-RAG walk, made visible. If the 🧠 view is closed, the 🧠 button pulses and the firing replays when you open it.
 
@@ -320,6 +334,7 @@ Everything is plain files in `data/` that you can open, edit, back up or sync:
 data/
   profile.yaml                  how you like to be taught
   learner.json                  how well YOU hold each concept (mastery, misconceptions, reviews, exams)
+  concepts.json                 the concept list: other names for one idea, and what you decided about them
   brain/graph.json              the knowledge graph: propositions + reasoning chains, all courses
   courses/<course>/
     conventions.md              your lecturer's notation, always in context
@@ -402,6 +417,9 @@ The tutor builds each turn's context from the active study mode, learner profile
 | `tools/brain_tools.py` | `brain_search`, `brain_add`, `brain_node`, `brain_import`, `begin_probe`, `probe_done` |
 | `search.py` | BM25 + trigram similarity used by materials and the brain |
 | `prompts/probe.md` | The probe rules |
+| `older.py` | Long chats: when the older part is left to the brain, and what agents get from it instead |
+| `coach.py` | The next teaching move, from the plan, the answers and what's due |
+| `concepts.py` | One list of concepts: permanent ids, other names, joining and undoing, finding doubles |
 | `tools/learner.py` | Learner model + spaced repetition |
 | `tools/session_tools.py` | Plan, parking lot, locked practice answers, mode switching, wrap-up |
 | `prompts/base.md` | The teaching approach: edit it to change how it teaches everywhere |
@@ -459,7 +477,7 @@ Prefer a pay-as-you-go API key instead? `export UNIHARNESS_BACKEND=api` plus `AN
 
 This is for running on **your own** account, for yourself. Anthropic doesn't allow products that let *other people* log in with their claude.ai accounts, so don't host it for others.
 
-Other settings (environment variables): `UNIHARNESS_MAX_STEPS`, `UNIHARNESS_PY_TIMEOUT`, `UNIHARNESS_MAX_TOKENS`, `UNIHARNESS_KEEP_TOOL_RESULTS`.
+Other settings (environment variables): `UNIHARNESS_MAX_STEPS`, `UNIHARNESS_PY_TIMEOUT`, `UNIHARNESS_MAX_TOKENS`, `UNIHARNESS_KEEP_TOOL_RESULTS`, `UNIHARNESS_COMPACT_TOKENS`.
 
 ## Notes
 

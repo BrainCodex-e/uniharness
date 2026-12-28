@@ -3,6 +3,8 @@ import time
 
 import pytest
 
+from conftest import note_of
+
 from uniharness.agent import Agent
 from uniharness.brain import Brain, extract_into_brain, extract_session
 from uniharness.config import Config
@@ -105,13 +107,13 @@ def test_probe_flow_and_brain_context(cfg):
     assert "The probe: measuring before teaching" in sys0[0]["text"] and "PHASE: PROBE" in sys0[1]["text"]
     evs = run(a, "It goes up, because producing more becomes profitable. Confidence 4")
     # brain context retrieved from the learner's message (cross-course: node lives in 'econ')
-    assert "Supply curves slope upward" in llm.calls[1]["system"][1]["text"]
+    assert "Supply curves slope upward" in note_of(llm.calls[1])
     card = next(e for e in evs if e["type"] == "tool_end" and e.get("card"))
     assert "Where you are" in card["card"] and "elasticity" in card["card"]
     assert a.session.phase == "teach"
     concepts = a.learner.course("economics")["concepts"]
     assert concepts["supply"]["status"] in ("learning", "shaky") and concepts["elasticity"]["mastery"] == 0
-    assert "Assessment from the probe" in llm.calls[2]["system"][1]["text"]
+    assert "Assessment from the probe" in a.context_note()[0]  # with their next message
     # card survives reload
     parts = [p for m in a.transcript() if m["role"] == "assistant" for p in m["parts"]]
     assert any(p.get("card") for p in parts)

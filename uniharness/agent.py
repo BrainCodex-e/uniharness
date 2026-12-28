@@ -21,6 +21,7 @@ from typing import Any, Iterator
 
 from .brain import Brain, extract_session, uncovered_session_text
 from .memory import memory_for
+from .coach import next_move
 from .plan import describe as describe_plan
 from .plan import progress as plan_progress
 from .config import Config
@@ -95,6 +96,7 @@ class Agent:
         self.materials = Materials(cfg.courses_dir)
         self.memory = memory_for(cfg, self.brain, self.learner, self.materials)
         self.all_tools: dict[str, Tool] = {t.name: t for t in all_tools()}
+        self._turn_began = 0.0
         self._loaded_mid: list[str] = []  # groups loaded by a tool during the current turn (never saved)
 
     # ------------------------------------------------------------------ prompt
@@ -107,10 +109,15 @@ class Agent:
 
         s = self.session
         act = set(s.tool_groups) | G.for_skill(s.skill)
+        act = act.union(*(G.for_skill(x) for x in s.extras))
         if s.plan or s.phase or s.assessment or (not s.skill and self._learner_turns() >= 3):
             act.add("plan")  # the probe hands off to plan_init, so a probe (or its result) needs the map too
         if s.exam or self.exam_active():
             act.add("coursework")
+        plan = s.plan or {}
+        step = next((n for n in plan.get("nodes", []) if n["id"] == plan.get("current")), {})
+        subject = self.materials.meta(s.course).get("name") if s.course else ""
+        act |= G.for_topic(" \n ".join(filter(None, [subject, plan.get("goal"), step.get("title"), step.get("concept")])))
         return act & set(G.GROUPS)
 
     @property
@@ -120,7 +127,8 @@ class Agent:
 
         act = self.active_groups()
         allowed = {t for k in act for t in G.GROUPS[k]["tools"]}
-        return {n: t for n, t in self.all_tools.items() if n not in G.GROUPED or n in allowed}
+        short = bool(self.session.older)  # part of the chat is left to the brain
+        return {n: t for n, t in self.all_tools.items() if (n not in G.GROUPED or n in allowed) and (n != "search_this_chat" or short)}
 
     def _learner_turns(self) -> int:
         """Messages the learner wrote (tool results and tutor-only notes don't count)."""
@@ -149,20 +157,22 @@ class Agent:
         return new
 
     def system_prompt(self) -> list[dict]:
+        """Instructions that hold for a while: the teaching approach, then the subject, mode and phase. An agent can only reuse
+        what it read before up to the first thing that changed, so nothing here may change from message to message: that goes
+        in context_note(), beside the newest message."""
         base = (self.cfg.prompts_dir / "base.md").read_text(encoding="utf-8")
         base += "\n\n" + (self.cfg.prompts_dir / "probe.md").read_text(encoding="utf-8")
         profile = render_profile(load_profile(self.cfg.profile_path))
         skills = self.skills()
         s = self.session
 
-        # Stable part first (cached), dynamic part second.
         from .tools import groups as G
 
         act = self.active_groups()
         gp = G.prompts(act)
         stable = base + ("\n\n" + gp if gp else "") + "\n\n" + profile + "\n\n# Modes (skills) you can load\n" + skills_index(skills)
 
-        dyn = [f"# Right now\nDate: {datetime.now().strftime('%A %Y-%m-%d %H:%M')}. Focus time this stretch: {s.focus_minutes()} min."]
+        dyn = []
         more = G.menu(act)
         if more:
             dyn.append(more)
@@ -176,17 +186,8 @@ class Agent:
                        "Cards, panels, demos and figures can't be shown there: don't use ask_* or show_* tools. For anything big, "
                        "suggest continuing on the computer.")
         if self.exam_active():
-            left = int((s.exam["ends"] - time.time()) // 60)
-            dyn.append(f"# MOCK EXAM IN PROGRESS ({s.exam['title']}, {left} min left)\nExam rules: if the learner writes, reply in one line "
+            dyn.append(f"# MOCK EXAM IN PROGRESS ({s.exam['title']})\nExam rules: if the learner writes, reply in one line "
                        "without teaching or hints (clarify wording only). Grading happens when they submit (/finish).")
-        from .moodle import upcoming_deadlines
-
-        dl = upcoming_deadlines(self.learner, 14)
-        if dl:
-            dyn.append("Upcoming deadlines (next 14 days): " + "; ".join(
-                f"{d['title']} [{d['course']}] due {datetime.fromtimestamp(d['due']).strftime('%a %d %b %H:%M')}"
-                + (f" (homework {d['homework']})" if d.get("homework") else "") for d in dl[:8])
-                + ". Mention one only if it's relevant or close; never nag.")
         if s.course:
             meta = self.materials.meta(s.course)
             dyn.append("\n# Open session (no subject)" if s.course == self.GENERAL else f"\n# Subject: {meta.get('name', s.course)}" + (f" — lecturer: {meta['lecturer']}" if meta.get("lecturer") else ""))
@@ -210,88 +211,136 @@ class Agent:
             if chat:
                 dyn.append("## Files attached in chats (search_materials finds them, read_material opens them)\n"
                            + "\n".join(f"- {f['file']}" for f in chat[:60]))
-            dyn.append("## Learner model\n" + self.learner.snapshot(s.course))
-        else:
-            due = self.learner.due()
-            if due:
-                dyn.append(f"{len(due)} concept(s) due for review across courses.")
-        # Graph-RAG: pull what the brain already holds about what's being discussed.
-        cur = (s.plan or {}).get("current")
-        cur_title = next((n["title"] for n in (s.plan or {}).get("nodes", []) if n["id"] == cur), "")
-        query = " ".join(filter(None, [self._last_user_text(), (s.plan or {}).get("goal", ""), cur_title, (s.assessment or {}).get("goal", "")]))
-        if query.strip():
-            ctx = self.memory.context_for(query, s.course)
-            if ctx:
-                dyn.append(
-                    "# Memory: what's relevant to this, retrieved from their memory graph (all courses)\n"
-                    "Use it: build on facts they hold, aim checks at shaky concepts and old misconceptions, refer back to past "
-                    "lessons naturally (\"last time we…\"), bridge to other courses, and cite the sources.\n\n" + ctx
-                )
-        st = self.brain.stats()
-        if st["nodes"]:
-            dyn.append(f"Brain size: {st['nodes']} propositions, {st['chains']} chains, {st['cross_course']} shared across courses.")
         if s.phase == "probe":
             dyn.append(
-                "# PHASE: PROBE\nYou are measuring, not teaching. Follow the probe doctrine. One question at a time. "
+                "# PHASE: PROBE\nYou are measuring, not teaching the topic yet. Follow the probe doctrine: start card first (begin_probe), then one question at a "
+                "time, each with a short explanation above it and clear feedback after it. "
                 "Finish with probe_done when you know where to start."
             )
-        elif s.assessment:
-            a = s.assessment
-            strands = "; ".join(f"{x.get('concept')}={x.get('level')}" for x in a.get("strands") or [])
-            dyn.append(
-                f"# Assessment from the probe\nGoal: {a.get('goal')}\nStrands: {strands}\nFloor: {a.get('floor')}\n"
-                f"Ceiling: {a.get('ceiling')}\nStart from: {a.get('start_from')}"
-            )
-        if s.plan:
-            dyn.append("# The plan map (the learner sees it live)\n" + describe_plan(s.plan))
-        elif s.course and not s.parent:  # a branch never picks the lesson's plan back up
-            ap = self.learner.course(s.course).get("active_plan")
-            if ap and not ap.get("completed"):
-                p = plan_progress(ap)
-                dyn.append(
-                    f"# Unfinished plan from an earlier session\nGoal: {ap['goal']} ({p['done']}/{p['total']} covered, last at "
-                    f"{p['current_title'] or 'the start'}). If the learner wants to keep going on it, call plan_continue; "
-                    "if they want something else, leave it."
-                )
-        if s.parked:
-            dyn.append("# Parking lot\n" + "\n".join(f"{i + 1}. {p['text']}" for i, p in enumerate(s.parked)))
-        open_p = {k: v for k, v in s.problems.items() if not v.get("revealed")}
-        if open_p:
-            dyn.append(
-                "# Open problems (committed answers — never reveal before the learner has tried)\n"
-                + "\n".join(f"- {k}: {v['summary']} → answer: {v['answer']}" for k, v in open_p.items())
-            )
-        from .branches import branch_prompt, returned_prompt
+        from .branches import branch_prompt
 
         if s.parent:
             dyn.append(branch_prompt(s, self.parent_title()))
-        if note := returned_prompt(s):
-            dyn.append(note)
         from .turns import handover_note
 
         if note := handover_note(s):
             dyn.append(note)
         if s.skill and s.skill in skills:
             dyn.append(f"# ACTIVE MODE: {s.skill}\nFollow these instructions for this mode:\n\n{skills[s.skill].body}")
+        if also := [x for x in s.extras if x in skills]:
+            dyn.append("# ALSO CHOSEN FOR THIS SESSION\nThe learner added these modes. Bring each one in by yourself when its moment comes; they don't have to "
+                       "ask, and you don't need load_skill for it. The active mode leads: where instructions differ, it wins.\n\n"
+                       + "\n\n".join(f"## MODE: {x}\n{skills[x].body}" for x in also))
 
         return [
             {"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}},
-            {"type": "text", "text": "\n\n".join(dyn)},
+            {"type": "text", "text": "\n\n".join(dyn), "cache_control": {"type": "ephemeral"}},
         ]
 
+    def _sections(self) -> dict[str, str]:
+        """What changes from message to message, by name."""
+        s, out = self.session, {}
+        now = f"{datetime.now().strftime('%A %Y-%m-%d %H:%M')}. Focus time this stretch: {s.focus_minutes()} min."
+        if self.exam_active():
+            now += f" Mock exam: {int((s.exam['ends'] - time.time()) // 60)} min left."
+        out["Right now"] = now
+        from .moodle import upcoming_deadlines
+
+        dl = upcoming_deadlines(self.learner, 14)
+        if dl:
+            out["Deadlines in the next 14 days"] = "; ".join(
+                f"{d['title']} [{d['course']}] due {datetime.fromtimestamp(d['due']).strftime('%a %d %b %H:%M')}"
+                + (f" (homework {d['homework']})" if d.get("homework") else "") for d in dl[:8]) + ". Mention one only if it's relevant or close; never nag."
+        if s.course:
+            out["How they're doing in this subject"] = self.learner.brief(s.course)
+        elif due := self.learner.due():
+            out["How they're doing"] = f"{len(due)} concept(s) due for review across courses."
+        if s.assessment and s.phase != "probe":
+            a = s.assessment
+            strands = "; ".join(f"{x.get('concept')}={x.get('level')}" for x in a.get("strands") or [])
+            out["Assessment from the probe"] = (f"Goal: {a.get('goal')}\nStrands: {strands}\nFloor: {a.get('floor')}\n"
+                                                f"Ceiling: {a.get('ceiling')}\nStart from: {a.get('start_from')}")
+        if s.plan:
+            out["The plan map (the learner sees it live)"] = describe_plan(s.plan)
+        elif s.course and not s.parent:  # a branch never picks the lesson's plan back up
+            ap = self.learner.course(s.course).get("active_plan")
+            if ap and not ap.get("completed"):
+                p = plan_progress(ap)
+                out["Unfinished plan from an earlier session"] = (
+                    f"Goal: {ap['goal']} ({p['done']}/{p['total']} covered, last at {p['current_title'] or 'the start'}). If the learner wants "
+                    "to keep going on it, call plan_continue; if they want something else, leave it.")
+        if s.parked:
+            out["Parking lot"] = "\n".join(f"{i + 1}. {p['text']}" for i, p in enumerate(s.parked))
+        open_p = {k: v for k, v in s.problems.items() if not v.get("revealed")}
+        if open_p:
+            out["Open problems (committed answers — never reveal before the learner has tried)"] = "\n".join(
+                f"- {k}: {v['summary']} → answer: {v['answer']}" for k, v in open_p.items())
+        from .branches import returned_prompt
+
+        if note := returned_prompt(s):
+            out["Branches"] = note
+        # Graph-RAG: what the brain already holds about what's being discussed.
+        plan = s.plan or {}
+        cur = next((n for n in plan.get("nodes", []) if n["id"] == plan.get("current")), {})
+        query = " ".join(filter(None, [self._last_user_text(), plan.get("goal", ""), cur.get("title"), (s.assessment or {}).get("goal", "")]))
+        if query.strip() and (ctx := self.memory.context_for(query, s.course, step=[cur.get("concept") or ""])):
+            out[self.MEMORY] = ctx
+        if move := next_move(s, self.learner):
+            out["Suggested next move (worked out from their answers; what they ask for comes first)"] = move
+        return out
+
+    MEMORY = "Memory: what they already hold on this, from all their subjects"
+
+    def context_note(self, told: dict | None = None) -> tuple[str, dict]:
+        """The note that goes with the newest message, and what the agent has been told once it has read it.
+        told: what an agent that keeps the chat itself (Claude Code) was told before. It still has those notes, so only what's new
+        or changed is sent; otherwise every message would leave another copy of the same memories in the chat."""
+        import hashlib
+
+        told = told or {}
+        digest = lambda t: hashlib.sha1(t.encode()).hexdigest()[:12]  # noqa: E731
+        sections, before = self._sections(), told.get("sections") or {}
+        lines = set(told.get("lines") or [])
+        parts, now = [], {}
+        for name, text in sections.items():
+            now[name] = digest(text)
+            if name == self.MEMORY:
+                fresh = []
+                for block in text.split("\n\n"):
+                    head, *rows = block.split("\n")
+                    rows = [x for x in rows if digest(x) not in lines]
+                    if rows:
+                        fresh.append("\n".join([head, *rows]))
+                        lines |= {digest(x) for x in rows}
+                text = "\n\n".join(fresh)
+            elif before.get(name) == now[name]:
+                continue
+            if text:
+                parts.append(f"# {name}\n{text}")
+        # The next move is advice for one message; nothing to take back when there's none.
+        gone = [n for n in before if n not in sections and n != self.MEMORY and not n.startswith("Suggested next move")]
+        if gone:
+            parts.append("# No longer applies\n" + "\n".join(f"- {n}" for n in gone))
+        return "<app_context>\n" + "\n\n".join(parts) + "\n</app_context>", {"sections": now, "lines": sorted(lines)}
+
     # --------------------------------------------------------------- messages
-    def _trimmed_messages(self) -> list[dict]:
-        """Old tool outputs and images are the bulk of context; keep only recent ones in full."""
-        msgs = copy.deepcopy(self.session.messages)
+    def _trimmed_messages(self, note: str = "") -> list[dict]:
+        """Old tool outputs and images are the bulk of context; keep only recent ones in full. A long chat starts with what the brain
+        holds of its older part (older.py), and the context note goes with the learner's newest message.
+        Things are dropped several at a time: dropping one per message would change the old part, and so its cache, every time."""
+        from . import older
+
+        msgs = copy.deepcopy(self.session.messages[older.upto(self.session):])
         tool_results = [
             (i, j) for i, m in enumerate(msgs) if m["role"] == "user" and isinstance(m["content"], list)
             for j, b in enumerate(m["content"]) if b.get("type") == "tool_result"
         ]
-        for i, j in tool_results[: -self.cfg.keep_tool_results]:
+        keep = max(1, self.cfg.keep_tool_results)
+        for i, j in tool_results[: max(0, (len(tool_results) - keep) // keep * keep)]:
             msgs[i]["content"][j]["content"] = "[older tool output trimmed]"
-        # Drop images from user messages older than the last 4 user turns.
+        # Drop images from user messages older than the last 4 (up to 7) user turns.
         user_idx = [i for i, m in enumerate(msgs) if m["role"] == "user"]
-        for i in user_idx[:-4]:
+        for i in user_idx[: max(0, (len(user_idx) - 4) // 4 * 4)]:
             if isinstance(msgs[i]["content"], list):
                 msgs[i]["content"] = [
                     {"type": "text", "text": "[image/document shown earlier]"} if b.get("type") in ("image", "document") else b
@@ -304,6 +353,10 @@ class Agent:
         for i, m in enumerate(msgs):
             if i < last_user and m["role"] == "assistant" and isinstance(m["content"], list):
                 m["content"] = [b for b in m["content"] if b.get("type") not in ("thinking", "redacted_thinking")]
+        if note and last_user >= 0:
+            msgs[last_user]["content"].insert(0, {"type": "text", "text": note})
+        if earlier := older.lead(self.session):
+            msgs.insert(0, {"role": "user", "content": [{"type": "text", "text": earlier}]})
         return well_formed(msgs)
 
     # ----------------------------------------------------------- slash commands
@@ -339,7 +392,7 @@ class Agent:
             moved = self.switch_course(slug)
             return None, say(f"Switched to **{self.materials.meta(slug).get('name', slug)}**." + (f" This session's progress moved along ({moved} concepts)." if moved else ""))
         if cmd == "normal":
-            s.skill = None
+            s.skill, s.extras = None, []
             s.phase = None
             return None, say("Back to normal mode.")
         if cmd == "park":
@@ -361,9 +414,9 @@ class Agent:
             return "I'm done for now. Please wrap up: save where we stopped (end_session) and tell me in two lines what we did and what's next.", []
         sk = find_by_command(skills, cmd)
         if sk:
-            s.skill = sk.name
+            s.lead_with(sk.name)
             if sk.probe:
-                s.phase, s.assessment = "probe", None
+                s.phase, s.assessment, s.start_card = "probe", None, None
             if s.title == "New session":
                 label = rest
                 if rest.startswith(("moodle-", "hw-")):  # a deadline / homework id: title it by its name
@@ -384,6 +437,7 @@ class Agent:
         state {...} · error {message} · done {}
         """
         closed = False
+        self._turn_began = time.time()
         self.session.touch_focus()
         try:
             yield from self._send(text, attachments or [], answer)
@@ -396,6 +450,7 @@ class Agent:
         finally:
             self.session.save(self.cfg.sessions_dir)
             self._maybe_extract()
+            self._maybe_shorten()
             if not closed:
                 yield self._state_event()
                 yield {"type": "done"}
@@ -418,6 +473,74 @@ class Agent:
                 traceback.print_exc()
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _maybe_shorten(self) -> None:
+        """A chat that has grown long: leave its older part to the brain from the next message on (older.py). Whatever the brain
+        hasn't read yet is read first, in the background; until that has worked, the whole chat stays."""
+        from . import older
+
+        s = self.session
+        if getattr(self, "_shortening", False) or len(s.messages) < getattr(self, "_shorten_after", 0):
+            return
+        if not (cut := older.cut_for(s, self.cfg.compact_tokens)):
+            return
+        if not self._lesson_in_brain(s):
+            self._shorten_after = len(s.messages) + 4  # the lesson itself is read when it goes on or is wrapped up
+            return
+        if older.in_brain(s, cut):
+            if older.look_up(s, self.brain, self.learner, cut):
+                s.save(self.cfg.sessions_dir, touch=False)
+            return
+        if not hasattr(self.brain_llm, "structured"):
+            return
+        self._shortening, course = True, s.course
+
+        def work():
+            try:
+                meta = self.materials.meta(course) if course else {}
+                extract_session(self.brain_llm, self.brain, s, min_chars=1, subject_hint=meta.get("name", ""), course=course)
+                if older.in_brain(s, cut):  # not when another reading of this chat was already running: next message, then
+                    older.look_up(s, self.brain, self.learner, cut)
+                s.save(self.cfg.sessions_dir, touch=False)
+            except Exception:
+                self._shorten_after = len(s.messages) + 10  # don't pay for a failing job after every message
+                traceback.print_exc()
+            finally:
+                self._shortening = False
+
+        threading.Thread(target=work, daemon=True).start()
+
+    MAX_SKILLS = 4  # each one's instructions travel with every message
+
+    def choose_skills(self, names: list[str]) -> None:
+        """Set this session's modes without a message: the first one leads, the others are brought in when they fit."""
+        s, known = self.session, self.skills()
+        names = list(dict.fromkeys(names))
+        if unknown := [n for n in names if n not in known]:
+            raise ValueError(f"No such mode: {', '.join(unknown)}")
+        if len(names) > self.MAX_SKILLS:
+            raise ValueError(f"At most {self.MAX_SKILLS} modes at a time.")
+        lead, s.extras = (names[0] if names else None), names[1:]
+        if lead != s.skill:
+            s.skill = lead
+            if lead and known[lead].probe:
+                s.phase, s.assessment, s.start_card = "probe", None, None
+            elif s.phase == "probe":
+                s.phase = None
+
+    def _lesson_in_brain(self, s: Session) -> bool:
+        """A branch counts its lesson's messages as read, but it's the lesson that reads them. Has it?"""
+        from . import older
+
+        while s.parent:
+            try:
+                parent = Session.load(self.cfg.sessions_dir, s.parent)
+            except FileNotFoundError:  # deleted: nothing more will come from it
+                return True
+            if not older.in_brain(parent, s.branch_from, spare=200):  # wrap_up leaves less than this unread
+                return False
+            s = parent
+        return True
 
     def exam_active(self) -> bool:
         e = self.session.exam
@@ -542,6 +665,8 @@ class Agent:
             blocks, verdict = answer_message(q, answer, runner=lambda code, tests: run_code(code, tests, self.cfg, s.id))
             q["answer"] = {k: v for k, v in answer.items() if k != "qid"}
             q["verdict"] = verdict
+            if q["kind"] == "start" and answer.get("way") == "teach":  # straight to the plan
+                s.phase, s.assessment = "teach", {"goal": q.get("goal"), "strands": [], "start_from": "the basics (they chose no opening questions)"}
             if self.exam_active():  # exam rules: collect silently, no feedback, no tutor turn
                 q["answered_at"] = time.time()
                 yield {"type": "answered", "qid": q["id"], "verdict": None, "feedback": None, "exam": True}
@@ -621,13 +746,14 @@ class Agent:
         extra = {k: v for k, v in (("model", model), ("effort", effort)) if v}
         from .turns import Thinking, record_thinking, show_thinking
 
+        note = self.context_note()[0]  # once per message: the steps of one reply build on the same note
         show = show_thinking(self)
         if show and _takes_kwarg(self.llm.stream, "thinking"):
             extra["thinking"] = True  # ask for reasoning summaries (backends that can't, just stream what they have)
         for step in range(self.cfg.max_steps):
             tool_specs = [t.spec() for t in self.tools.values()]  # tools loaded mid-turn (more_tools) appear on the next step
             result: TurnResult | None = None
-            system, msgs = self.system_prompt(), self._trimmed_messages()
+            system, msgs = self.system_prompt(), self._trimmed_messages(note)
             th = Thinking(show)
             for kind, payload in self.llm.stream(system, msgs, tool_specs, self.cfg.max_tokens, **extra):
                 if kind == "thinking":
@@ -738,6 +864,16 @@ class Agent:
                         "start_from) before planning or teaching.")
             if name == "ask_question" and args.get("role") not in (None, "probe"):
                 return "During the probe, questions have role 'probe'."
+            if name == "ask_question":
+                card = s.questions.get(s.start_card or "")
+                if not s.start_card:
+                    return "Call begin_probe first: they get a short intro to the topic and choose how to start before any question."
+                if card and card["asked"] >= self._turn_began:
+                    return "The start card is waiting for their choice. End your turn; no question yet."
+                if not str(args.get("about") or "").strip():
+                    return "Add 'about': 2-3 plain sentences above the question on what it's about and any term they need. Never the answer or a hint."
+                if args.get("correct") not in (None, "") and not str(args.get("explain") or "").strip():
+                    return "Add 'explain': why the right answer is right, in 1-3 plain sentences. The card shows it once they've answered."
         if s.plan and not s.plan.get("confirmed") and not s.plan.get("completed"):
             if name in ("plan_focus", "ask_code", "show_demo") or (name in ("ask_question", "ask_parsons", "ask_fill", "ask_predict", "ask_solve") and args.get("node")):
                 return "The learner hasn't approved the plan yet. Present the approach, ask them to confirm, and wait (plan_confirm when they agree)."

@@ -81,9 +81,9 @@ def t_load_skill(args, ctx: ToolContext) -> ToolResult:
     s = ctx.skills.get(args["name"]) or find_by_command(ctx.skills, args["name"])
     if not s:
         return ToolResult(f"No skill '{args['name']}'. Available: {', '.join(ctx.skills)}", is_error=True)
-    ctx.session.skill = s.name
+    ctx.session.lead_with(s.name)
     if s.probe:
-        ctx.session.phase = "probe"
+        ctx.session.phase, ctx.session.start_card = "probe", None
     return ToolResult(
         f"Switched to {s.name}. Its instructions are now in your system prompt; follow them from your next message.\n\n{s.body}",
         summary=s.name,
@@ -127,6 +127,20 @@ def t_reset_focus(args, ctx: ToolContext) -> ToolResult:
     return ToolResult("Focus timer reset.", summary="timer reset", state_changed=True)
 
 
+def t_search_chat(args, ctx: ToolContext) -> ToolResult:
+    from .. import older
+    from ..search import BM25
+    from ..turns import render_messages
+
+    lines = render_messages(ctx.session, 0, older.upto(ctx.session), 3000)
+    if not lines:
+        return ToolResult("The whole conversation is in front of you.", summary="nothing older")
+    scores = BM25(lines).scores(args["query"])
+    best = sorted(sorted(range(len(lines)), key=lambda i: -scores[i])[:4])
+    hits = [lines[i][:3000] for i in best if scores[i] > 0]
+    return ToolResult("\n\n---\n\n".join(hits) or "Nothing in the earlier part matches those words. Try others.", summary=f"{len(hits)} found")
+
+
 def t_more_tools(args, ctx: ToolContext) -> ToolResult:
     asked = args.get("groups") or []
     asked = [asked] if isinstance(asked, str) else [str(g) for g in asked]
@@ -149,6 +163,14 @@ def t_more_tools(args, ctx: ToolContext) -> ToolResult:
 
 
 TOOLS = [
+    Tool(
+        "search_this_chat",
+        "Find the exact wording in the earlier part of this conversation, which is no longer in front of you: what the learner wrote, "
+        "a derivation, what a tool returned. Use words that would appear in it.",
+        obj({"query": {"type": "string"}}, ["query"]),
+        t_search_chat,
+        label="Looking back in this chat",
+    ),
     Tool(
         "more_tools",
         "Load a tool group that isn't in your tool list yet (listed under 'More tools' in your context): "
