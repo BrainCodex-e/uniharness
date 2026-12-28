@@ -548,6 +548,8 @@ body.lib #libView{display:flex}
 .libsizes{margin-top:16px;font-size:12.5px;color:var(--muted)} .libsizes summary{cursor:pointer} .libsizes div{display:flex;justify-content:space-between;padding:2px 0} .libsizes code{font-size:11px;overflow-wrap:anywhere}
 .libh{display:flex;align-items:center;gap:8px;flex-wrap:wrap} .libh h3{margin:0;font-size:19px;flex:1;overflow-wrap:anywhere}
 #libBody h4{margin:22px 0 6px;font-size:14px}
+.libdrop{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;margin:8px 0 12px;padding:22px 16px;border:2px dashed var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;font-size:14px;cursor:pointer} .libdrop span{color:var(--muted);font-size:12.5px}
+.libdrop:hover,.libdrop:focus-visible,.libdrop.over{border-color:var(--accent);background:var(--accent-soft)} .libdrop:disabled{opacity:.6;cursor:default}
 .libt{width:100%;border-collapse:collapse;font-size:13.5px} .libt th{text-align:start;font-weight:500;color:var(--muted);font-size:12px;padding:5px 8px;border-bottom:1px solid var(--line)}
 .libt td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle} .libt .nm{overflow-wrap:anywhere;min-width:180px} .libt a,.libl a{color:var(--ink);cursor:pointer;text-decoration:none} .libt a:hover,.libl a:hover{text-decoration:underline}
 .libt .act{white-space:nowrap;text-align:end} #libView select,.libin{font:inherit;font-size:13px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);max-width:190px} .libin{max-width:none;padding:7px 10px;font-size:14px}
@@ -1375,10 +1377,12 @@ $("#sendBtn").onclick = () => send();
 $("#attachBtn").onclick = () => $("#fileInput").click();
 $("#fileInput").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
 let dragN = 0;
-window.addEventListener("dragenter", e => { if (e.dataTransfer?.types?.includes("Files")){ dragN++; $("#drop").style.display = "flex"; } });
-window.addEventListener("dragleave", () => { if (--dragN <= 0){ dragN = 0; $("#drop").style.display = "none"; } });
+const inLib = () => document.body.classList.contains("lib");  // the library has its own box for files
+window.addEventListener("dragenter", e => { if (e.dataTransfer?.types?.includes("Files")){ dragN++; if (inLib()) $("#lsUp")?.classList.add("over"); else $("#drop").style.display = "flex"; } });
+const dragDone = () => { dragN = 0; $("#drop").style.display = "none"; $("#lsUp")?.classList.remove("over"); };
+window.addEventListener("dragleave", () => { if (--dragN <= 0) dragDone(); });
 window.addEventListener("dragover", e => e.preventDefault());
-window.addEventListener("drop", e => { e.preventDefault(); dragN = 0; $("#drop").style.display = "none"; addFiles(e.dataTransfer.files); });
+window.addEventListener("drop", e => { e.preventDefault(); dragDone(); if (!inLib()) addFiles(e.dataTransfer.files); else if (e.dataTransfer.files.length) dropToLibrary(e.dataTransfer); });
 
 /* ---------------- sidebar actions ---------------- */
 $("#newBtn").onclick = () => newSession();

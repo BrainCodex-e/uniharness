@@ -46,7 +46,7 @@ Prefer the terminal? `uv run uniharness cli` (math shows as raw LaTeX there).
 
 ## 📚 Library: see and control your data
 
-- **Subjects & files:** every subject with its files, sessions and facts. Open, add, move or delete files; see which ones have been read into memory, and read them in one at a time. Files you attached in a chat are listed too; every session in that subject can search them, whichever agent you use. Memory belongs to the subject: deleting a chat keeps what it taught, and asks whether to keep its files.
+- **Subjects & files:** every subject with its files, sessions and facts. Drag files into the box to add them (or click it to choose), then open, move or delete them; see which ones have been read into memory, and read them in one at a time. Files you attached in a chat are listed too; every session in that subject can search them, whichever agent you use. Memory belongs to the subject: deleting a chat keeps what it taught, and asks whether to keep its files.
 - **Sessions:** which agent and model answered, how much each session taught you, and its size. Rename, move or delete them.
 - **Memory:** everything in the brain as one list. Search, filter (not tested, shaky, not linked to anything…), then delete or move many at once.
 - **Agents:** each agent's type, account, models and status, and where it was used. Every reply in the chat also shows the agent and model that wrote it.
