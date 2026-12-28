@@ -23,6 +23,7 @@ from typing import Any, Iterator
 from .brain import Brain, extract_session, uncovered_session_text
 from .memory import memory_for
 from .coach import next_move, picture_due, picture_move
+from .career import describe as describe_career
 from .plan import describe as describe_plan
 from .plan import progress as plan_progress
 from .config import Config
@@ -139,6 +140,8 @@ class Agent:
             act.add("plan")  # the probe hands off to plan_init, so a probe (or its result) needs the map too
         if s.exam or self.exam_active():
             act.add("coursework")
+        if s.course and self.learner.course(s.course).get("career"):
+            act.add("career")  # a job's course: every lesson can move its roadmap
         plan = s.plan or {}
         step = next((n for n in plan.get("nodes", []) if n["id"] == plan.get("current")), {})
         subject = self.materials.meta(s.course).get("name") if s.course else ""
@@ -284,6 +287,8 @@ class Agent:
             out["How they're doing in this subject"] = self.learner.brief(s.course)
         elif due := self.learner.due():
             out["How they're doing"] = f"{len(due)} concept(s) due for review across courses."
+        if s.course and (road := self.learner.course(s.course).get("career")):
+            out["Career roadmap for this course"] = describe_career(road)
         if s.assessment and s.phase != "probe":
             a = s.assessment
             strands = "; ".join(f"{x.get('concept')}={x.get('level')}" for x in a.get("strands") or [])
@@ -960,6 +965,11 @@ class Agent:
         teaching = name in self.TEACHING or (name == "ask_question" and args.get("role") in (None, "predict", "check"))
         if teaching and (s.assessment or {}).get("map_due"):
             return "Draw the map first: plan_init from start_from to the goal, then ask them to approve it. Teaching starts after that."
+        # A job's course: its roadmap is built from what they can already do. Once it's saved, later sessions go on from it.
+        if s.skill == "career-path" and (teaching or name in ("career_roadmap", "plan_init")) and s.phase != "probe" and not s.assessment \
+                and not (s.course and self.learner.course(s.course).get("career")):
+            return ("Measure first: nothing shows yet what they can already do. Read the posting, then call begin_probe and ask a few opening questions on "
+                    "its most important skills. The roadmap is built from their answers.")
         # A map made without their answers, or a demo in a lesson mode, would get round the check. In a plain chat a demo is just a picture.
         teaching = (teaching and (name != "show_demo" or s.skill)) or name == "plan_init"
         if teaching and not s.mapped() and not s.plan and not s.parent and not self.exam_active() and (not s.skill or s.is_lesson(self.skills())):

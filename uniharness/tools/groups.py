@@ -60,6 +60,13 @@ GROUPS: dict[str, dict] = {
         "triggers": r"\b(podcast|audio|pronounc\w*|pronunciation|out loud|listen|spanish|vocabulary|español)\b|how (do|would) (you|i) say|פודקאסט|הקלטה|להקליט|לשמוע|הגייה|להגות|איך אומרים|ספרדית|אוצר מילים",
         "prompt": "# Sound\n- **Words to hear** (`say_words`): teaching a language, or a term that's hard to say? Let them hear it and say it back instead of only spelling it out.\n- **Audio lesson** (`make_podcast`): when they want a podcast or something to listen to. Load the podcast mode's instructions first (`load_skill`).",
     },
+    "career": {
+        "about": "career roadmap from a job posting: skills to learn in order, a capstone project, job prep (career_roadmap/career_update)",
+        "tools": ["career_roadmap", "career_update"],
+        "skills": ["career-path", "career-skills"],
+        "triggers": r"\b(job (posting|ad|offer|description)|linkedin|career|recruit\w*|hiring|portfolio|resume|cv|interview)\b|משרה|קריירה|ראיון עבודה|קורות חיים|תיק עבודות",
+        "prompt": "# Career roadmap\n- A course can carry a career roadmap (`career_roadmap`): the target job, its skills in learning order, and a capstone project. When one is in your context, the lesson serves it: teach the next skill on it, at the level the job needs, and move it with `career_update` only on evidence. Real tasks from that job beat textbook exercises.",
+    },
     "coursework": {
         "about": "homework plans and deadlines, past-exam analysis and timed mock exams",
         "tools": ["homework_setup", "homework_update", "homework_list", "exam_analysis_save", "mock_exam_start"],
