@@ -1156,7 +1156,8 @@ function applyState(st){
   $("#title").innerHTML = mathTitle(st.title || "UniHarness");
   const course = (st.courses || []).find(c => c.slug === st.course);
   $("#courseBadge").hidden = !course || st.course === "general"; if (course) $("#courseBadge").textContent = course.name;
-  $("#modeBadge").innerHTML = st.skill ? `<span>${esc(st.skill.replace(/-/g, " "))}</span>${st.extras && st.extras.length ? ` <span dir="ltr">+${st.extras.length}</span>` : ""} ▾` : "<span>＋ Modes</span>"; paintPicks();
+  const on = [st.skill, ...(st.extras || [])].filter(Boolean);
+  $("#modeBadge").innerHTML = on.length ? `<span>${esc(on[0].replace(/-/g, " "))}</span>${on.length > 1 ? ` <span dir="ltr">+${on.length - 1}</span>` : ""} ▾` : "<span>＋ Modes</span>"; paintPicks();
   $("#branchBar").hidden = !st.branch; if (st.branch) $("#branchText").textContent = `🌿 Branch: ${st.branch.topic} · the lesson is waiting where you left it`;
   $("#probeBadge").hidden = st.phase !== "probe";
   $("#brainCount").textContent = (st.brain && st.brain.nodes) || 0;
@@ -2121,8 +2122,8 @@ function questionCard(q){
   if (q.kind === "start") return startCard(q);
   const c = document.createElement("div"); c.className = "qcard" + (q.answer ? " qdone" : ""); c.dataset.qid = q.id;
   const A = q.answer || {}; let sel = A.choice ?? null, conf = A.confidence ?? null;
-  const head = q.kind === "code" ? "💻 Coding question" : (ROLE[q.role] || "Question");
-  let html = `<div class="qhead">${head}</div>${q.about ? `<div class="qabout md">${renderMd(q.about)}</div>` : ""}<div class="qprompt md">${renderMd(q.prompt)}</div>`;
+  const head = q.in_text ? "Your answer" : q.kind === "code" ? "💻 Coding question" : (ROLE[q.role] || "Question");
+  let html = `<div class="qhead">${head}</div>${q.about ? `<div class="qabout md">${renderMd(q.about)}</div>` : ""}${q.in_text ? "" : `<div class="qprompt md">${renderMd(q.prompt)}</div>`}`;
   if (q.kind === "choice") html += `<div class="qopts">${q.options.map(o => `<button class="qopt" data-id="${esc(o.id)}"><b>${esc(o.id)}</b><span class="md">${renderMd(o.text).replace(/^<p>|<\/p>\s*$/g, "")}</span></button>`).join("")}</div>`;
   if (q.kind === "free") html += `<div class="qlabel"><span></span><button class="iconbtn eqmini" data-for="qtext" title="Insert an equation (Ctrl+M)">∑</button></div><textarea class="qtext" rows="3" placeholder="Your answer… (∑ or Ctrl+M for equations)">${esc(A.text || "")}</textarea>`;
   if (q.kind === "number") html += `<div style="display:flex;gap:8px;align-items:center"><input type="text" inputmode="decimal" class="qnum" placeholder="number" value="${esc(A.number ?? "")}" style="max-width:220px"><span class="muted">${esc(q.unit || "")}</span></div>`;

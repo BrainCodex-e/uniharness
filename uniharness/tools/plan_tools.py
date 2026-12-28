@@ -24,11 +24,13 @@ def _sync_course(ctx: ToolContext) -> None:
 
 def t_init(args, ctx: ToolContext) -> ToolResult:
     s = ctx.session
+    old = None if (s.assessment or {}).get("map_due") else s.plan  # a new topic gets its own map, to approve again
     try:
-        plan = build_plan(args.get("goal", ""), args.get("approach", ""), args.get("nodes") or [], args.get("edges") or [], s.plan, args.get("reason", ""))
+        plan = build_plan(args.get("goal", ""), args.get("approach", ""), args.get("nodes") or [], args.get("edges") or [], old, args.get("reason", ""))
     except PlanError as e:
         return ToolResult(f"Plan rejected: {e}. Fix and call plan_init again.", is_error=True, summary="plan invalid")
-    first = s.plan is None
+    first = old is None
+    (s.assessment or {}).pop("map_due", None)
     note = note_new(ctx, [n.get("concept") for n in plan["nodes"]])
     s.plan = plan
     # The map's edges between concepts are durable knowledge about the subject: keep them in memory.
@@ -99,6 +101,8 @@ def t_continue(args, ctx: ToolContext) -> ToolResult:
         return ToolResult("No unfinished plan for this course.", is_error=True)
     s.plan = {k: v for k, v in copy.deepcopy(ap).items() if k != "from_session"}
     s.plan["confirmed"] = True
+    s.phase = "teach"  # they were measured when this plan was made
+    (s.assessment or {}).pop("map_due", None)
     p = progress(s.plan)
     return ToolResult(
         f"Continuing plan '{s.plan['goal']}' ({p['done']}/{p['total']} covered, last at {s.plan.get('current') or 'the start'}). "

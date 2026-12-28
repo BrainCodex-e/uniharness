@@ -105,6 +105,8 @@ def test_probe_flow_and_brain_context(cfg):
     assert a.session.phase == "probe"
     sys0 = llm.calls[0]["system"]
     assert "The probe: measuring before teaching" in sys0[0]["text"] and "PHASE: PROBE" in sys0[1]["text"]
+    a.session.start_card = "q1"  # the start card and two questions are behind them
+    a.session.questions = {q: {"id": q, "kind": "free", "role": r, "asked": 0, "answer": None} for q, r in (("q1", "start"), ("q2", "probe"), ("q3", "probe"))}
     evs = run(a, "It goes up, because producing more becomes profitable. Confidence 4")
     # brain context retrieved from the learner's message (cross-course: node lives in 'econ')
     assert "Supply curves slope upward" in note_of(llm.calls[1])

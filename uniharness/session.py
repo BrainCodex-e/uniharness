@@ -33,6 +33,8 @@ class Session:
     parked: list = field(default_factory=list)  # tangents parked for later
     phase: str | None = None  # "probe" while measuring what the learner knows, then "teach"
     start_card: str | None = None  # the start card of this probe (begin_probe); no opening questions before it
+    pictures: list = field(default_factory=list)  # steps of the map that have an anatomy figure
+    text_questions: dict = field(default_factory=dict)  # message number -> the box made for a question asked in plain text
     assessment: dict | None = None  # result of the probe: goal, strands, floor, ceiling, start point
     brain_upto: int = 0  # messages before this index have been extracted into the brain
     questions: dict = field(default_factory=dict)  # question cards: public part + hidden answer + learner's answer
@@ -81,6 +83,35 @@ class Session:
         if name in self.extras:
             self.extras = [x for x in self.extras if x != name] + ([self.skill] if self.skill else [])
         self.skill = name
+
+    def settle_modes(self, skills: dict) -> None:
+        """A helper (it draws, say) never leads: the next chosen mode does, or none."""
+        lead = skills.get(self.skill)
+        if lead and lead.helper:
+            rest = [x for x in self.extras if x in skills and not skills[x].helper]
+            helpers = [self.skill, *(x for x in self.extras if x in skills and skills[x].helper and x != self.skill)]
+            self.skill, self.extras = (rest[0] if rest else None), rest[1:] + helpers
+
+    def add_helper(self, name: str) -> None:
+        if name not in self.extras:
+            self.extras.append(name)
+
+    def is_lesson(self, skills: dict) -> bool:
+        """Do the chosen modes teach something new? Then it starts with a check and a map, whichever of them leads."""
+        lead = skills.get(self.skill)
+        return not (lead and lead.task) and any(skills[x].probe for x in (self.skill, *self.extras) if x in skills)
+
+    def mapped(self) -> bool:
+        """Is a lesson under way: measured already, or following a map that isn't finished?"""
+        return bool(self.phase == "probe" or (self.assessment or {}).get("map_due") or (self.plan and not self.plan.get("completed"))
+                    or (self.assessment and not self.plan))
+
+    def check_first(self, skills: dict, new_topic: bool = False) -> None:
+        """Put a lesson in the opening check, unless it already had one. Not a lesson (any more): no check."""
+        if new_topic or (self.is_lesson(skills) and not self.mapped()):
+            self.phase, self.assessment, self.start_card = "probe", None, None
+        elif self.phase == "probe" and not self.is_lesson(skills):
+            self.phase = None
 
     # --- persistence -----------------------------------------------------
     def path(self, sessions_dir: Path) -> Path:

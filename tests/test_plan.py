@@ -75,6 +75,7 @@ def test_plan_tools_flow_and_next_session(cfg):
         [{"type": "text", "text": "Right."}],
     ])
     a = Agent(cfg, llm)
+    a.session.assessment = {"goal": "g"}  # already measured: this is about the map
     list(a.send("/course Probability"))
     evs = list(a.send("I want to understand characteristic functions"))
     tool_res = a.session.messages[2]["content"][0]["content"]
@@ -102,6 +103,7 @@ def test_invalid_plan_is_reported_to_the_tutor(cfg):
     llm = FakeLLM([[{"type": "tool_use", "name": "plan_init", "input": {"goal": "g", "nodes": [{"id": "a", "title": "a"}, {"id": "b", "title": "b"}], "edges": [{"from": "a", "to": "b"}, {"from": "b", "to": "a"}]}}],
                    [{"type": "text", "text": "fixing"}]])
     a = Agent(cfg, llm)
+    a.session.assessment = {"goal": "g"}  # already measured: this is about the map
     evs = list(a.send("plan"))
     end = next(e for e in evs if e["type"] == "tool_end")
     assert not end["ok"] and a.session.plan is None

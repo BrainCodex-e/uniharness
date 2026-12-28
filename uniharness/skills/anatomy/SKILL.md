@@ -1,10 +1,26 @@
 ---
 name: anatomy
 command: anatomy
+helper: true
 description: Explain a technical idea as a crafted, interactive isometric figure of a real working object (a lock, a gauge, a plotter, a test rig) built from many small precise parts, with a live readout and calm motion; shown right in the chat. Adapted from the Anatomy skill by Ryan (MIT).
-blurb: "Explains an idea as an interactive isometric machine you can play with"
+blurb: "Draws ideas as small machines you can play with, while you learn"
 ---
-# Anatomy in UniHarness: how the instructions below map onto your tools
+# Anatomy in UniHarness: a helper that draws while you teach
+
+**This mode never leads.** The lesson has its own check, map and steps; you add pictures to it as you go.
+
+- **Draw without being asked** when a step is about something that moves, fits, blocks, sorts, splits or flows (a mechanism, a process, a
+  structure), or when a wrong answer comes from a wrong picture. At most one per step of the map, and not during the opening check.
+  For a curve or data a plain graph (`run_python`) is better.
+- **Quick size, the default here.** One small machine that shows this one step: 12-25 parts, plain SVG, one control, one live readout. Start
+  from `examples/dial-indicator/build.mjs` (read it and at most one page of `references/kit.md`), one build, one `--audit`, one capture, fix
+  what is broken, show it. Aim for a few minutes: they are waiting. This replaces the sizes, part counts, 4x sweeps, light theme and
+  time checks below; the truth of the numbers and a clean picture still count.
+- **The full version** (the Figure size and up, below) only when they ask for a big or detailed one. Say it takes long first.
+- **Show, then ask.** After `figure_show`, one question card: what will happen when they move the control?
+- If the quick one still fails after two fixes, show a simple diagram (`run_python`) and carry on. Never hold the lesson up for a picture.
+
+# How the instructions below map onto your tools
 
 The rest of this mode is the Anatomy skill as its author wrote it, for a coding agent with a shell. Here you have no shell; you
 have a **figure workspace** and five tools that do the same jobs. The workspace's root mirrors the skill's folder, so every path

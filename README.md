@@ -91,7 +91,7 @@ You don't have to use commands; asking "quiz me on root locus" switches modes by
 
 ## The probe: starting where you are
 
-`/teach`, `/lecture` (and plain "explain X" for anything non-trivial) start in a **probe phase** (🔍 badge in the top bar):
+Every lesson starts in a **probe phase**: `/teach`, `/lecture`, `/intuition`, `/code`, and a plain "teach me X" (🔍 badge in the top bar):
 
 1. The goal is made concrete ("understand entropy" → "predict the sign of ΔS for common processes and say why").
 2. The brain and learner model are checked first: what you've shown before isn't re-tested, and knowledge from *other* courses counts.
@@ -99,7 +99,7 @@ You don't have to use commands; asking "quiz me on root locus" switches modes by
 4. Binary search for your edge: a strong answer jumps ahead, a miss narrows back.
 5. You get a card: ✅ solid / 🟡 partial / ⭕ gap per strand, your floor, your edge, and where teaching starts. Those results go into your learner model.
 
-It opens with a **start card**: a short intro to the topic, what you could focus on, and how to begin (quick check, overview first, or no questions). Each question has a short explanation above it, and once you answer, the card shows whether you were right, the right answer and why. The assessment lists what you got right and wrong. The app enforces this: a question without its explanation is refused.
+It opens with a **start card**: a short intro to the topic, what you could focus on, and how to begin (quick check, or overview first). Each question has a short explanation above it, and once you answer, the card shows whether you were right, the right answer and why. The assessment lists what you got right and wrong. The app enforces this: a question without its explanation is refused.
 
 The rules live in `uniharness/prompts/probe.md`; edit them to change how it measures.
 
@@ -118,7 +118,7 @@ The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the mo
 
 ## Interactive learning (beyond chat)
 
-- **Question cards.** Checks, predictions and probe questions come as cards: multiple choice, free text, or a number (with tolerance). Each card has a box for your reasoning, which can be messy, and a confidence rating from 1 to 5. The correct answer stays hidden from the page; the server grades the card and tells the tutor. A confident wrong answer is treated as a misconception to fix.
+- **Question cards.** Every question gets an answer box: if the tutor asks one in plain text, the app adds the box. Checks, predictions and probe questions come as cards: multiple choice, free text, or a number (with tolerance). Each card has a box for your reasoning, which can be messy, and a confidence rating from 1 to 5. The correct answer stays hidden from the page; the server grades the card and tells the tutor. A confident wrong answer is treated as a misconception to fix.
 - **Coding questions.** You get a small editor (Tab indents). **▶ Run tests** runs hidden tests against your code in a sandboxed subprocess. Then you submit. The tests are checked against a reference solution before you ever see the question.
 - **🧮 Solve panel (math, physics, circuits).** Instead of typing just a final number, you work the problem out line by line in a **visual equation editor** (MathLive; no LaTeX needed). Type `/` for a fraction, `^` for a power, `sqrt`, `pi`, `omega`…, or use the ⌨ math keyboard. Enter starts a new line. Every line is checked as you type:
   - ✓ follows from your earlier lines (rearrangements, substitutions)
@@ -135,7 +135,7 @@ The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the mo
   - **✏️ Fill in the code.** Type into the blanks that carry the idea. Answers are checked against accepted answers (ignoring spacing and quote style) or against hidden tests.
 - **`/code` training track.** A gym for any programming skill: lists, numpy, recursion, C pointers, DSP code. It climbs a ladder: predict → arrange → fill in → fix a bug → write it → use it in a new context. Two right in a row moves you up a rung; a miss gets a smaller drill on exactly that mistake, and a confident miss is treated as a misconception to come back to.
 - **Interactive demos.** The tutor can build a small HTML/JS simulation, such as a step response with a damping slider. It runs inline in a sandboxed iframe with no network access.
-- **`/anatomy` isometric figures.** Ask for a figure that explains an idea, and the tutor builds a real working object whose mechanism *is* the concept: a cache key becomes a pin-tumbler lock, a rate limiter a coin-fed machine. It's made of many small shaded parts, with a live readout and calm motion you drive with the pointer and keyboard. It runs in the chat, sandboxed. The tutor writes a Node build script with the bundled [Anatomy](https://github.com/wheresryan22/anatomy) kit (MIT; see `licenses/`), runs its geometry audit and, if Chrome is installed, screenshots and close-ups to check its own work. Needs **Node.js 20.10+**. A figure takes anywhere from several minutes to an hour.
+- **`/anatomy` isometric figures.** A helper: it never leads a lesson, it draws while another mode teaches. In a lesson it makes small, quick machines by itself; ask for a big one when you want the full detail. Ask for a figure that explains an idea, and the tutor builds a real working object whose mechanism *is* the concept: a cache key becomes a pin-tumbler lock, a rate limiter a coin-fed machine. It's made of many small shaded parts, with a live readout and calm motion you drive with the pointer and keyboard. It runs in the chat, sandboxed. The tutor writes a Node build script with the bundled [Anatomy](https://github.com/wheresryan22/anatomy) kit (MIT; see `licenses/`), runs its geometry audit and, if Chrome is installed, screenshots and close-ups to check its own work. Needs **Node.js 20.10+**. A figure takes anywhere from several minutes to an hour.
 - **Annotated figures.** The tutor can cut out part of a page from your course PDFs and draw arrows, boxes and labels on it ("look *here*").
 - **Side questions.** Use 💬 **Aside**, or select any text in the lesson and click *Ask aside*. You get a quick answer in a side panel, and the lesson's flow and plan stay as they were.
 - **Branches.** For more than a quick question, use 🌿 **Branch** (top bar, or select text and click *🌿 Branch*). It opens a new conversation about that topic. The tutor there knows the whole lesson so far, so you can go as deep as you like, with checks. The lesson stays exactly where you left it. **↩ Back to lesson** returns you there, and the lesson's tutor gets a short summary of what you covered so it can build on it. Branches show up in the lesson as a marker you can click to reopen.
@@ -165,7 +165,7 @@ The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the mo
 - **Flashcards.** Use `/flashcards`, or the tutor adds cards while you learn. 🃏 reviews the cards that are due, with spaced repetition (SM-2: Again/Hard/Good/Easy, keys 1–4). Grades also feed the mastery model.
 - **Practice from memory.** In 🧠, open any fact, concept or mistake, then click **＋ Practice set**. **🏋️ Practise N selected →** starts a practice session on exactly those.
 
-Guard rails: during the opening probe, the tutor can only ask questions. It can't plan, teach or write to memory until it has finished assessing you. Until you confirm the plan, it can't start teaching from it. Extracted memory runs through an **identity auditor**, which checks that "the same fact" really is the same fact before merging.
+Guard rails: during the opening probe, the tutor can only ask questions. It can't plan, teach or write to memory until it has finished assessing you. It can't finish with fewer than two questions, and it can't ask its first teaching question until the map is drawn. The app refuses these itself, whichever agent runs the tutor. Until you confirm the plan, it can't start teaching from it. Extracted memory runs through an **identity auditor**, which checks that "the same fact" really is the same fact before merging.
 
 ## Getting things done: homework, exams, Moodle, phone
 
@@ -309,7 +309,7 @@ description: Derive a formula with me doing each step.
 Instructions for the agent, in plain language…
 ```
 
-Add `probe: true` to the header to make the mode start with the probe phase. A file with the same `name` as a built-in mode **replaces** it, so you can make `/grill` harsher or `/teach` slower without touching code. See `examples/skills/derive-it.md`. The built-in modes in `uniharness/skills/` are good templates.
+Add `probe: true` to the header to make the mode start with the probe phase. `probe: once` is for a mode that shapes how a lesson is taught: it starts with the check too, but joins a lesson that already has a map. `task: true` is for given work such as homework or slides: no check. A file with the same `name` as a built-in mode **replaces** it, so you can make `/grill` harsher or `/teach` slower without touching code. See `examples/skills/derive-it.md`. The built-in modes in `uniharness/skills/` are good templates.
 
 ## How you like to learn
 

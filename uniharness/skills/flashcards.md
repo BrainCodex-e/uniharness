@@ -1,6 +1,7 @@
 ---
 name: flashcards
 command: flashcards
+task: true
 description: Turn what you've learned into spaced-repetition flashcards (from your memory: weak concepts, key facts, formulas), reviewed in 🃏.
 blurb: "Turns what you learned into spaced-review cards"
 ---

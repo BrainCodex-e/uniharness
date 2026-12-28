@@ -1,6 +1,7 @@
 ---
 name: verify
 command: verify
+task: true
 description: Check your homework or exam answer (typed, photo, or PDF). Finds the first wrong step instead of just giving the answer.
 blurb: "Finds the first wrong step in your own solution"
 ---

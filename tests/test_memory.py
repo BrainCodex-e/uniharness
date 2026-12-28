@@ -144,6 +144,7 @@ def test_plan_maps_teach_memory_prerequisites(cfg):
     llm = FakeLLM([[{"type": "tool_use", "name": "plan_init", "input": {"goal": "g", "nodes": nodes, "edges": [{"from": "a", "to": "g"}]}}],
                    [{"type": "text", "text": "ok"}]])
     a = Agent(cfg, llm)
+    a.session.assessment = {"goal": "g"}  # already measured: this is about the map
     list(a.send("/course Signals"))
     list(a.send("plan it"))
     assert "integration>convolution" in a.brain.concept_links

@@ -1,6 +1,7 @@
 ---
 name: homework
 command: homework
+task: true
 description: Homework agent: turns an assignment (attached PDF or a Moodle deadline) into problems, a day-by-day plan to the deadline, and guided work on each problem. Never does it for you.
 blurb: "Splits an assignment into a plan to the deadline, then coaches each problem"
 ---

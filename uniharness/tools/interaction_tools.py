@@ -19,8 +19,6 @@ WAYS = {
     "check": ("Quick check first", "Ask the first question now."),
     "overview": ("Short overview first, then the check", "Give a short overview first (what it is, why it matters, how the parts connect; "
                  "draw it if it has a shape). Don't give away what you're about to ask. Then ask the first question."),
-    "teach": ("Skip the questions, start teaching", "No opening questions. Judge where to start from the learner model and the brain, "
-              "assume the basics are new where they say nothing, and draw the map with plan_init now."),
 }
 
 

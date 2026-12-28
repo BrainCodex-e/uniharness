@@ -1,6 +1,7 @@
 ---
 name: research
 command: research
+task: true
 description: Research a topic on the web (or a question your materials don't cover), cross-check sources, and keep the good ones in your brain.
 blurb: "Searches the web and cross-checks the sources"
 ---

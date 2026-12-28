@@ -81,9 +81,11 @@ def t_load_skill(args, ctx: ToolContext) -> ToolResult:
     s = ctx.skills.get(args["name"]) or find_by_command(ctx.skills, args["name"])
     if not s:
         return ToolResult(f"No skill '{args['name']}'. Available: {', '.join(ctx.skills)}", is_error=True)
+    if s.helper:
+        ctx.session.add_helper(s.name)
+        return ToolResult(f"{s.name} now helps in this session; the lesson goes on as it was. Its instructions:\n\n{s.body}", summary=s.name, state_changed=True)
     ctx.session.lead_with(s.name)
-    if s.probe:
-        ctx.session.phase, ctx.session.start_card = "probe", None
+    ctx.session.check_first(ctx.skills)
     return ToolResult(
         f"Switched to {s.name}. Its instructions are now in your system prompt; follow them from your next message.\n\n{s.body}",
         summary=s.name,
