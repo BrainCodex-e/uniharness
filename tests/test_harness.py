@@ -7,7 +7,7 @@ from uniharness.agent import Agent
 from uniharness.config import Config
 from uniharness.llm import FakeLLM
 from uniharness.session import Session
-from uniharness.skills import load_skills
+from uniharness.skills import find_by_command, load_skills
 from uniharness.store import safe_join
 from uniharness.tools import ToolContext
 from uniharness.tools.learner import LearnerModel
@@ -224,3 +224,15 @@ def test_default_profile_is_generic_and_old_attention_key_still_works():
     assert "Name: the student. Studying: university courses." in out and "Attention-friendly" in out
     assert "Attention-friendly" in render_profile({"adhd": {"enabled": True}})
     assert "Attention-friendly" not in render_profile({"attention": {"enabled": False}})
+
+
+def test_teach_and_grill_mode(cfg):
+    """/drill: one mode that teaches and grills, with the lesson map and the practice panels loaded."""
+    from uniharness.tools import groups as G
+
+    sk = load_skills(cfg.builtin_skills_dir, cfg.user_skills_dir)
+    s = sk["teach-and-grill"]
+    assert s.command == "drill" and not s.probe  # it chooses Learn (probe) or Prep (grill) itself
+    assert "Learn it" in s.body and "Prep it" in s.body and "commit_answer" in s.body
+    assert find_by_command(sk, "/drill") is s
+    assert {"plan", "practice"} <= G.for_skill("teach-and-grill")
