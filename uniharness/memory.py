@@ -19,6 +19,9 @@ Edges (weights steer retrieval)
   fact ─from→ source                                                        0.4
   exam ─tests→ concept            concepts named in the exam's topics      0.6
   course ─covers→ concept / exam ─for→ course / session ─in→ course         0.15 (hubs stay quiet)
+  concept ─maybe_same→ concept    a pair waiting on the "Same idea?" list   0.6  (a lesson in Hebrew and one in
+                                  English leave two copies of one idea; until the learner decides, the walk can cross
+                                  between them, but answers stay on each copy and the pair never opens another subject)
 
 The files stay the source of truth (brain/graph.json, learner.json, sessions/, courses/); this module
 joins them into one graph, cached until any of them changes.
@@ -60,6 +63,7 @@ W = {
     "for": 0.15,
     "tests": 0.6,
     "in": 0.15,
+    "maybe_same": 0.6,
 }
 TYPES = ("fact", "concept", "misconception", "session", "source", "course", "exam")
 GENERAL = "general"  # chats with no subject are kept here (Agent.GENERAL): they search all of memory
@@ -210,6 +214,8 @@ class MemoryGraph:
                     self._add(x, "concept", name, name, per_course={})
                 planned[x] |= set(link.get("courses") or [])
             self._edge(a, b, "needed_for")
+        for x in book.asks:
+            self._edge(f"concept:{book.key(x['a'])}", f"concept:{book.key(x['b'])}", "maybe_same")
 
         # exams test the concepts their topics name (fuzzy: "sums of random variables" ~ "sum of random variables")
         concepts = [(nid, n["label"]) for nid, n in self.nodes.items() if n["type"] == "concept"]
