@@ -98,7 +98,7 @@ WANTS_TO_LEARN = re.compile(r"\bteach me\b|\b(want|need|like|help me|have) to (l
 
 # Messages that plainly aren't the start of a lesson. Everything else in a chat without a mode is one unless the tutor says otherwise
 # (not_a_lesson): matching phrases that ask for a lesson missed "explain entropy" and just "Spanish".
-_CHATTER = re.compile(r"^(hi|hey|hello|yo|good (morning|evening|afternoon)|thanks?( you)?|thx|ok(ay)?|yes|yep|no|nope|sure|great|cool|nice|got it|bye|go on|continue|next|why|how so|and then|hm+|show me"
+_CHATTER = re.compile(r"^(hi|hey|hello|yo|good (morning|evening|afternoon)|thanks?( you)?|thx|ok(ay)?|yes|yep|no|nope|sure|great|cool|nice|got it|bye|go on|continue|next|why|how so|and (then|now)|hm+|show me"
                       r"|היי?|שלום|בוקר טוב|ערב טוב|תודה( רבה)?|אוקיי?|כן|לא|בסדר|סבבה|מעולה|ביי|המשך|תמשיך|תמשיכי|הבא|למה)\b[\s!.,?…]*(there|again|you|a lot|so much|tutor)?[\s!.,?…]*$", re.I)
 _FACT = re.compile(r"^(what('s| is| are| was) the|what('s| is) \d|when|who|where|which|how (many|much|old|far|long|tall|big)|is|are|was|does|do|did|can you"
                    r"|מתי|מי|איפה|כמה|האם|איזה|איזו)\b[^\n]{0,90}[?？]$", re.I)

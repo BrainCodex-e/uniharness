@@ -193,7 +193,7 @@ def test_no_mode_still_gets_a_plan(cfg, text):
     assert card(evs)["kind"] == "start" and a.session.phase == "probe" and "plan_init" in a.tools
 
 
-@pytest.mark.parametrize("text", ["hi", "thanks!", "ok", "hmm", "6 times 7?", "6*7", "when was Newton born?", "how many bones are there in a hand?", "check my homework", "summarize this text",
+@pytest.mark.parametrize("text", ["hi", "thanks!", "ok", "hmm", "6 times 7?", "6*7", "when was Newton born?", "how many bones are there in a hand?", "check my homework", "summarize this text", "and now?",
                                   "שלום", "תודה רבה", "מתי נולד ניוטון?", "תעזור לי עם שיעורי בית"])
 def test_what_plainly_is_no_lesson_gets_an_answer(cfg, text):
     a = Agent(cfg, FakeLLM([say("Sure.")]))
