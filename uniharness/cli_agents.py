@@ -2,8 +2,8 @@
 
 Every agent gets the same deal:
   - the UniHarness instructions (teaching doctrine, probe, your profile, course, brain context…)
-  - the conversation so far (as text: agents are run statelessly, so you can switch agents any time)
-  - UniHarness's tools over MCP (served in-process by toolhost.py, auto-approved for this turn only)
+  - the conversation so far (a live thread for Codex, text on handoff)
+  - UniHarness's tools via Codex dynamic tools or the local MCP server
   - its own built-in shell/file tools kept locked down (read-only sandbox / no auto-approval)
 and whatever it says back is streamed into the lesson.
 
@@ -68,22 +68,25 @@ AGENT_HINTS = {
 def build_prompt(agent: "Agent", content: list[dict], image_paths: list[str], kind: str = "") -> tuple[str, str]:
     """Return (system_text, user_text) for a stateless agent turn."""
     system = "\n\n".join(b["text"] for b in agent.system_prompt()) + "\n\n" + AGENT_RULES.format(agent_hint=AGENT_HINTS.get(kind, ""))
-    history = render_history(agent.session)
+    note = agent.context_note()[0] if hasattr(agent, "context_note") else ""
+    return system, user_prompt(content, bool(image_paths), render_history(agent.session), note)
+
+
+def user_prompt(content: list[dict], images: bool, history: str, note: str) -> str:
     text = "\n".join(b["text"] for b in content if b.get("type") == "text")
     docs = [b for b in content if b.get("type") == "document"]
     extra = []
     for d in docs:
         extra.append(f"[Attached PDF: {d.get('title', 'document')}]\n{_pdf_text(d)}")
-    if image_paths:
+    if images:
         extra.append("[The learner attached image(s); they are included with this message.]")
     user = ""
     if history:
         user += f"<conversation_so_far>\n{history}\n</conversation_so_far>\n\n"
-    note = agent.context_note()[0] if hasattr(agent, "context_note") else ""
     if note:  # after the history: everything before it stays the same from turn to turn, so it can be reused from a cache
         user += note + "\n\n"
     user += f"<learner_message>\n{text}\n" + ("\n".join(extra) + "\n" if extra else "") + "</learner_message>"
-    return system, user
+    return user
 
 
 def _pdf_text(block: dict, limit: int = 20000) -> str:
@@ -192,7 +195,8 @@ def parse_codex(line: dict, rec: TurnRecorder, state: dict) -> None:
             state["spoke"] = True
     elif t == "turn.completed":
         u = line.get("usage") or {}
-        rec.session.add_usage(Usage(u.get("input_tokens", 0) or 0, u.get("output_tokens", 0) or 0, u.get("cached_input_tokens", 0) or 0))
+        rec.session.add_usage(Usage.from_codex(u.get("input_tokens"), u.get("output_tokens"), u.get("cached_input_tokens"),
+                                                u.get("cache_write_input_tokens")))
         win = line.get("model_context_window") or u.get("model_context_window")  # only if this Codex version reports it
         if isinstance(win, int) and win > 0:
             state["context_window"] = win
@@ -312,6 +316,11 @@ class CLIAgentBackend:
             return
         workdir = agent.cfg.data_dir / "agent_work" / agent.session.id
         workdir.mkdir(parents=True, exist_ok=True)
+        if self.kind == "codex" and not getattr(agent, "side_call", False):
+            from .codex_thread import run_turn
+
+            yield from run_turn(self, agent, rec, content, workdir)
+            return
         images = save_images(content, workdir)
         system, user = build_prompt(agent, content, images, self.kind)
         system_file = workdir / "system.md"

@@ -138,6 +138,7 @@ class Agent:
         self.llm = llm
         self.brain_llm = brain_llm or llm  # background knowledge extraction (can be a different agent)
         self.session = session or Session()
+        self._codex = None  # live only, never copied into a branch or saved with the lesson
         self.learner = LearnerModel.shared(cfg.learner_path)
         self.brain = Brain.shared(cfg.brain_path)
         self.materials = Materials(cfg.courses_dir)
@@ -245,7 +246,7 @@ class Agent:
                            + ("" if s.course == self.GENERAL else " If the topic clearly belongs elsewhere, mention it in one line and let them move it."))
             elif s.course == self.GENERAL:
                 dyn.append("If the topic clearly belongs to one of their existing "
-                           "subjects, you may call set_course: the session's progress moves with it.")
+                           "subjects, you may call set_course (in the `subjects` tools): the session's progress moves with it.")
             conv = self.materials.conventions(s.course).strip()
             if conv:
                 dyn.append("## Lecturer's conventions (these override textbook defaults)\n" + conv)
@@ -285,8 +286,8 @@ class Agent:
             dyn.append(f"# ACTIVE MODE: {s.skill}\nFollow these instructions for this mode:\n\n{skills[s.skill].body}")
         if also := [x for x in s.extras if x in skills]:
             dyn.append("# ALSO CHOSEN FOR THIS SESSION\nThe learner added these modes. Bring each one in by yourself when its moment comes; they don't have to "
-                       "ask, and you don't need load_skill for it. The active mode leads: where instructions differ, it wins.\n\n"
-                       + "\n\n".join(f"## MODE: {x}\n{skills[x].body}" for x in also))
+                       "ask. The active mode leads when instructions differ.\n\n"
+                       + "\n\n".join(f"## MODE: {x}\n{skills[x].instructions()}" for x in also))
 
         return [
             {"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}},
@@ -785,6 +786,7 @@ class Agent:
         from . import backends as B
 
         s, n, t0 = self.session, len(self.session.messages), time.time()
+        before = s.usage.copy()
         kind = B.backend_kind(self.llm)
         who = {"agent": getattr(self.llm, "agent_label", None) or (B.AGENTS.get(kind) or {}).get("label") or type(self.llm).__name__, "kind": kind}
         try:
@@ -795,6 +797,8 @@ class Agent:
                 yield from self._reply()
         finally:
             seen = s.context.get("model") if s.context.get("at", 0) >= t0 else None  # what the agent reported for this reply
+            if s.context.get("at", 0) >= t0 and s.usage != before:
+                s.context["usage"] = {k: v - before.get(k, 0) for k, v in s.usage.items()}
             model = seen or s.model or B.configured_model(self.llm) or ""
             who["model"] = "" if model == kind else model  # an agent that doesn't say which model it ran: don't pass its name off as one
             for i in range(n, len(s.messages)):

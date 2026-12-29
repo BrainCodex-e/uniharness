@@ -34,6 +34,13 @@ class Skill:
     helper: bool = False  # helps while another mode (or a plain lesson) leads; never leads itself
     blurb: str = ""  # one short line: what this mode changes (shown under the mode button)
 
+    def instructions(self) -> str:
+        """Keep the helper's teaching cues here. load_skill returns the complete build guide."""
+        intro, marker, _ = self.body.partition("<!-- on-demand -->")
+        if self.helper and marker:
+            return intro.rstrip() + f"\n\nBefore building, call load_skill with name {self.name} for the full instructions if you don't already have them."
+        return self.body
+
     @property
     def dir(self) -> Path | None:
         """The skill's own folder, for a folder skill (<name>/SKILL.md); None for a single-file skill."""

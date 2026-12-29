@@ -7,6 +7,10 @@
 window.UI = (() => {
   const HE = {
     // sidebar
+    "Tokens":"אסימונים", "Show cached and uncached tokens":"פירוט אסימונים לפי שימוש במטמון",
+    "Last reply, including tool steps":"התשובה האחרונה, כולל שימוש בכלים", "Uncached input":"קלט חדש",
+    "Cached input":"קלט מהמטמון", "Output":"פלט", "Total tokens":"סך האסימונים",
+    "About {} tokens were sent with your last message, including instructions, tools and conversation history.":"עם ההודעה האחרונה נשלחו כ־{} אסימונים, כולל הוראות, כלים והיסטוריית השיחה.",
     "New":"חדש", "New session (Ctrl+K)":"שיחה חדשה (Ctrl+K)", "Subject":"נושא", "files":"קבצים", "Connect your Moodle site: files and deadlines sync automatically":"חיבור לאתר Moodle: קבצים ומועדים מסתנכרנים לבד",
     "Add PDFs, notes or photos":"הוספת קובצי PDF, סיכומים או תמונות", "See every file in this subject":"כל הקבצים בנושא הזה", "Hebrew ↔ English terms for this subject":"מונחים בעברית ובאנגלית לנושא הזה", "terms":"מונחים",
     "no subject":"ללא נושא", "New subject…":"נושא חדש…", "1 file":"קובץ אחד", "{n} files":"{} קבצים", "only you switch":"רק אצלך ההחלטה", "tutor may switch":"המורה יכול להחליף",
