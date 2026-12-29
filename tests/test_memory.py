@@ -53,7 +53,7 @@ def test_projection_has_every_kind_of_memory(world):
     a, old = world
     m = a.memory.ensure()
     counts = m.export()["counts"]
-    assert counts == {"fact": 3, "concept": 3, "misconception": 1, "session": 1, "source": 1, "course": 2, "exam": 1}
+    assert counts == {"fact": 3, "concept": 3, "misconception": 1, "session": 1, "source": 1, "course": 2, "exam": 1, "unit": 0}
     kinds = {k for _, _, k in m.edges}
     assert {"because", "about", "mistake", "needed_for", "taught", "practised", "from", "covers", "tests", "in"} <= kinds
     assert ("concept:convolution", "concept:sum-of-random-variables", "needed_for") in set(m.edges)

@@ -51,6 +51,35 @@ def test_core_always_grouped_absent_by_default(cfg):
     assert CORE <= set(a.tools)
 
 
+def test_teaching_only_loads_specialist_tools_and_anatomy_manual_on_demand(cfg):
+    a = Agent(cfg, FakeLLM([]))
+    a.choose_skills(["teach-me", "anatomy"])
+    assert {"figure_read", "ask_solve"} <= set(a.tools)
+    assert not {"ask_code", "set_exam", "glossary_add", "brain_import"} & set(a.tools)
+    prompt = a.system_prompt()[1]["text"]
+    assert "This mode never leads" in prompt and "How the instructions below map" not in prompt
+    result = a._run_tool(a.tools["load_skill"], {"name": "load_skill", "input": {"name": "anatomy"}})
+    assert "How the instructions below map" in result.content
+    a.load_groups(G.triggered("Python flashcards"))
+    assert {"ask_code", "add_flashcards"} <= set(a.tools)
+    a.load_groups(["subjects", "connections"])
+    assert {"set_exam", "brain_import"} <= set(a.tools)
+
+
+def test_every_mode_is_offered_the_tools_its_instructions_name(cfg):
+    import re
+
+    missing = {}
+    for name, skill in Agent(cfg, FakeLLM([])).skills().items():
+        a = Agent(cfg, FakeLLM([]))
+        a.session.skill = name
+        for group in ("coding", "notes", "subjects", "connections"):
+            for tool in G.GROUPS[group]["tools"]:
+                if re.search(rf"\b{tool}\b", skill.body) and tool not in a.tools:
+                    missing.setdefault(name, []).append(tool)
+    assert not missing
+
+
 def test_groups_reference_real_tools_and_skills(cfg):
     a = Agent(cfg, FakeLLM([]))
     assert G.GROUPED <= set(a.all_tools)

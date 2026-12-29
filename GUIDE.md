@@ -117,7 +117,9 @@ A whole subject (a language, a university course, a skill) is more than one less
 - **Units, then steps.** Each unit has its own goal and its own lesson map (below). *Continue* opens it where you stopped, however many sittings it takes.
 - **Nothing is locked.** Pick any unit; the tutor says so if it builds on one you haven't finished.
 - **Nothing is skipped.** The opening questions decide where you start and how fast. A unit you seem to know gets a quick pass, and is still checked.
-- **Every unit ends with a unit check**, and a card shows how well you hold each step. What isn't mastered comes back in reviews.
+- **Every unit ends with a unit check**, and a card shows how well you hold each step. What isn't mastered comes back in reviews. The check also asks one thing from an earlier unit.
+- **Sessions open with reviews.** When something from earlier units is due, the tutor offers 2-4 short questions first, at least one without options. Say so if you'd rather go straight on. A miss takes that unit from *mastered* back to *learned*; showing it again brings it back.
+- **Later units remember earlier ones.** Finishing a unit saves a short summary, which later lessons get instead of the old chat. Units you've started are in the memory map too.
 
 **How well you know a step** comes from the kinds of answers you gave, not from how many:
 
@@ -293,7 +295,7 @@ Every message carries a small core of tools (question cards, Python, memory, mat
 
 - In the 🤖 menu, **Model & effort** sets these for this conversation only. Use a faster model or lower effort for quick questions, and raise it for proofs and debugging. Claude Code and the Anthropic API support Low to Max; Codex Low to XHigh; OpenAI-style endpoints Low to High; Gemini CLI has no effort setting. For **Codex** the model list is the one your ChatGPT plan offers, read from Codex's own cache (`~/.codex/models_cache.json`, refreshed whenever Codex runs); *Default* shows the model in `~/.codex/config.toml`, and the context meter uses that model's real window. The default effort for new conversations is in *Default agent & settings…*.
 - If a model refuses an effort level, the reply uses the model's default, you're told once, and that level isn't sent again for that model.
-- The **context meter** next to Send shows how full the context was on the last reply: an exact count of the window for Claude Code and the API; an estimate of what was sent for Codex and Gemini. From 80% a **Fresh chat** button appears; the old chat is wrapped up into memory first.
+- The **context meter** next to Send shows how full the context was on the last reply: an exact count for Claude Code, Codex and the API; an estimate of what was sent for Gemini. For exact counts, **Tokens** beside it splits the last reply into cached input, uncached input and output. From 80% a **Fresh chat** button appears; the old chat is wrapped up into memory first.
 
 ## Seeing the model think
 
@@ -471,6 +473,7 @@ The tutor builds each turn's context from the active study mode, learner profile
 | `cli_agents.py` | Codex, Gemini CLI and custom agents: command building, output parsing |
 | `openai_compat.py` | Any `/v1/chat/completions` endpoint, with UniHarness running the tool loop |
 | `web.py`, `tools/web_tools.py` | Web search providers, page reading with URL safety, brain import with citations |
+| `codex_thread.py` | Codex lessons: a live app-server thread per chat, with only UniHarness's tools |
 | `toolhost.py` | UniHarness's tools as an MCP server (streamable HTTP) for any agent |
 | `turns.py` | Shared turn recording: same history format whatever agent ran it |
 | `llm.py` | Optional API-key backend (streaming, prompt caching) and a scripted fake for tests |
@@ -509,7 +512,7 @@ Click **🤖** in the top bar (or edit `data/settings.yaml`, or run `uv run unih
 | **OpenAI-compatible endpoint** | local model, or that service's API key | pick a preset: Ollama, LM Studio, OpenRouter, OpenAI, Gemini API, or any `/v1` URL |
 | **Anthropic API key** | pay as you go | `ANTHROPIC_API_KEY` |
 
-**How every agent gets the same tutor.** UniHarness serves its own tools (Python checks, your materials, the brain, the learner model, plan, probe…) as an **MCP server inside the app**. Each turn, the agent gets the teaching instructions, the conversation so far, and a private link to those tools, which are auto-approved for that turn only. The agent's *own* shell/file tools stay locked down: Codex runs with a read-only sandbox, and Gemini only trusts the UniHarness server. Because the history is kept by UniHarness rather than by the agent, you can switch agents between messages and the lesson continues.
+**How every agent gets the same tutor.** UniHarness serves its own tools (Python checks, your materials, the brain, the learner model, plan, probe…) as an **MCP server inside the app**. Each turn, the agent gets the teaching instructions, the conversation so far, and a private link to those tools, which are auto-approved for that turn only. The agent's *own* shell/file tools stay locked down: Codex gets only the UniHarness tools (needs a recent Codex, tested with 0.179.0), and Gemini only trusts the UniHarness server. Codex and Claude Code keep a chat open between messages, so only what's new is sent; if that chat is gone, they get the history again. Because UniHarness keeps its own copy of the history, you can switch agents between messages and the lesson continues.
 
 **Background brain work** (extracting knowledge into the graph) can use a different agent, e.g. teach with Claude Code but extract with a local Ollama model to save your plan's limits.
 
@@ -527,7 +530,7 @@ The tutor trusts sources in this order: **your course materials → your brain �
 
 - **Tools for every agent:** `web_search`, `web_fetch` (pages and online PDFs, in parts) and `brain_import_url` (reads a source into the brain as propositions that cite the URL; it shows up as 🌐 under "Where you met it").
 - **Search provider:** DuckDuckGo works with no key. For heavier use, set `TAVILY_API_KEY` or `BRAVE_API_KEY` (both have free tiers), and *Automatic* picks it up.
-- **Native search too:** Claude Code gets its own read-only WebSearch/WebFetch, Codex runs with `--search`, and Gemini CLI has Google Search built in. These are covered by your plans.
+- **Native search too:** Claude Code gets its own read-only WebSearch/WebFetch, and Gemini CLI has Google Search built in; Codex uses the UniHarness web tools above. These are covered by your plans.
 - **Safety:** only http(s); addresses that resolve to your own machine or local network are refused, including via redirects; page text is passed to the tutor as untrusted data with an instruction to ignore any commands in it.
 - Turn it off, or change provider, with 🤖 → *Web research*.
 

@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..concepts import ConceptBook, note_new
+from ..coursemap import reviewed
 from ..levels import GAIN, PROOFS, after, level, shown_by
 from ..store import read_json, slugify, write_json
 from . import Tool, ToolContext, ToolResult, obj
@@ -32,6 +33,13 @@ def status_of(m: float, unaided: bool = True) -> str:
 def _unaided(c: dict) -> bool:
     """Was it ever answered right other than by picking an option? (Answers from before proofs were kept count.)"""
     return bool(c.get("unaided")) or any(e["outcome"] == "correct" and "k" not in e for e in c.get("evidence", []))
+
+
+def answer_no(session) -> int | None:
+    """Which of the learner's messages is being judged now (its place in the chat): the same answer has the same number."""
+    from ..older import _own
+
+    return next((i for i in range(len(session.messages) - 1, -1, -1) if _own(session.messages[i])), None)
 
 
 def json_copy(x):
@@ -96,17 +104,19 @@ class LearnerModel:
         now: float | None = None,
         session: str | None = None,
         proof: str | None = None,
+        answer: int | None = None,
     ) -> dict:
+        """Add one piece of evidence. answer (answer_no): two tools noting the same result for one answer count as one."""
         if outcome not in OUTCOMES:
             raise ValueError(f"outcome must be one of {OUTCOMES}")
         if proof is not None and proof not in PROOFS:
             raise ValueError(f"proof must be one of {PROOFS}")
         with self.lock:
-            c = self._record(slug, concept, outcome, evidence, confidence, misconception, now, session, proof)
+            c = self._record(slug, concept, outcome, evidence, confidence, misconception, now, session, proof, answer)
             self.version = getattr(self, "version", 0) + 1
             return c
 
-    def _record(self, slug, concept, outcome, evidence, confidence, misconception, now, session=None, proof=None):
+    def _record(self, slug, concept, outcome, evidence, confidence, misconception, now, session=None, proof=None, answer=None):
         now = now or time.time()
         key = self.book.adopt(concept, {k for x in self.data["courses"].values() for k in x.get("concepts", {})})
         c = self.course(slug)["concepts"].setdefault(
@@ -115,20 +125,30 @@ class LearnerModel:
             {"name": concept, "mastery": 0.15 if outcome in ("correct", "partial") else 0.0,
              "interval_days": 0.0, "reps": 0, "evidence": [], "misconceptions": []},
         )
-        self._move(c, outcome, now, proof)
+        again = None
+        if session and answer is not None:
+            again = next((e for e in c["evidence"] if e.get("s") == session and e.get("a") == answer and e["outcome"] == outcome), None)
+        if again:
+            c["proofs"] = after(c.get("proofs"), outcome, proof)
+        else:
+            self._move(c, outcome, now, proof)
         # Confidently wrong is the most important thing to catch: it's an illusion of competence.
         if outcome == "wrong" and confidence and confidence >= 4 and not misconception:
             misconception = f"confidently wrong: {evidence[:120]}"
-        entry = {"t": datetime.fromtimestamp(now).strftime("%Y-%m-%d %H:%M"), "outcome": outcome, "note": evidence[:240]}
+        entry = again or {"t": datetime.fromtimestamp(now).strftime("%Y-%m-%d %H:%M"), "outcome": outcome, "note": evidence[:240]}
         if confidence:
             entry["confidence"] = confidence
         if session:
             entry["s"] = session
+        if answer is not None:
+            entry["a"] = answer
         if proof:
-            entry["k"] = proof
-        c["evidence"] = (c["evidence"] + [entry])[-12:]
+            entry.setdefault("k", proof)
+        if not again:
+            c["evidence"] = (c["evidence"] + [entry])[-12:]
         if misconception and misconception not in c["misconceptions"]:
             c["misconceptions"] = (c["misconceptions"] + [misconception])[-6:]
+        reviewed(self.course(slug).get("course_map"), key, outcome, proof, self.book.key)  # a slip takes an earlier unit's "mastered" back
         self.save()
         return c
 
@@ -209,6 +229,12 @@ class LearnerModel:
             self.course(new)["sessions"] = (self.course(new)["sessions"] + ss)[-20:]
             self.save()
         return moved
+
+    def answered_since(self, slug: str, concept: str, session: str, since: float) -> bool:
+        """Is an answer on this concept from this chat already saved, from `since` on?"""
+        c = self.course(slug)["concepts"].get(self.book.key(concept)) or {}
+        start = datetime.fromtimestamp(since).strftime("%Y-%m-%d %H:%M")
+        return any(e.get("s") == session and e["outcome"] != "taught" and e["t"] >= start for e in c.get("evidence", []))
 
     def resolve_misconception(self, slug: str, concept: str, text: str) -> bool:
         c = self.course(slug)["concepts"].get(self.book.key(concept))
@@ -324,6 +350,7 @@ def t_record(args, ctx: ToolContext) -> ToolResult:
             args.get("misconception"),
             session=ctx.session.id,
             proof=None if args["outcome"] == "taught" else shown_by(ctx.session, args.get("proof")),
+            answer=answer_no(ctx.session),
         )
     except ValueError as e:
         return ToolResult(str(e), is_error=True)
