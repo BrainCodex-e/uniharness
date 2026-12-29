@@ -34,7 +34,7 @@ class Session:
     parked: list = field(default_factory=list)  # tangents parked for later
     phase: str | None = None  # "probe" while measuring what the learner knows, then "teach"
     start_card: str | None = None  # the start card of this probe (begin_probe); no opening questions before it
-    pictures: list = field(default_factory=list)  # steps of the map that have an anatomy figure
+    pictures: list = field(default_factory=list)  # steps where no further picture prompt is needed
     text_questions: dict = field(default_factory=dict)  # message number -> the box made for a question asked in plain text
     direct: bool = False  # the tutor said this message isn't a lesson (not_a_lesson); asked again at the next one
     assessment: dict | None = None  # result of the probe: goal, strands, floor, ceiling, start point
@@ -80,6 +80,11 @@ class Session:
     channel: str | None = None  # "phone" for the Telegram buddy's session
     talking: str = ""  # the language they're speaking in (🎧 Talk); "stopped" once they type again
     exam: dict | None = None  # timed mock exam in progress: {started, minutes, ends, questions, submitted}
+
+    def mark_picture_shown(self) -> None:
+        step = (self.plan or {}).get("current")
+        if step and step not in self.pictures:
+            self.pictures.append(step)
 
     def lead_with(self, name: str) -> None:
         """Make this skill the leading one. The one it replaces stays in the session if this one was already part of it."""

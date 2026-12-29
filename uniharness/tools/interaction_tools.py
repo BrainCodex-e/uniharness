@@ -570,6 +570,7 @@ def t_demo(args, ctx: ToolContext) -> ToolResult:
     n = len(list(work.glob("demo_*.html"))) + 1
     (work / f"demo_{n}.html").write_text(html, encoding="utf-8")
     demo = {"url": f"/files/{ctx.session.id}/demo_{n}.html", "title": args.get("title", "Interactive demo"), "height": int(args.get("height", 420))}
+    ctx.session.mark_picture_shown()
     return ToolResult(f"Demo '{demo['title']}' is shown to the learner (sandboxed, runs in their browser). Ask them to play with it and report what they notice.",
                       summary=demo["title"], demo=demo)
 

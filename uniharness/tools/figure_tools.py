@@ -227,8 +227,7 @@ def t_show(args, ctx: ToolContext) -> ToolResult:
     n = len(list(files.glob("figure_*.html"))) + 1
     shutil.copyfile(p, files / f"figure_{n}.html")
     demo = {"url": f"/files/{ctx.session.id}/figure_{n}.html", "title": title, "height": int(args.get("height") or 620)}
-    if (step := (ctx.session.plan or {}).get("current")) and step not in ctx.session.pictures:
-        ctx.session.pictures.append(step)
+    ctx.session.mark_picture_shown()
     return ToolResult(f"Figure '{title}' is shown to the learner in the chat (sandboxed). Ask them to predict what a control will do, "
                       "then to play with it and tell you what they saw.", summary=title, demo=demo)
 

@@ -177,7 +177,11 @@ def test_a_missed_step_asks_for_its_picture_once(cfg):
                    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": "ok"}]}]  # in the middle of its reply
     assert "anatomy machine" in a._phase_block("ask_question", {"role": "check"}) and a._phase_block("ask_question", {"role": "check"}) is None
     s.pictures.clear()
-    s.pictures.append("a")
+    demo = a.all_tools["show_demo"]
+    assert a._run_tool(demo, {"input": {"html": "x" * 300_001}}).is_error
+    assert not s.pictures
+    assert a._run_tool(demo, {"input": {"html": "<input type=range>"}}).demo
+    assert a._phase_block("ask_question", {"role": "check"}) is None
     assert picture_move(s) == ""
 
 
