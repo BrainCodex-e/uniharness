@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from . import plan as P
+from . import reviews as R
 from .levels import UNAIDED, missing
 
 ANSWER = re.compile(r"^\[Answer to (q\d+)\]")
@@ -80,7 +81,7 @@ PROVE = {
 }
 
 
-def _onward(plan: dict, n: dict, held, kind: str | None = None, q: dict | None = None) -> str:
+def _onward(plan: dict, n: dict, held, kind: str | None = None, q: dict | None = None, check: str = "") -> str:
     proofs = [*plan["visits"].get(n["id"], {}).get("proofs", []), *([q["role"]] if q and q.get("role") in UNAIDED else [])]  # this answer isn't recorded yet
     if left := missing(proofs, kind):
         ask = PROVE.get(left[0], "have them use it: a hard problem (role hard), saying it themselves (say) or a new case (apply), whichever fits the subject.")
@@ -89,7 +90,7 @@ def _onward(plan: dict, n: dict, held, kind: str | None = None, q: dict | None =
     ready = [P.node(plan, i) for i in plan["order"] if st[i] == "ready" and i != n["id"]]
     if not ready:
         if plan.get("unit") and all(s in ("held", "visited", "current") for s in st.values()):
-            return "Every step of this unit has been covered: offer the unit check (mixed questions over all of it, one from an earlier unit, then unit_check_done)."
+            return f"Every step of this unit has been covered: offer the unit check ({check})."
         if n["id"] == plan["goal_id"]:
             return "The goal itself is in reach: have them use it in a situation they haven't seen, then offer to wrap up."
         return f"“{n['title']}” has landed. Check what's still missing before the goal and take the smallest open step."
@@ -102,8 +103,8 @@ def _onward(plan: dict, n: dict, held, kind: str | None = None, q: dict | None =
             + (f" Watch for this older wrong idea: “{_short(old[-1])}”." if old else ""))
 
 
-def next_move(session, learner, kind: str | None = None) -> str:
-    """One or two sentences for the tutor, or '' when there's nothing worth steering."""
+def next_move(session, learner, kind: str | None = None, lesson: bool = False) -> str:
+    """One or two sentences for the tutor, or '' when there's nothing worth steering. lesson: the chosen mode teaches something new."""
     s = session
     if s.phase == "probe" or (s.exam and not s.exam.get("finished")) or s.parent:
         return ""
@@ -112,31 +113,30 @@ def next_move(session, learner, kind: str | None = None) -> str:
     def held(n):
         return concepts.get(learner.book.key(n["concept"])) if n and n.get("concept") else None
 
-    plan = s.plan
+    plan, answered = s.plan, _just_answered(s)
+    if (not s.skill or lesson) and R.under_way(s) and not (plan and plan.get("completed")) and not (answered and answered.get("node")):
+        if first := R.opening_text(R.opening(s, learner)):
+            return first
+    check = R.check_text(learner.course(s.course), learner) if plan and plan.get("unit") and s.course else ""
     if plan and plan.get("confirmed") and not plan.get("completed") and plan.get("current"):
         n = P.node(plan, plan["current"])
         if not n:
             return ""
-        q = _just_answered(s)
+        q = answered
         if q and (not q.get("node") or q["node"] == n["id"]):
             if q.get("role") == "predict":
                 return f"That was a guess made before being taught, so it isn't a mistake: show what really happens in “{n['title']}”, starting from what they expected."
             if q.get("verdict") == "correct":
-                return f"If their reasoning holds up too: {_onward(plan, n, held, kind, q)}"
+                return f"If their reasoning holds up too: {_onward(plan, n, held, kind, q, check)}"
             if q.get("verdict") == "incorrect":
                 return _repair(plan, n, held)
-            return f"Judge their answer first. If it's right: {_onward(plan, n, held, kind, q)} If not: {_repair(plan, n, held)}"
+            return f"Judge their answer first. If it's right: {_onward(plan, n, held, kind, q, check)} If not: {_repair(plan, n, held)}"
         last = plan["visits"].get(n["id"], {}).get("last")
         if last in ("wrong", "partial"):
             return _repair(plan, n, held)
         if last == "correct":
-            return _onward(plan, n, held, kind)
+            return _onward(plan, n, held, kind, check=check)
         return ""
     if plan and plan.get("completed"):
         return "They reached the goal. Use it in a new situation, or offer to wrap up."
-    turns = sum(m["role"] == "user" and isinstance(m["content"], list) and any(b.get("type") == "text" for b in m["content"]) for m in s.messages)
-    if s.course and not plan and not s.skill and turns <= 1:
-        due = [d for d in learner.due(s.course) if d.get("evidence")]
-        if due:
-            return f"“{due[0]['name']}” is due for review. If their message leaves room for it, open with one quick question on it."
     return ""

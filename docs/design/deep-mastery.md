@@ -1,6 +1,6 @@
 # Deep mastery: courses with units, longer lessons, and honest understanding levels
 
-Status: **phases 1–4 are built** (levels and scoring, the teaching loop, the course map and its screen). Phases 5 and 6 are not.
+Status: **all six phases are built.**
 
 Where the build differs from the text below:
 
@@ -10,6 +10,18 @@ Where the build differs from the text below:
 - `coach.py` (the suggested next move) follows the loop too: it asks for the missing proof before the next step.
 - University courses follow the syllabus or lecture order, and the tutor says so when a prerequisite is missing. This was
   the open question; it's one line in the prompt in `tools/groups.py`.
+- Only units already started are in the memory graph. One that's only planned holds nothing to remember, and dozens of them
+  would crowd out real memories. The course map itself is in the tutor's context anyway.
+- The current unit's ×1.5 is applied after the best matches are picked, so it changes their order, not what matches. A
+  question about an earlier unit still finds it. The old ×1.25 for the course is gone: a search now stays in the subject.
+- "Weak match" (the note is left out) means: nothing from the subject itself, and the connected subject's best match shares
+  fewer than 2 words with the message and scores below 0.83 in meaning. On real memories, related questions in the same
+  language scored 0.85-0.93 and unrelated ones 0.77-0.82. A related question asked in another language can score 0.80, so
+  it may get no note from a connected subject; `brain_search` still finds it.
+- A unit's summary is kept on the unit (`course_map.units[].summary`), not as a separate lesson.
+- The app picks the reviews (`reviews.py`): what's due from earlier units, a different unit each time. It suggests them
+  with the first message and doesn't repeat it if the learner passes. Showing a missed step again in a later review gives
+  the unit its `mastered` back, without a second unit check.
 
 ## The problem in one paragraph
 

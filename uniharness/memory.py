@@ -6,6 +6,7 @@ Node types
   misconception  a specific wrong belief that was caught, attached to its concept
   session        a past lesson: title, date, summary, what it taught and practised
   source         a course file or web page that facts came from
+  unit           a unit of a course map you've started; once it's learned, with a summary of what it taught
   course         a course hub
   exam           an upcoming exam / quiz / deadline
 
@@ -18,6 +19,8 @@ Edges (weights steer retrieval)
   session ─practised→ concept     from answers recorded in that session     0.6
   fact ─from→ source                                                        0.4
   exam ─tests→ concept            concepts named in the exam's topics      0.6
+  unit ─contains→ concept                                                   0.5
+  unit ─before→ unit              the order they build on each other        0.4
   course ─covers→ concept / exam ─for→ course / session ─in→ course         0.15 (hubs stay quiet)
   concept ─maybe_same→ concept    a pair waiting on the "Same idea?" list   0.6  (a lesson in Hebrew and one in
                                   English leave two copies of one idea; until the learner decides, the walk can cross
@@ -31,7 +34,8 @@ Retrieval = seeds + spreading activation, inside the subject being studied:
      uses that subject's memories, and another subject's only when the two are known to be connected: a memory they
      share, a plan in one building on a concept of the other, an explained page connection, or a link the learner
      confirmed. Similar wording alone never opens another subject: that's what leaked EEG facts into optics.
-  1. lexical search and, when installed, multilingual embeddings find seed nodes of any type
+  1. lexical search and, when installed, multilingual embeddings find seed nodes of any type; matches in the unit being
+     studied count more. When a subject has nothing of its own on it and a connected one only a weak match, there is no note
   2. activation spreads three steps along typed, weighted edges (normalised by degree so hubs don't flood); stepping
      into a connected subject passes less
   3. the best nodes per type become a structured context: facts with their reasoning, your state on the
@@ -48,7 +52,8 @@ import zipfile
 from collections import defaultdict
 from datetime import datetime
 
-from .search import BM25, similarity
+from .coursemap import unit_concepts, unit_status
+from .search import BM25, similarity, tokenize
 from .store import read_json
 
 W = {
@@ -64,11 +69,15 @@ W = {
     "tests": 0.6,
     "in": 0.15,
     "maybe_same": 0.6,
+    "contains": 0.5,
+    "before": 0.4,
 }
-TYPES = ("fact", "concept", "misconception", "session", "source", "course", "exam")
+TYPES = ("fact", "concept", "misconception", "session", "source", "course", "exam", "unit")
 GENERAL = "general"  # chats with no subject are kept here (Agent.GENERAL): they search all of memory
 OTHER_SEED = 0.4  # a match in a connected subject counts less than one in the subject itself
 OTHER_STEP = 0.5  # and so does the step along a link into that subject
+UNIT_SEED = 1.5  # a match in the unit being studied counts more. It reorders the matches; it never decides what matches
+CLOSE, SHARED = 0.83, 2  # a match is weak below this meaning score with fewer shared words (unrelated text scores up to ~0.82)
 
 
 class MemoryGraph:
@@ -96,6 +105,7 @@ class MemoryGraph:
         self.home: dict[str, set[str]] = {}  # node -> the subjects it belongs to
         self.bridges: dict[str, set[str]] = {}  # subject -> the subjects it is known to be connected to
         self._scopes: dict[str, tuple[set, set]] = {}
+        self.studying: dict[str, set[str]] = {}  # subject -> the memories of its current unit
         self._page_links_path = cfg.data_dir / "brain" / "links.json"
 
     # ------------------------------------------------------------------ build
@@ -217,6 +227,20 @@ class MemoryGraph:
         for x in book.asks:
             self._edge(f"concept:{book.key(x['a'])}", f"concept:{book.key(x['b'])}", "maybe_same")
 
+        # units already started (one that's only planned isn't a memory yet)
+        for slug, c in learner.items():
+            cmap = c.get("course_map") or {}
+            met = [u for u in cmap.get("units", []) if u.get("started_at") or u.get("learned_at")]
+            for u in met:
+                uid = self._add(f"unit:{slug}:{u['id']}", "unit", u["title"], " ".join(filter(None, [u["title"] + ".", u.get("goal"), u.get("summary")])), course=slug,
+                                status=unit_status(cmap, u), summary=u.get("summary", "") if u.get("learned_at") else "")
+                self._edge(uid, f"course:{slug}", "in")
+                for k in sorted(unit_concepts(u, book.key)):
+                    self._edge(uid, f"concept:{k}", "contains")
+            for u in met:
+                for p in u.get("prereqs", []):
+                    self._edge(f"unit:{slug}:{p}", f"unit:{slug}:{u['id']}", "before")
+
         # exams test the concepts their topics name (fuzzy: "sums of random variables" ~ "sum of random variables")
         concepts = [(nid, n["label"]) for nid, n in self.nodes.items() if n["type"] == "concept"]
         for xid, x in [(i, n) for i, n in self.nodes.items() if n["type"] == "exam"]:
@@ -230,6 +254,12 @@ class MemoryGraph:
             self.adj[a].append((b, k, W[k]))
             self.adj[b].append((a, k, W[k]))
         self._place(planned)
+        self.studying = {}
+        for slug, c in learner.items():
+            at = f"unit:{slug}:{(c.get('course_map') or {}).get('current')}"
+            if at in self.nodes:
+                ideas = {b for b, k, _ in self.adj[at] if k == "contains"}
+                self.studying[slug] = {at} | ideas | {b for i in ideas for b, k, _ in self.adj[i] if k in ("about", "mistake")}
         self._ids = list(self.nodes)
         self._bm25 = BM25([self.nodes[i]["text"] for i in self._ids]) if self._ids else None
         with self._vector_lock:
@@ -245,7 +275,7 @@ class MemoryGraph:
                 home[nid] = {nid.split(":", 1)[1]}
             elif t == "fact":
                 home[nid] = set(n.get("courses") or [])
-            elif t in ("misconception", "exam", "session"):
+            elif t in ("misconception", "exam", "session", "unit"):
                 home[nid] = {n["course"]} if n.get("course") else set()
             elif t == "concept":
                 home[nid] = set(n.get("per_course") or {}) | planned.get(nid, set())
@@ -382,8 +412,28 @@ class MemoryGraph:
                     combined[nid] += 1 / (61 + rank)
             scores = {nid: v * weight(nid) for nid, v in combined.items()}
         top = sorted(scores.items(), key=lambda x: -x[1])[:k]
-        mx = top[0][1] if top else 1
+        here = self.studying.get(course or "", ())
+        top = [(nid, s * UNIT_SEED if nid in here else s) for nid, s in top]
+        mx = max((s for _, s in top), default=1)
         return {nid: s / mx for nid, s in top}
+
+    def _only_weak(self, query: str, course: str | None) -> bool:
+        """Nothing in the subject itself matches, and what a connected subject has isn't clearly about this either."""
+        sc = self.scope(course)
+        if sc is None or not sc[1]:
+            return False
+        seeds = self.seeds(query, course)
+        if not seeds or any(n in sc[0] for n in seeds):
+            return False
+        words = set(tokenize(query))
+        if any(len(words & set(tokenize(self.nodes[n]["text"]))) >= SHARED for n in seeds):
+            return False
+        with self._vector_lock:
+            known = [v for n in seeds if (v := self._vectors.get(self.nodes[n]["text"])) is not None]
+        if not known or not self.embedder.ready():
+            return True
+        q = self.embedder.queries([query])[0]
+        return max(float(v @ q) for v in known) < CLOSE
 
     def spread(self, seeds: dict[str, float], steps: int = 3, decay: float = 0.85, course: str | None = None) -> dict[str, float]:
         """Activation along the links. In a subject it stays among the memories that subject may use (see scope)."""
@@ -410,7 +460,7 @@ class MemoryGraph:
 
     def retrieve(self, query: str, course: str | None = None, quotas: dict | None = None, least: float = 0.02) -> dict[str, list[str]]:
         self.ensure()
-        q = quotas or {"fact": 10, "concept": 6, "misconception": 4, "session": 3, "source": 4, "exam": 2}
+        q = quotas or {"fact": 10, "concept": 6, "misconception": 4, "session": 3, "source": 4, "exam": 2, "unit": 4}
         seeds = self.seeds(query, course)
         act = self.spread(seeds, course=course)
         self._record_fire(seeds, act, query)
@@ -438,7 +488,7 @@ class MemoryGraph:
         }
 
     # -------------------------------------------------------------- context
-    BRIEF = {"fact": 5, "concept": 4, "misconception": 3, "session": 2, "source": 2, "exam": 1}
+    BRIEF = {"fact": 5, "concept": 4, "misconception": 3, "session": 2, "source": 2, "exam": 1, "unit": 3}
     BRIEF_CUT = 0.12  # and only what's clearly connected to the message: brain_search finds the rest
 
     def around(self, names: list[str]) -> list[str]:
@@ -451,6 +501,9 @@ class MemoryGraph:
         """step=None: everything related (brain_search). A list: the short version for each message, built around the concepts of
         the current step."""
         brief = step is not None
+        self.ensure()
+        if brief and self._only_weak(query, course) and not self.around(step):
+            return ""
         r = self.retrieve(query, course, self.BRIEF, self.BRIEF_CUT) if brief else self.retrieve(query, course)
         if brief and (near := self.around(step)):
             r["concept"] = list(dict.fromkeys(near[:4] + r.get("concept", [])))[:5]
@@ -485,6 +538,9 @@ class MemoryGraph:
         if mis:
             out.append("## Misconceptions caught before (check they're gone)\n" + "\n".join(
                 f"- [{self.nodes[m]['concept']}] {self.nodes[m]['text']}" for m in mis))
+        done = [u for u in r.get("unit", []) if self.nodes[u].get("summary")][: 1 if brief else 3]
+        if done:
+            out.append("## Units they've finished\n" + "\n".join(f"- {self.nodes[u]['label']} ({self.nodes[u]['status']}): {self.nodes[u]['summary']}" for u in done))
         ses = r.get("session", [])
         if ses:
             out.append("## Past lessons on this\n" + "\n".join(

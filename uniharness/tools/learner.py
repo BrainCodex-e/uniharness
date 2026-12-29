@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..concepts import ConceptBook, note_new
+from ..coursemap import reviewed
 from ..levels import GAIN, PROOFS, after, level, shown_by
 from ..store import read_json, slugify, write_json
 from . import Tool, ToolContext, ToolResult, obj
@@ -147,6 +148,7 @@ class LearnerModel:
             c["evidence"] = (c["evidence"] + [entry])[-12:]
         if misconception and misconception not in c["misconceptions"]:
             c["misconceptions"] = (c["misconceptions"] + [misconception])[-6:]
+        reviewed(self.course(slug).get("course_map"), key, outcome, proof, self.book.key)  # a slip takes an earlier unit's "mastered" back
         self.save()
         return c
 

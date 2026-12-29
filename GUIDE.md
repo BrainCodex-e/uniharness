@@ -117,7 +117,9 @@ A whole subject (a language, a university course, a skill) is more than one less
 - **Units, then steps.** Each unit has its own goal and its own lesson map (below). *Continue* opens it where you stopped, however many sittings it takes.
 - **Nothing is locked.** Pick any unit; the tutor says so if it builds on one you haven't finished.
 - **Nothing is skipped.** The opening questions decide where you start and how fast. A unit you seem to know gets a quick pass, and is still checked.
-- **Every unit ends with a unit check**, and a card shows how well you hold each step. What isn't mastered comes back in reviews.
+- **Every unit ends with a unit check**, and a card shows how well you hold each step. What isn't mastered comes back in reviews. The check also asks one thing from an earlier unit.
+- **Sessions open with reviews.** When something from earlier units is due, the tutor offers 2-4 short questions first, at least one without options. Say so if you'd rather go straight on. A miss takes that unit from *mastered* back to *learned*; showing it again brings it back.
+- **Later units remember earlier ones.** Finishing a unit saves a short summary, which later lessons get instead of the old chat. Units you've started are in the memory map too.
 
 **How well you know a step** comes from the kinds of answers you gave, not from how many:
 

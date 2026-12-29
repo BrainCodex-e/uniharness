@@ -8,6 +8,7 @@ import copy
 from .. import coursemap as CM
 from ..concepts import note_new
 from ..levels import COURSE_KINDS, missing, shown_by
+from .. import reviews as R
 from ..plan import KINDS, OUTCOMES, QTYPES, PlanError, build_plan, describe, focus, node, progress
 from . import Tool, ToolContext, ToolResult, obj
 from .learner import PROOF, answer_no
@@ -33,6 +34,11 @@ def _open(ctx: ToolContext, plan: dict) -> None:
     s.plan["confirmed"] = True
     s.phase = "teach"  # they were measured when this plan was made
     (s.assessment or {}).pop("map_due", None)
+
+
+def _reviews_first(ctx: ToolContext) -> str:
+    text = R.opening_text(R.opening(ctx.session, ctx.learner))
+    return text + " Then " if text else "Start with "
 
 
 def t_init(args, ctx: ToolContext) -> ToolResult:
@@ -94,7 +100,7 @@ def t_focus(args, ctx: ToolContext) -> ToolResult:
         left = missing(s.plan["visits"][n["id"]].get("proofs"), kind)
         lvl = f" Level on this step: {got}." + (f" Not shown yet: {', '.join(left)}. Recommend, with that reason; whether to move on is their call." if left else "")
         if s.plan.get("unit") and p["done"] == p["total"]:
-            lvl += " Every step of this unit is covered: offer the unit check when they're ready."
+            lvl += " Every step of this unit is covered: offer the unit check when they're ready (" + R.check_text(ctx.learner.course(s.course), ctx.learner) + ")."
     return ToolResult(f"At {n['id']} ({p['done']}/{p['total']} covered).{lvl}{done}", summary=f"→ {n['title']}", state_changed=True)
 
 
@@ -129,7 +135,7 @@ def t_continue(args, ctx: ToolContext) -> ToolResult:
     p = progress(s.plan)
     return ToolResult(
         f"Continuing plan '{s.plan['goal']}' ({p['done']}/{p['total']} covered, last at {s.plan.get('current') or 'the start'}). "
-        "Start with a quick review question on where you stopped (plan_focus type review), then go on.\n\n" + describe(s.plan, ctx.materials.kind(s.course)),
+        + _reviews_first(ctx) + "a quick review question on where you stopped (plan_focus type review), then go on.\n\n" + describe(s.plan, ctx.materials.kind(s.course)),
         summary="plan continued",
         state_changed=True,
     )
@@ -188,8 +194,8 @@ def t_unit(args, ctx: ToolContext) -> ToolResult:
     if u.get("plan") and not u["plan"].get("completed"):
         _open(ctx, u["plan"])
         p = progress(s.plan)
-        return ToolResult(f"Unit '{u['title']}' continues ({p['done']}/{p['total']} covered, last at {s.plan.get('current') or 'the start'}).{warn} Open with a quick "
-                          "review question on where you stopped.\n\n" + describe(s.plan, ctx.materials.kind(s.course)), summary=f"unit: {u['title']}", state_changed=True)
+        return ToolResult(f"Unit '{u['title']}' continues ({p['done']}/{p['total']} covered, last at {s.plan.get('current') or 'the start'}).{warn} "
+                          + _reviews_first(ctx) + "a quick review question on where you stopped.\n\n" + describe(s.plan, ctx.materials.kind(s.course)), summary=f"unit: {u['title']}", state_changed=True)
     # The course is measured already, so a unit needs no opening check of its own: its map comes next.
     was = s.assessment if s.assessment and not s.assessment.get("unit") else {}
     s.assessment = {**was, "goal": u["goal"], "unit": u["id"], "map_due": True}
@@ -216,7 +222,7 @@ def t_unit_done(args, ctx: ToolContext) -> ToolResult:
     back = [n for n in weak if s.course and n["concept"] and ctx.learner.review_soon(s.course, n["concept"])]
     cmap, u = _map(ctx), None
     if cmap and CM.unit(cmap, s.plan.get("unit")):
-        u = CM.finish(cmap, s.plan["unit"], levels)
+        u = CM.finish(cmap, s.plan["unit"], levels, args.get("summary", ""), kind)
         ctx.learner.save()
     title = u["title"] if u else s.plan["goal"]
     card = [f"**Unit check** · {title}" if u else f"**Final check** · {title}", ""]
@@ -327,5 +333,7 @@ TOOLS = [
     Tool("unit_start", "Make a unit of the course map the current one: continues its lesson plan, or asks you to draw it (plan_init). The learner may pick any unit.",
          obj({"unit": {"type": "string", "description": "unit id"}}, ["unit"]), t_unit, label="Opening a unit"),
     Tool("unit_check_done", "The unit check is over (or the learner wants to finish this plan): records the level each step reached from its tagged answers, brings "
-         "what isn't mastered back in reviews, and shows the result. Tag every answer of the check with plan_focus first.", obj({}), t_unit_done, label="Recording the unit check"),
+         "what isn't mastered back in reviews, and shows the result. Tag every answer of the check with plan_focus first.",
+         obj({"summary": {"type": "string", "description": "2-4 sentences later units will remember it by: the key ideas as this learner came to see them, the example "
+                          "that made it click, and what's still shaky"}}, ["summary"]), t_unit_done, label="Recording the unit check"),
 ]
