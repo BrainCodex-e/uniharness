@@ -10,7 +10,7 @@ from ..concepts import note_new
 from ..levels import COURSE_KINDS, missing, shown_by
 from ..plan import KINDS, OUTCOMES, QTYPES, PlanError, build_plan, describe, focus, node, progress
 from . import Tool, ToolContext, ToolResult, obj
-from .learner import PROOF
+from .learner import PROOF, answer_no
 
 
 def _sync_course(ctx: ToolContext) -> None:
@@ -83,7 +83,8 @@ def t_focus(args, ctx: ToolContext) -> ToolResult:
         return ToolResult(str(e), is_error=True, summary="unknown node")
     # Answers on a node with a concept also update the learner model.
     if args.get("outcome") and n["concept"] and s.course:
-        ctx.learner.record(s.course, n["concept"], args["outcome"], f"plan node {n['id']}: {args.get('evidence', '')}", session=s.id, proof=proof)
+        ctx.learner.record(s.course, n["concept"], args["outcome"], f"plan node {n['id']}: {args.get('evidence', '')}", session=s.id, proof=proof,
+                           answer=answer_no(s))
     _sync_course(ctx)
     done = " The goal is reached: congratulate briefly, have them state it in their own words, then offer practice or wrap-up." if s.plan.get("completed") else ""
     p = progress(s.plan, kind)

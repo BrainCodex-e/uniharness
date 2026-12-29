@@ -7,6 +7,7 @@ import time
 from ..brain import EXTRACT_SCHEMA, import_files, unimported_files
 from ..concepts import note_new
 from . import Tool, ToolContext, ToolResult, obj
+from .learner import answer_no
 
 LEVELS = {"solid": "✅", "partial": "🟡", "gap": "⭕", "untested": "·"}
 
@@ -133,13 +134,15 @@ def t_probe_done(args, ctx: ToolContext) -> ToolResult:
     strands = args.get("strands") or []
     course = s.course
     note = note_new(ctx, [st.get("concept") for st in strands])
+    since = (s.questions.get(s.start_card or "") or {}).get("asked") or 0.0
     for st in strands:
         lvl = st.get("level")
         if not course or lvl == "untested" or not st.get("concept"):
             continue
         outcome = {"solid": "correct", "partial": "partial", "gap": "wrong"}.get(lvl)
-        if outcome:
-            ctx.learner.record(course, st["concept"], outcome, "probe: " + st.get("evidence", ""))
+        # This sums the check up: answers already saved as they came in aren't new evidence.
+        if outcome and not ctx.learner.answered_since(course, st["concept"], s.id, since):
+            ctx.learner.record(course, st["concept"], outcome, "probe: " + st.get("evidence", ""), session=s.id, answer=answer_no(s))
     s.assessment = {k: args.get(k) for k in ("goal", "strands", "floor", "ceiling", "start_from")}
     s.assessment["map_due"] = True  # nothing is taught before the map is drawn
     s.phase = "teach"
