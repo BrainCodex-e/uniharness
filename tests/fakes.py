@@ -22,21 +22,22 @@ def _serve(app) -> int:
     return port
 
 
-def fake_codex_server() -> int:
-    """OpenAI Responses API: first asks Codex to call tools.mcp__uh__run_python via exec, then answers."""
+def fake_codex_server(requests) -> int:
+    """Responses API for the real app-server. The first request uses a lesson tool."""
 
     async def responses(request):
         body = await request.json()
+        requests.append(body)
         inp = body.get("input", [])
         outs = [i for i in inp if isinstance(i, dict) and i.get("type") in ("function_call_output", "custom_tool_call_output")]
         ev = [{"type": "response.created", "response": {"id": "r"}}]
-        if not outs:
-            js = 'const r = await tools.mcp__uh__run_python({code: "print(6*7)"});\ntext(JSON.stringify(r));'
-            ev.append({"type": "response.output_item.done", "item": {"type": "custom_tool_call", "name": "exec", "namespace": "functions", "input": js, "call_id": "c1", "id": "x1"}})
+        if len(requests) == 1:
+            ev.append({"type": "response.output_item.done", "item": {"type": "function_call", "name": "run_python",
+                       "arguments": json.dumps({"code": "print(6*7)"}), "call_id": "c1", "id": "x1"}})
         else:
             ok = "42" in json.dumps(outs)
             ev.append({"type": "response.output_item.done", "item": {"type": "message", "role": "assistant", "id": "m", "content": [{"type": "output_text", "text": f"Checked: the answer is {'42' if ok else '??'}."}]}})
-        ev.append({"type": "response.completed", "response": {"id": "r", "usage": {"input_tokens": 5, "input_tokens_details": {"cached_tokens": 0}, "output_tokens": 5, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 10}}})
+        ev.append({"type": "response.completed", "response": {"id": "r", "usage": {"input_tokens": 5, "input_tokens_details": {"cached_tokens": 3}, "output_tokens": 5, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 10}}})
 
         async def g():
             for e in ev:

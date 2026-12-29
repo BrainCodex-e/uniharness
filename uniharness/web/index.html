@@ -189,6 +189,10 @@ textarea{width:100%;border:none;outline:none;resize:none;background:transparent;
 .ctxm{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);white-space:nowrap}
 .ctxm[hidden]{display:none}
 .ctxm svg{flex:none}
+.ctxm .tokenbtn{background:none;border:0;border-bottom:1px dotted currentColor;color:inherit;font:inherit;padding:3px 1px}
+#tokenUsage{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 8px 32px #0002;max-width:min(330px,80vw)}
+#tokenUsage dl{display:grid;grid-template-columns:auto auto;gap:7px 22px;margin:10px 0 0}
+#tokenUsage dd{margin:0;text-align:end;font-variant-numeric:tabular-nums}
 .ctxm .ctxfresh{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:1px 7px;font-size:12px;cursor:pointer}
 @media (max-width:700px){ .crow .ctxm .ctxt{display:none} }
 .menu{position:absolute;bottom:100%;left:10px;right:10px;margin-bottom:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.12);max-height:320px;overflow-y:auto;display:none;z-index:5}
@@ -771,6 +775,7 @@ dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
           <span><button class="iconbtn" id="attachBtn" title="Attach photo / PDF">📎</button><button class="iconbtn eqbtn" id="eqBtn" title="Insert an equation (Ctrl+M or Alt+=)">∑</button><button class="iconbtn" id="drawBtn" title="Draw a sketch, circuit or diagram">🖊</button><button class="iconbtn micbtn" id="micBtn" title="Dictate (click to start/stop)">🎤</button><button class="iconbtn" id="langBtn" title="Dictation language" style="font-size:12px">EN</button><button class="iconbtn" id="talkBtn" title="Talk with the tutor out loud">🎧 <span>Talk</span></button><button class="iconbtn" id="readBtn" aria-pressed="false" title="Read every reply out loud">🔊 <span>Read to me</span></button><input type="file" id="fileInput" multiple hidden accept="image/*,.pdf,.txt,.md,.py,.m,.csv,.tex"></span>
           <span class="hint" id="hint">Enter to send · Shift+Enter new line</span>
           <span class="cright"><span class="ctxm" id="ctxMeter" hidden></span><button class="send" id="sendBtn">Send</button></span>
+          <div id="tokenUsage" popover></div>
         </div>
       </div>
     </div>
@@ -1262,6 +1267,8 @@ function renderAgentLabel(st){  // 🤖 button: agent, plus this conversation's 
 function fmtTok(n){ n = n || 0; return n >= 999500 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1000 ? Math.round(n / 1000) + "k" : String(n); }
 function renderCtx(st){  // context meter next to Send
   const el = $("#ctxMeter"), c = st && st.context;
+  const pop = $("#tokenUsage");
+  if (!c?.usage) { pop.hidePopover?.(); pop.replaceChildren(); }
   if (!c){ el.hidden = true; el.innerHTML = ""; return; }
   const used = c.used || 0, win = c.window || 0, f = win ? Math.min(1, used / win) : null;
   const col = f == null || f < .7 ? "var(--accent)" : f < .9 ? "#d97706" : "#dc2626";
@@ -1270,12 +1277,23 @@ function renderCtx(st){  // context meter next to Send
   const text = win ? `${fmtTok(used)} / ${fmtTok(win)}` : c.estimated ? `≈${fmtTok(used)} sent` : fmtTok(used);
   const n = x => x.toLocaleString("en-US");
   el.title = c.estimated
-    ? `About ${n(used)} tokens were sent with your last message: instructions, tools and the recent conversation (only the last ~24k characters of history go to this agent).`
+    ? `About ${n(used)} tokens were sent with your last message, including instructions, tools and conversation history.`
     : win ? `Context: ${n(used)} of ${n(win)} tokens used by the last reply.${/^Claude Code/.test(st.agent || "") ? " Claude Code compacts older parts automatically." : ""}`
     : `Context: ${n(used)} tokens used by the last reply.`;
   el.style.color = f == null || f < .7 ? "var(--muted)" : col;
   el.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="${R}" fill="none" stroke="var(--line)" stroke-width="2.5"/>${arc}</svg><span class="ctxt">${esc(text)}</span>`
     + (f != null && f >= .8 ? `<button class="ctxfresh" title="Start a new chat; this one is wrapped up into memory first, so the tutor still knows what you covered.">Fresh chat</button>` : "");
+  if (c.usage) {
+    const u = c.usage, fresh = u.input_tokens + u.cache_write;
+    const rows = [["Uncached input", fresh], ["Cached input", u.cache_read], ["Output", u.output_tokens],
+                  ["Total tokens", fresh + u.cache_read + u.output_tokens]];
+    pop.innerHTML = "<strong>Last reply, including tool steps</strong><dl>" +
+      rows.map(([k,v]) => `<dt>${k}</dt><dd>${esc(n(v))}</dd>`).join("") + "</dl>";
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "tokenbtn"; btn.setAttribute("popovertarget", "tokenUsage");
+    btn.textContent = "Tokens"; btn.title = "Show cached and uncached tokens";
+    el.append(btn);
+  }
   const fb = el.querySelector(".ctxfresh"); if (fb) fb.onclick = e => { e.stopPropagation(); newSession(); };
   el.hidden = false;
 }

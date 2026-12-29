@@ -148,6 +148,46 @@ def test_stream_parsers(cfg):
     assert "LEARNER: q" in h and "TUTOR: Hi. More." in h and "newest" not in h  # newest is sent separately
 
 
+def test_codex_cached_tokens_count_once(cfg):
+    import queue
+
+    a = Agent(cfg, FakeLLM([]))
+    rec = TurnRecorder(a, queue.Queue())
+    parse_codex({"type": "turn.completed", "usage": {"input_tokens": 403574, "cached_input_tokens": 346598,
+                 "cache_write_input_tokens": 100, "output_tokens": 2062}}, rec, {})
+    assert a.session.usage == dict(input_tokens=56876, cache_read=346598, cache_write=100, output_tokens=2062)
+    assert a.session.ui_state("codex")["tokens"] == 405636
+
+
+def test_codex_thread_keeps_messages_and_reasoning_apart(cfg):
+    import asyncio
+    import queue
+
+    from uniharness.codex_thread import CodexThread
+
+    ids = {"threadId": "t", "turnId": "u"}
+    note = lambda method, **p: {"method": method, "params": {**ids, **p}}  # noqa: E731
+    think = lambda item, i, text: note("item/reasoning/summaryTextDelta", itemId=item, summaryIndex=i, delta=text)  # noqa: E731
+    msgs = iter([
+        think("r1", 0, "One"), think("r1", 0, "."), think("r1", 1, "Two."),
+        note("item/completed", item={"id": "r1", "type": "reasoning", "summary": ["One.", "Two."]}),
+        note("item/agentMessage/delta", itemId="m1", delta="Let me"), note("item/agentMessage/delta", itemId="m1", delta=" check."),
+        note("item/completed", item={"id": "m1", "type": "agentMessage", "text": "Let me check."}),
+        note("item/completed", item={"id": "m2", "type": "agentMessage", "text": "It's 42."}),
+        {"method": "turn/completed", "params": {"threadId": "t", "turn": {"id": "u", "status": "completed"}}},
+    ])
+    t = CodexThread.__new__(CodexThread)
+    t.thread, t.synced, t.told = "t", -1, {}
+    t.request, t.receive = lambda *a: {"turn": {"id": "u"}}, lambda: next(msgs)
+    a = Agent(cfg, FakeLLM([]))
+    a.session.messages.append({"role": "user", "content": [{"type": "text", "text": "6*7?"}]})
+    rec = TurnRecorder(a, queue.Queue())
+    asyncio.run(t.turn(a, rec, a.session.messages[-1]["content"], {}, None))
+    assert a.session.messages[-1]["content"] == [{"type": "text", "text": "Let me check.\n\nIt's 42."}]
+    assert a.session.thinking["1"]["text"] == "One.\n\nTwo."
+    assert "".join(e["text"] for e in list(rec.events.queue) if e["type"] == "thinking") == "One.\n\nTwo."
+
+
 def test_missing_cli_is_reported(cfg):
     a = Agent(cfg, CLIAgentBackend("codex", binary="definitely-not-installed-xyz"))
     evs = events_of(a, "hi")
@@ -195,23 +235,52 @@ needs_gemini = pytest.mark.skipif(not shutil.which("gemini"), reason="gemini CLI
 
 
 @needs_codex
-def test_real_codex_cli_calls_harness_tools(cfg):
+def test_real_codex_cli_calls_harness_tools(cfg, tmp_path, monkeypatch):
     from fakes import fake_codex_server
 
-    port = fake_codex_server()
-
-    class FakeProviderCodex(CLIAgentBackend):
-        def build_command(self, *a, **k):
-            argv, env, stdin = super().build_command(*a, **k)
-            argv[2:2] = ["-c", 'model_provider="fake"', "-c", 'model_providers.fake.name="fake"',
-                         "-c", f'model_providers.fake.base_url="http://127.0.0.1:{port}/v1"',
-                         "-c", 'model_providers.fake.wire_api="responses"', "-c", "model_providers.fake.requires_openai_auth=false"]
-            return argv, env, stdin
-
-    a = Agent(cfg, FakeProviderCodex("codex"))
-    evs = events_of(a, "6*7?")
-    assert [e["name"] for e in evs if e["type"] == "tool_start"] == ["run_python"]
-    assert "the answer is 42" in "".join(e.get("text", "") for e in evs if e["type"] == "text")
+    requests = []
+    port = fake_codex_server(requests)
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path))
+    (tmp_path / "config.toml").write_text(f'''model_provider="fake"
+[model_providers.fake]
+name="fake"
+base_url="http://127.0.0.1:{port}/v1"
+wire_api="responses"
+requires_openai_auth=false
+''')
+    a = Agent(cfg, CLIAgentBackend("codex"))
+    a.session.model, a.session.effort = "gpt-6.2-sol", "low"
+    a.session.parked = [{"text": "a remembered detail"}]
+    try:
+        evs = events_of(a, "6*7?")
+        assert not [e for e in evs if e["type"] == "error"]
+        assert [e["name"] for e in evs if e["type"] == "tool_start"] == ["run_python"]
+        assert "the answer is 42" in "".join(e.get("text", "") for e in evs if e["type"] == "text")
+        assert a.session.context["used"] == 5 and not a.session.context["estimated"]
+        assert a.session.context["usage"] == dict(input_tokens=4, cache_read=6, cache_write=0, output_tokens=10)
+        assert a.session.ui_state("codex")["tokens"] == 20
+        thread = a._codex.thread
+        evs = events_of(a, "and now?")
+        assert not [e for e in evs if e["type"] == "error"]
+        assert a._codex.thread == thread and len(requests) == 3
+        assert "conversation_so_far" not in json.dumps(requests[-1]["input"])
+        assert json.dumps(requests[-1]["input"]).count("a remembered detail") == 1
+        assert "ask_code" not in json.dumps(requests[0])
+        assert requests[0]["reasoning"]["effort"] == "low"
+        assert a.session.context["usage"]["cache_read"] == 3
+        assert a.session.ui_state("codex")["tokens"] == 30
+        a._codex.close()
+        evs = events_of(a, "again?")
+        assert not [e for e in evs if e["type"] == "error"]
+        assert a._codex.thread != thread and "conversation_so_far" in json.dumps(requests[-1]["input"])
+        assert "a remembered detail" in json.dumps(requests[-1]["input"])
+        thread = a._codex.thread
+        evs = events_of(a, "give me a Python exercise")
+        assert not [e for e in evs if e["type"] == "error"]
+        assert a._codex.thread != thread and "ask_code" in json.dumps(requests[-1])
+    finally:
+        if a._codex:
+            a._codex.close()
 
 
 @needs_gemini

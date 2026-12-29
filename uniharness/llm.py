@@ -27,6 +27,14 @@ class Usage:
     cache_read: int = 0
     cache_write: int = 0
 
+    @classmethod
+    def from_codex(cls, inputs, outputs, cached, written=0) -> "Usage":
+        # Codex includes cache hits and writes in input. Our four counters are disjoint.
+        inputs = max(0, inputs or 0)
+        cached = min(inputs, max(0, cached or 0))
+        written = min(inputs - cached, max(0, written or 0))
+        return cls(inputs - cached - written, outputs or 0, cached, written)
+
     def add(self, other: "Usage") -> None:
         self.input_tokens += other.input_tokens
         self.output_tokens += other.output_tokens
