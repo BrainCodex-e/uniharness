@@ -136,7 +136,7 @@ def test_tool_loop_practice_flow(cfg):
         [{"type": "text", "text": "Correct!"}],
     ])
     a = Agent(cfg, llm)
-    evs = run(a, "give me a problem")
+    evs = run(a, "quiz me with a problem")
     starts = [e for e in evs if e["type"] == "tool_start"]
     assert [s["name"] for s in starts] == ["run_python", "commit_answer", "ask_question"]  # the problem was posed in plain text, so the app adds an answer box
     assert starts[1]["secret"] and starts[1]["input"] is None  # answer hidden from the UI
@@ -234,7 +234,7 @@ def test_teach_and_grill_mode(cfg):
 
     sk = load_skills(cfg.builtin_skills_dir, cfg.user_skills_dir)
     s = sk["teach-and-grill"]
-    assert s.command == "drill" and not s.probe  # it chooses Learn (probe) or Prep (grill) itself
+    assert s.command == "drill" and s.probe == "once"  # the check and a map come first, then Learn or Prep
     assert "Learn it" in s.body and "Prep it" in s.body and "commit_answer" in s.body
     assert find_by_command(sk, "/drill") is s
     assert {"plan", "practice"} <= G.for_skill("teach-and-grill")

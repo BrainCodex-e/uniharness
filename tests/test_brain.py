@@ -90,6 +90,7 @@ def test_probe_flow_and_brain_context(cfg):
     b = Brain.shared(cfg.brain_path)
     b.add_node("Supply curves slope upward because higher prices make more production profitable.", "intuition", ["supply"], "economics")
     llm = FakeLLM([
+        [{"type": "tool_use", "name": "begin_probe", "input": {"goal": "Elasticity", "intro": "How strongly supply reacts when the price changes, and why it matters."}}],
         [{"type": "text", "text": "Quick question: what happens to quantity supplied when price rises, and why?"}],
         [{"type": "tool_use", "name": "probe_done", "input": {
             "goal": "Understand price elasticity of supply",
@@ -109,7 +110,7 @@ def test_probe_flow_and_brain_context(cfg):
     a.session.questions = {q: {"id": q, "kind": "free", "role": r, "asked": 0, "answer": None} for q, r in (("q1", "start"), ("q2", "probe"), ("q3", "probe"))}
     evs = run(a, "It goes up, because producing more becomes profitable. Confidence 4")
     # brain context retrieved from the learner's message (the subject's own memory, found during the probe)
-    assert "Supply curves slope upward" in note_of(llm.calls[1])
+    assert "Supply curves slope upward" in note_of(llm.calls[2])
     card = next(e for e in evs if e["type"] == "tool_end" and e.get("card"))
     assert "Where you are" in card["card"] and "elasticity" in card["card"]
     assert a.session.phase == "teach"

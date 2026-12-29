@@ -112,6 +112,20 @@ def t_begin_probe(args, ctx: ToolContext) -> ToolResult:
                       summary="start card", question=public, state_changed=True)
 
 
+def t_not_a_lesson(args, ctx: ToolContext) -> ToolResult:
+    s = ctx.session
+    if s.skill and s.is_lesson(ctx.skills):
+        return ToolResult(f"They chose the {s.skill} mode, so this is a lesson: go on with the opening check.", is_error=True)
+    if s.start_card or (s.assessment or {}).get("map_due"):
+        return ToolResult("A lesson is under way. Answer their side question in a line or two, then carry on with it.", is_error=True)
+    s.direct = True
+    if s.phase == "probe":
+        s.phase = None
+        if "plan" not in s.tool_groups:
+            s.tool_groups.append("plan")  # the tool list stays as it was: changing it makes the agent read everything again
+    return ToolResult("Fine: answer them directly now.", summary=str(args.get("why") or "")[:60], state_changed=True)
+
+
 def _answers_so_far(s) -> list[str]:
     """The opening questions with what was right and wrong, for the assessment card."""
     from .interaction_tools import right_answer
@@ -246,6 +260,15 @@ TOOLS = [
         }, ["goal", "intro"]),
         t_begin_probe,
         label="Measuring what you know",
+    ),
+    Tool(
+        "not_a_lesson",
+        "Every chat starts as a lesson: opening check, then a plan. Call this first when the learner's message isn't one: a quick factual question, "
+        "small talk, something personal, or a given piece of work (homework, a file, a text to fix). Then just answer. Not for a topic they "
+        "want explained or taught, however short their message is.",
+        obj({"why": {"type": "string", "description": "a few words"}}, ["why"]),
+        t_not_a_lesson,
+        label="Answering directly",
     ),
     Tool(
         "probe_done",

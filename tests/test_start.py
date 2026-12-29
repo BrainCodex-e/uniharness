@@ -63,13 +63,14 @@ def test_the_card_says_what_was_right_and_wrong(cfg):
 
 
 def test_a_free_answer_gets_a_plain_verdict_from_the_tutor(cfg):
-    llm = FakeLLM([START, say(""), use("ask_question", prompt="Why?", kind="free", role="probe", about="x"), say(""), say("Partly right.")])
+    llm = FakeLLM([START, say(""), use("ask_question", prompt="Why?", kind="free", role="probe", about="x"), say(""),
+                   say("Partly right.") + use("ask_question", **FULL), say("")])
     a = Agent(cfg, llm)
     list(a.send("/teach lenses"))
     list(a.send("", answer={"qid": "q1", "way": "overview"}))
     assert "short overview first" in str(a.session.messages)
     list(a.send("", answer={"qid": "q2", "text": "they bend"}))
-    assert "right, partly right or wrong" in told(llm)
+    assert "right, partly right or wrong" in str(a.session.messages)
 
 
 PLAN = use("plan_init", goal="Lenses", nodes=[{"id": "ray", "title": "rays"}, {"id": "img", "title": "image", "kind": "goal"}], edges=[{"from": "ray", "to": "img"}])
@@ -90,7 +91,7 @@ def test_no_plan_without_answers_and_no_teaching_without_a_plan(cfg):
     assert a._phase_block("plan_focus", {"node": "ray"})  # and the map waits for their yes
 
 
-@pytest.mark.parametrize("modes", [["anatomy", "intuition", "practice", "grill-me"], ["grill-me", "intuition"], ["code-training"]])
+@pytest.mark.parametrize("modes", [["anatomy", "intuition", "practice", "grill-me"], ["grill-me", "intuition"], ["code-training"], ["teach-and-grill"], ["practice"], ["grill-me"], ["feynman"]])
 def test_every_learning_mode_starts_with_the_check(cfg, modes):
     a = Agent(cfg, FakeLLM([]))
     a.choose_skills(modes)
@@ -102,7 +103,7 @@ def test_every_learning_mode_starts_with_the_check(cfg, modes):
 
 def test_given_work_needs_no_check(cfg):
     a = Agent(cfg, FakeLLM([]))
-    for modes in (["homework", "intuition"], ["presentation", "anatomy"], ["practice"], []):
+    for modes in (["homework", "intuition"], ["presentation", "anatomy"], []):
         a.choose_skills(modes)
         assert a.session.phase is None
 
@@ -178,3 +179,59 @@ def test_a_missed_step_asks_for_its_picture_once(cfg):
     s.pictures.clear()
     s.pictures.append("a")
     assert picture_move(s) == ""
+
+
+@pytest.mark.parametrize("text", ["Spanish", "explain entropy", "help me with thermodynamics", "I'm studying linear algebra", "let's do calculus", "I have an exam on optics next week",
+                                  "why is the sky blue and how does scattering work", "תסביר לי אנטרופיה", "אני לומד אלגברה", "בוא נעבור על נגזרות"])
+def test_no_mode_still_gets_a_plan(cfg, text):
+    a = Agent(cfg, FakeLLM([START, say("")]))
+    evs = list(a.send(text))
+    assert card(evs)["kind"] == "start" and a.session.phase == "probe" and "plan_init" in a.tools
+
+
+@pytest.mark.parametrize("text", ["hi", "thanks!", "ok", "hmm", "6 times 7?", "6*7", "when was Newton born?", "how many bones are there in a hand?", "check my homework", "summarize this text",
+                                  "שלום", "תודה רבה", "מתי נולד ניוטון?", "תעזור לי עם שיעורי בית"])
+def test_what_plainly_is_no_lesson_gets_an_answer(cfg, text):
+    a = Agent(cfg, FakeLLM([say("Sure.")]))
+    list(a.send(text))
+    assert a.session.phase is None and len(a.llm.calls) == 1
+
+
+def test_the_tutor_can_answer_directly_and_the_next_topic_is_a_lesson(cfg):
+    a = Agent(cfg, FakeLLM([use("not_a_lesson", why="personal"), say("I'm sorry to hear that."), START, say("")]))
+    list(a.send("my dog died this morning"))
+    assert a.session.phase is None and len(a.llm.calls) == 2  # no reminder afterwards
+    list(a.send("photosynthesis"))
+    assert a.session.phase == "probe" and a.session.start_card
+    b = Agent(cfg, FakeLLM([use("not_a_lesson", why="x"), START, say("")]))
+    assert len(refused(b.send("/teach optics"))) == 1  # not in a lesson mode they chose
+
+
+LESSON = say("Entropy counts the ways a state can come about. " * 20)
+
+
+def test_teaching_in_plain_text_is_sent_back_to_the_plan(cfg):
+    a = Agent(cfg, FakeLLM([LESSON, START, say("")]))
+    evs = list(a.send("/teach entropy"))
+    assert card(evs)["kind"] == "start" and "has no plan yet" in str(a.session.messages)
+    assert "has no plan yet" not in str(a.transcript())  # the learner never sees the note
+    b = Agent(cfg, FakeLLM([LESSON, LESSON, LESSON]))
+    list(b.send("/teach entropy"))
+    assert len(b.llm.calls) == 2  # reminded once per message, never in circles
+    c = Agent(cfg, FakeLLM([LESSON, START, say("")]))
+    assert card(c.send("what is the entropy of a gas?"))["kind"] == "start"  # looked like a quick question, got a lecture
+
+
+def test_after_the_check_the_map_is_drawn(cfg):
+    a = Agent(cfg, FakeLLM([START, say(""), use("ask_question", **FULL), say(""), use("ask_question", **FULL), say(""), DONE, LESSON, PLAN, say("OK?")]))
+    list(a.send("lenses"))
+    list(a.send("", answer={"qid": "q1", "way": "check"}))
+    list(a.send("", answer={"qid": "q2", "choice": "a"}))
+    list(a.send("", answer={"qid": "q3", "choice": "b"}))
+    assert a.session.plan["goal"] == "Lenses" and "there is no map yet" in str(a.session.messages)
+
+
+def test_a_mode_without_a_topic_may_ask_for_one(cfg):
+    a = Agent(cfg, FakeLLM([say("What would you like to learn?")]))
+    list(a.send("/teach"))
+    assert len(a.llm.calls) == 1

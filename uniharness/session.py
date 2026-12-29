@@ -36,6 +36,7 @@ class Session:
     start_card: str | None = None  # the start card of this probe (begin_probe); no opening questions before it
     pictures: list = field(default_factory=list)  # steps of the map that have an anatomy figure
     text_questions: dict = field(default_factory=dict)  # message number -> the box made for a question asked in plain text
+    direct: bool = False  # the tutor said this message isn't a lesson (not_a_lesson); asked again at the next one
     assessment: dict | None = None  # result of the probe: goal, strands, floor, ceiling, start point
     brain_upto: int = 0  # messages before this index have been extracted into the brain
     questions: dict = field(default_factory=dict)  # question cards: public part + hidden answer + learner's answer
