@@ -87,7 +87,7 @@ function mapPlan(m, scope, query){
   const mainOf = new Map(hubs.map(h => [h.key, h]));
   for (let pass = 0; pass < 2; pass++) inside.forEach(n => { if (home.has(n.id) || !["concept", "fact", "misconception"].includes(n.type)) return;
     const h = near(n).map(x => home.get(x.id)).find(Boolean); if (h){ home.set(n.id, h); mainOf.get(h).kids.push(n); } });
-  for (const [type, label, icon, h] of [["concept", hubs.length ? "More ideas" : "Ideas", "idea", base], ["fact", "Facts", "book", base], ["misconception", "Mistakes", "cross", 355], ["session", "Lessons", "chat", 268], ["source", "Sources", "page", 215], ["exam", "Deadlines", "flag", 40]]){
+  for (const [type, label, icon, h] of [["concept", hubs.length ? "More ideas" : "Ideas", "idea", base], ["fact", "Facts", "book", base], ["misconception", "Mistakes", "cross", 355], ["session", "Lessons", "chat", 268], ["unit", "Units", "book", 170], ["source", "Sources", "page", 215], ["exam", "Deadlines", "flag", 40]]){
     const kids = inside.filter(n => n.type === type && !home.has(n.id)); if (kids.length) hubs.push({ key:"type:" + type, label:T(label), icon, hue:h, kids });
   }
   hubs.forEach(h => h.kids.sort(rank));
@@ -165,7 +165,7 @@ function drawHubMap(d){
   const rows = (s, list, x, y, anchor, size, fill, gap) => list.forEach((t, i) => s.append("text").attr("x", x).attr("y", y + i * gap).attr("text-anchor", anchor).style("font-size", size + "px").attr("fill", fill).text(t));
   const icon = (s, name, y, size, stroke) => s.append("path").attr("d", HICON[name]).attr("transform", `translate(${-size / 2},${y - size / 2}) scale(${size / 24})`).attr("fill", "none").attr("stroke", stroke).attr("stroke-width", 1.4 * 24 / size).attr("stroke-linecap", "round").attr("stroke-linejoin", "round");
   const dotLook = (s, n, r, h) => {  // filled = how well it's held; a red ring = needs work
-    const hh = { misconception:355, session:268, source:215, exam:40 }[n.type] ?? h, held = n.type === "concept" || n.type === "fact" ? n.mastery : "learning";
+    const hh = { misconception:355, session:268, source:215, exam:40, unit:170 }[n.type] ?? h, held = n.type === "concept" || n.type === "fact" ? n.mastery : "learning";
     if (held === "shaky") s.append("circle").attr("r", r + 3.5).attr("fill", "none").attr("stroke", "hsl(355,90%,64%)").attr("stroke-width", 1.6);
     s.append("circle").attr("class", "core").attr("r", r).attr("fill", held === "solid" ? col(hh, 90, 78) : held ? col(hh, 65, 52) : col(hh, 45, 24)).attr("stroke", col(hh, 65, 62)).attr("stroke-width", 1.4);
   };
@@ -217,8 +217,8 @@ function openScope(slug){  // one subject in the middle, or everything again
 function markNode(id){ $("#bsvg").querySelectorAll(".sel").forEach(e => e.classList.remove("sel")); const e = HUB.els.get(id); if (e) e.classList.add("sel"); }
 HUB.tip = (n, el) => {  // the whole sentence, next to the dot you point at
   const box = $("#hubTip"); if (!n){ box.hidden = true; return; }
-  const kind = { concept:"Concept", fact:"Fact", misconception:"Mistake", session:"Lesson", source:"Source", exam:"Deadline" }[n.type];
-  box.innerHTML = `<b>${esc(kind)}</b><div>${n.type === "session" ? own(n.label) : renderMd(n.type === "concept" ? n.label : n.text || n.label)}</div>`; box.hidden = false;
+  const kind = { concept:"Concept", fact:"Fact", misconception:"Mistake", session:"Lesson", source:"Source", exam:"Deadline", unit:"Unit" }[n.type];
+  box.innerHTML = `<b>${esc(kind)}</b><div>${["session", "unit"].includes(n.type) ? own(n.label) : renderMd(n.type === "concept" ? n.label : n.text || n.label)}</div>`; box.hidden = false;
   const r = (el.querySelector(".core") || el).getBoundingClientRect(), w = $(".bwrap").getBoundingClientRect(), b = box.getBoundingClientRect();
   const x = r.right - w.left + 10, y = r.top - w.top - b.height / 2 + r.height / 2;
   box.style.left = (x + b.width > w.width - 6 ? Math.max(6, r.left - w.left - b.width - 10) : x) + "px"; box.style.top = Math.max(6, Math.min(w.height - b.height - 6, y)) + "px";

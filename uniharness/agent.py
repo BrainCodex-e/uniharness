@@ -341,7 +341,7 @@ class Agent:
                 f"makes no sense, ask them to say it again. They're speaking {voice_name(s.talking)}.")
         if pic := picture_move(s):
             out["Suggested next move for the picture"] = pic
-        if move := next_move(s, self.learner, self.materials.kind(self.session.course)):
+        if move := next_move(s, self.learner, self.materials.kind(self.session.course), s.is_lesson(self.skills())):
             out["Suggested next move (worked out from their answers; what they ask for comes first)"] = move
         return out
 

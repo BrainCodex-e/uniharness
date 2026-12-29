@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import time
 
+from .levels import after
 from .plan import SLUG, PlanError, in_order
 from .plan import progress as plan_progress
 
@@ -37,7 +38,7 @@ def build_map(goal: str, units: list[dict], old: dict | None = None, reason: str
             "concepts": [str(c).strip() for c in u.get("concepts") or [] if str(c).strip()][:20],
             "prereqs": list(dict.fromkeys(str(p) for p in u.get("prereqs") or [] if str(p) != uid)),
             "quick": bool(u.get("quick")),
-            **{k: was[k] for k in ("plan", "started_at", "learned_at", "mastered_at", "levels") if k in was},
+            **{k: was[k] for k in ("plan", "started_at", "learned_at", "mastered_at", "levels", "summary", "kind", "slipped") if k in was},
         })
     for u in out:
         if not u["goal"]:
@@ -89,10 +90,16 @@ def start(cmap: dict, uid: str) -> dict:
     return u
 
 
-def finish(cmap: dict, uid: str, levels: dict[str, str]) -> dict:
-    """The unit check is done. Mastered only if every step is; otherwise learned."""
+def finish(cmap: dict, uid: str, levels: dict[str, str], summary: str = "", kind: str | None = None) -> dict:
+    """The unit check is done. Mastered only if every step is; otherwise learned. The summary is what later units remember of it."""
     u = unit(cmap, uid)
-    u["learned_at"], u["levels"] = time.time(), levels
+    u["learned_at"], u["levels"], u["kind"] = time.time(), levels, kind
+    u.pop("slipped", None)
+    if summary := " ".join(str(summary or "").split())[:900]:
+        u["summary"] = summary
+    elif not u.get("summary"):
+        titles = {n["id"]: n["title"] for n in (u.get("plan") or {}).get("nodes", [])}
+        u["summary"] = f"{u['goal']} Steps: " + ", ".join(f"{titles.get(k, k)} ({v})" for k, v in levels.items()) + "."
     if levels and all(x == "mastered" for x in levels.values()):
         u["mastered_at"] = time.time()
     else:
@@ -100,6 +107,36 @@ def finish(cmap: dict, uid: str, levels: dict[str, str]) -> dict:
     if cmap.get("current") == uid:
         cmap["current"] = None
     return u
+
+
+def unit_concepts(u: dict, key=lambda c: c) -> set[str]:
+    """The concepts a unit is about: the ones listed on the map, and those its lesson plan came to use."""
+    return {key(c) for c in [*u.get("concepts", []), *(n.get("concept") for n in (u.get("plan") or {}).get("nodes", []))] if c}
+
+
+def reviewed(cmap: dict | None, concept: str, outcome: str, proof: str | None, key=lambda c: c) -> None:
+    """An answer on something from a finished unit. A wrong one takes "mastered" back, and showing it again brings it back."""
+    if outcome not in ("correct", "wrong"):
+        return
+    for u in (cmap or {}).get("units", []):
+        if not u.get("learned_at") or concept not in unit_concepts(u, key):
+            continue
+        plan, slipped = u.get("plan") or {}, set(u.get("slipped") or [])
+        steps = [n["id"] for n in plan.get("nodes", []) if n.get("concept") and not n["held"] and key(n["concept"]) == concept and n["id"] in plan.get("visits", {})]
+        for nid in steps:
+            v = plan["visits"][nid]
+            v["proofs"] = after(v.get("proofs"), outcome, proof)
+        if steps:
+            u["levels"] = {k: v or "introduced" for k, v in plan_progress(plan, u.get("kind"))["levels"].items()}
+        elif outcome == "wrong":  # on the unit's list, but no step of its plan carries it
+            slipped.add(concept)
+        elif proof and proof != "choice":
+            slipped.discard(concept)
+        u["slipped"] = sorted(slipped)
+        if u.get("levels") and not slipped and all(x == "mastered" for x in u["levels"].values()):
+            u.setdefault("mastered_at", time.time())
+        else:
+            u.pop("mastered_at", None)
 
 
 def next_units(cmap: dict) -> list[dict]:
