@@ -22,7 +22,7 @@ def test_modes_are_chosen_without_a_message(cfg):
     c = TestClient(create_app(cfg, lambda: llm))
     sid = c.post("/api/sessions").json()["state"]["id"]
     st = c.post(f"/api/sessions/{sid}/skills", json={"names": ["teach-me", "presentation", "teach-me"]}).json()
-    assert st["skill"] == "teach-me" and st["extras"] == ["presentation"] and st["phase"] == "probe" and not llm.calls
+    assert st["skill"] == "teach-me" and st["extras"] == ["presentation"] and st["phase"] is None and not llm.calls
     s = Session.load(cfg.sessions_dir, sid)
     assert s.extras == ["presentation"] and s.messages == []  # kept, and nothing was said
     c.post(f"/api/sessions/{sid}/chat", data={"text": "lenses"})

@@ -1,17 +1,14 @@
 # UniHarness
 
-An AI tutor that runs on your computer. It finds out what you already know, draws a road map to your goal, and teaches one step at a time, checking that each step landed.
+A local tutor that asks one question at a time, follows your reasoning and keeps track of what you need to revisit.
 
 It works with an AI plan you already have (Claude, ChatGPT or Google), so **no API key is needed**. Local models work too. The app is in English and Hebrew.
 
 ## How a lesson goes
 
-1. **Check.** You say what you want to learn. The tutor asks a few questions to find where your understanding ends.
-2. **Map.** It draws a road map from what you know to your goal. You approve it or change it.
-3. **Learn.** One idea, then one question. Get it wrong, and it finds the step that broke and fixes that first.
-4. **Remember.** What you learned and what you missed go into one memory across all your subjects, and come back when it's time to review.
-
-The app enforces the order: whichever AI you use, it can't start teaching before the check and the map.
+1. Tell the tutor what you need to do or attach a lecture, assignment or project.
+2. For a course, open **Syllabus** to see the ordered units and their goals. A shorter lesson gets a brief plan.
+3. Answer in chat. The tutor challenges your reasoning, helps with the specific step you missed and tries a different example.
 
 ## Quick start
 
@@ -29,7 +26,7 @@ A short setup helps you sign in. Then type what you want to learn. Claude Code c
 ## What it can do
 
 - **Teach from your own files.** Add lecture PDFs, notes or homework. It finds the right page, cites it, and opens it beside the chat.
-- **Practise properly.** Answer boxes for every question, a solve panel that checks your working line by line, a code editor with tests, flashcards.
+- **Practise properly.** Optional question cards, a solve panel that checks your working line by line, a code editor with tests, flashcards.
 - **Show, not just tell.** Graphs, ray diagrams, a live circuit simulator, and small machines you can play with.
 - **Talk.** Speak with the tutor in English, Spanish or Hebrew, have any message read to you, or turn a topic into a two-host podcast. Speech runs on your computer.
 - **Show you your memory.** A map of everything you've learned, and a list of your mistakes that takes you back to each question.
@@ -75,7 +72,7 @@ flowchart TD
 ```
 
 - **Any agent, same tutor.** The tools are served over MCP, so Claude Code, Codex, Gemini CLI, a local model or an API can each run the lesson. You can switch in the middle of one.
-- **Rules in code, not only in the prompt.** The app itself refuses a skipped check, a missing map, or a plan you haven't approved.
+- **Saved plans.** Continue a lesson or choose any unit from the syllabus.
 - **Memory as a graph.** Facts, concepts, mistakes and lessons are linked. Each message brings back what's relevant, including from other subjects.
 - **Answers get checked.** Calculations go through Python, and facts through your files or the web, with sources.
 - **The tutor gets tested.** [`evals/`](evals/README.md) scores it on questions with known answers and planted mistakes.

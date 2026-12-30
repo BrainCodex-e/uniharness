@@ -17,7 +17,7 @@ import re
 import time
 from collections import defaultdict, deque
 
-from .levels import PROOFS, UNAIDED, after, level
+from .levels import PROOFS, UNAIDED, after, finals, level
 
 SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 KINDS = ("foundation", "step", "goal")
@@ -143,7 +143,7 @@ def build_plan(goal: str, approach: str, nodes: list[dict], edges: list[dict], o
         "order": order,
         "current": current,
         "visits": visits,
-        "confirmed": bool(old.get("confirmed")),  # rewrites mid-lesson don't need re-approval
+        "confirmed": True,  # older clients use this flag to enable a plan
         "completed": False,
         "version": int(old.get("version", 0)) + 1,
         "history": history[-10:],
@@ -187,8 +187,9 @@ def focus(plan: dict, nid: str, qtype: str = "check", outcome: str | None = None
         v[outcome] = v.get(outcome, 0) + 1
         v["last"] = outcome
     v[qtype] = v.get(qtype, 0) + 1
-    # A unit ends with its unit check (unit_check_done). A lesson on its own ends when its goal is mastered.
-    if not plan.get("unit") and nid == plan["goal_id"] and step_level(plan, nid, kind) == "mastered":
+    # A good explanation can finish a lesson while mastery evidence accumulates over time.
+    if (not plan.get("unit") and nid == plan["goal_id"] and outcome == "correct"
+            and qtype != "predict" and proof in ("explain", *finals(kind))):
         plan["completed"] = True
     plan["updated"] = time.time()
     return n
@@ -229,8 +230,7 @@ def describe(plan: dict, kind: str | None = None) -> str:
     """Compact text of the map for the tutor's context."""
     p = progress(plan, kind)
     st = p["statuses"]
-    lines = [f"Goal: {plan['goal']} (goal node: {plan['goal_id']}) · version {plan['version']} · "
-             + ("confirmed by learner" if plan["confirmed"] else "NOT YET CONFIRMED by learner")]
+    lines = [f"Goal: {plan['goal']} (goal node: {plan['goal_id']})"]
     if plan.get("approach"):
         lines.append(f"Approach: {plan['approach']}")
     for nid in plan["order"]:

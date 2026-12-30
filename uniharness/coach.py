@@ -1,8 +1,6 @@
 """The next teaching move, worked out in code from the learner's own answers.
 
-The model teaches; this only answers "what now?" the same way every time: repair a miss before moving on, check weak
-ground before building on it, ask for the proof that is still missing, go on when a step is mastered, and bring back what's due. It's a suggestion in the tutor's
-context: what the learner asks for always comes first.
+Keep mastery evidence separate from pacing. The learner's current request and reasoning come first.
 """
 
 from __future__ import annotations
@@ -11,7 +9,6 @@ import re
 
 from . import plan as P
 from . import reviews as R
-from .levels import UNAIDED, missing
 
 ANSWER = re.compile(r"^\[Answer to (q\d+)\]")
 
@@ -58,48 +55,33 @@ def _just_answered(session) -> dict | None:
 
 def _repair(plan: dict, n: dict, held) -> str:
     """They missed a step: the likeliest cause first."""
-    misses = plan["visits"].get(n["id"], {}).get("wrong", 0)
+    visit = plan["visits"].get(n["id"], {})
+    if visit.get("wrong", 0) + visit.get("partial", 0) >= 2:
+        return f"Stop quizzing on “{n['title']}”. Explain it another way with a worked example, then carry on and revisit later if useful."
     weak = next((x for x in (P.node(plan, p) for p in P.prereqs(plan, n["id"])) if not x["held"] and held(x) and held(x)["status"] == "shaky"), None)
     if weak:
-        return (f"Don't move on. “{n['title']}” builds on “{weak['title']}”, which they don't hold yet: go back there with one small question, "
-                "then return.")
+        return f"Briefly explain how “{weak['title']}” supports “{n['title']}” using their example."
     wrong = (held(n) or {}).get("misconceptions") or []
     if wrong:
-        return (f"Don't move on. They've shown this wrong idea before: “{_short(wrong[-1])}”. Ask something small where that idea and the "
-                "right one give different answers, and let them see the clash.")
-    if misses >= 2:
-        return f"Don't move on, and don't explain “{n['title']}” the same way again: use another route (a picture, a concrete number, an extreme case), then re-check."
-    return f"Don't move on. Find the exact point where their reasoning on “{n['title']}” broke, repair that one step, then re-check with a different question."
+        return f"Address this earlier misconception if relevant: “{_short(wrong[-1])}”. Show a counterexample."
+    return f"Find the exact point where their reasoning on “{n['title']}” broke. Explain that link directly."
 
 
-PROVE = {
-    "recall": "vary the practice while it still teaches them something, then have them bring it back from a blank box, with nothing in sight (role recall).",
-    "explain": "have them put it in their own words (role explain).",
-    "hard": "give them a hard one, without hints: several steps, a context they haven't met, combined with another idea (role hard).",
-    "say": "have them build it and say or write it from their own language, with no word bank (role say).",
-    "apply": "give them a new case (role apply).",
-}
-
-
-def _onward(plan: dict, n: dict, held, kind: str | None = None, q: dict | None = None, check: str = "") -> str:
-    proofs = [*plan["visits"].get(n["id"], {}).get("proofs", []), *([q["role"]] if q and q.get("role") in UNAIDED else [])]  # this answer isn't recorded yet
-    if left := missing(proofs, kind):
-        ask = PROVE.get(left[0], "have them use it: a hard problem (role hard), saying it themselves (say) or a new case (apply), whichever fits the subject.")
-        return f"Stay on “{n['title']}”: {ask} If they'd rather go on, tell them honestly how well they hold it, and go on."
+def _onward(plan: dict, n: dict, held, check: str) -> str:
     st = P.progress(plan)["statuses"]
     ready = [P.node(plan, i) for i in plan["order"] if st[i] == "ready" and i != n["id"]]
     if not ready:
         if plan.get("unit") and all(s in ("held", "visited", "current") for s in st.values()):
-            return f"Every step of this unit has been covered: offer the unit check ({check})."
+            return f"Every step of this unit has been covered: finish from existing answers ({check})."
         if n["id"] == plan["goal_id"]:
-            return "The goal itself is in reach: have them use it in a situation they haven't seen, then offer to wrap up."
-        return f"“{n['title']}” has landed. Check what's still missing before the goal and take the smallest open step."
+            return "If their answer demonstrates the goal, wrap up without another question."
+        return f"“{n['title']}” has landed. Continue to the next idea."
     nxt = ready[0]
     rec = held(nxt)
     if rec and rec["status"] == "solid":
-        return f"“{n['title']}” has landed, and they already hold “{nxt['title']}”: confirm it with one quick question and pass on, no re-teaching."
+        return f"“{n['title']}” has landed, and they already hold “{nxt['title']}”: skip it without another check."
     old = (rec or {}).get("misconceptions") or []
-    return (f"“{n['title']}” has landed: go on to “{nxt['title']}”, with a prediction before you explain."
+    return (f"“{n['title']}” has landed: go on to “{nxt['title']}”."
             + (f" Watch for this older wrong idea: “{_short(old[-1])}”." if old else ""))
 
 
@@ -127,16 +109,16 @@ def next_move(session, learner, kind: str | None = None, lesson: bool = False) -
             if q.get("role") == "predict":
                 return f"That was a guess made before being taught, so it isn't a mistake: show what really happens in “{n['title']}”, starting from what they expected."
             if q.get("verdict") == "correct":
-                return f"If their reasoning holds up too: {_onward(plan, n, held, kind, q, check)}"
+                return f"If their reasoning holds up too: {_onward(plan, n, held, check)}"
             if q.get("verdict") == "incorrect":
                 return _repair(plan, n, held)
-            return f"Judge their answer first. If it's right: {_onward(plan, n, held, kind, q, check)} If not: {_repair(plan, n, held)}"
+            return f"Judge their answer first. If it's right: {_onward(plan, n, held, check)} If not: {_repair(plan, n, held)}"
         last = plan["visits"].get(n["id"], {}).get("last")
         if last in ("wrong", "partial"):
-            return _repair(plan, n, held)
+            return "Only if the same gap is still present: " + _repair(plan, n, held)
         if last == "correct":
-            return _onward(plan, n, held, kind, check=check)
+            return "If the current answer shows understanding, " + _onward(plan, n, held, check)
         return ""
     if plan and plan.get("completed"):
-        return "They reached the goal. Use it in a new situation, or offer to wrap up."
+        return "They reached the goal. Wrap up briefly unless they want to continue."
     return ""

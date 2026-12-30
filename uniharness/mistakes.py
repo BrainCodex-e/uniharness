@@ -151,6 +151,38 @@ def about(cfg, concept: str) -> list[dict]:
     return sorted(out, key=lambda x: -x["asked"])
 
 
+def evidence_for(cfg, learner, concept, per_course):
+    """Resolve saved answer pointers only when opening a concept. Keep chat text out of the graph."""
+    sessions = {s["id"]: s for s in Session.list(cfg.sessions_dir, limit=100000)}
+    marks = read_json(cfg.data_dir / "mistakes.json", {})
+    chats = {}
+    result = {}
+    for slug, state in per_course.items():
+        record = learner.data["courses"].get(slug, {}).get("concepts", {}).get(concept, {})
+        rows = []
+        result[slug] = {**state, "misconceptions": record.get("misconceptions", []), "evidence": rows}
+        for e in reversed(record.get("evidence", [])):
+            sid, idx = e.get("s"), e.get("a")
+            row = {"date": e.get("t"), "outcome": e["outcome"], "proof": e.get("k"),
+                   "note": re.sub(r"^plan node [^:]+:\s*", "", e.get("note", ""))}
+            if sid in sessions:
+                if sid not in chats:
+                    chats[sid] = read_json(cfg.sessions_dir / f"{sid}.json", {}) or {}
+                chat = chats[sid]
+                if chat.get("exam") and not chat["exam"].get("finished"):
+                    continue
+                messages = chat.get("messages", [])
+                if isinstance(idx, int) and chat.get("branch_from", 0) <= idx < len(messages) and messages[idx]["role"] == "user":
+                    text = "\n".join(t for t in _texts(messages[idx]) if not t.startswith(("[tutor-only]", "[Attached file "))).strip()
+                    card = ANSWER.match(text)
+                    if card and marks.get(f"{sid}:{card[1]}", {}).get("status") == "not_mine":
+                        continue
+                    if text and e["outcome"] != "taught":
+                        row.update(session=sid, index=idx, reply=ANSWER.sub("", text)[:300])
+            rows.append(row)
+    return result
+
+
 def mark(cfg, session: str, qid: str, status: str) -> None:
     if status not in STATUSES:
         raise ValueError(f"status must be one of {STATUSES}")

@@ -5,7 +5,7 @@ import pytest
 
 from uniharness.agent import Agent
 from uniharness.config import Config
-from uniharness.levels import level, missing
+from uniharness.levels import level, missing, shown_by
 from uniharness.llm import FakeLLM
 from uniharness.plan import build_plan, focus, progress
 from uniharness.tools.learner import LearnerModel
@@ -66,7 +66,7 @@ def test_steps_are_covered_by_right_answers_only():
     focus(p, "a", "recall", "correct")
     assert progress(p)["levels"]["a"] == "recalls" and progress(p)["done"] == 1
     focus(p, "b", "check", "correct", "choice")
-    assert not p["completed"]  # one right answer on the goal isn't the end any more
+    assert not p["completed"]  # a choice alone is weak evidence
     for t in ("recall", "explain", "hard"):
         focus(p, "b", t, "correct", kind="engineering")
     assert p["completed"] and progress(p, "engineering")["mastered"] == 1
@@ -100,3 +100,20 @@ def test_the_card_decides_what_an_answer_proves(cfg):
     assert a.learner.course("optics")["concepts"]["alpha"]["proofs"] == ["choice"]
     list(a.send("next"))  # a proof question without a model answer is refused
     assert "model_answer" in json.dumps(llm.calls[-1]["messages"][-1]["content"]) and "q2" not in a.session.questions
+
+
+def test_a_lesson_can_finish_before_mastery():
+    plan = build_plan("g", "", NODES, EDGES)
+    focus(plan, "a", "check", "correct")
+    focus(plan, "b", "explain", "correct")
+    assert plan["completed"]
+    assert progress(plan)["levels"]["b"] == "explains"
+
+
+def test_actual_hint_usage_overrides_a_claim_of_independent_work(cfg):
+    s = Agent(cfg, FakeLLM([])).session
+    s.questions["q1"] = {"kind": "solve", "hints_used": 1}
+    s.messages = [{"role": "user", "content": "[Answer to q1] My working: 12"}]
+    assert shown_by(s, "hard") == "assisted"
+    s.messages.append({"role": "user", "content": "Here is why this works..."})
+    assert shown_by(s, "explain") == "explain"

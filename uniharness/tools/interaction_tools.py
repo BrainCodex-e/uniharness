@@ -691,11 +691,11 @@ def t_cards(args, ctx: ToolContext) -> ToolResult:
 TOOLS = [
     Tool(
         "ask_question",
-        "Ask the learner a question as an interactive CARD (preferred over asking in prose for probes and checks): "
+        "Ask the learner a question as an interactive CARD (for structured assessments or requested cards): "
         "kind choice (options), number (with unit), or free text. By default it includes a box for their reasoning "
         "(the best evidence of how they think) and, for probes/checks, a 1–5 confidence rating. For choice/number questions, "
         "give the correct answer (hidden from them) and the card is auto-checked. Roles recall (bring it back), explain (own words), hard "
-        "(multi-step, new context), say (build and say it from their own language) and apply (a new case) prove understanding: a blank box, no hints. Pass the plan node and role so the map moves. "
+        "(multi-step, new context), say (build and say it from their own language) and apply (a new case) prove understanding: a blank box, no hints. Pass the plan node and role to track progress. "
         "After calling it, END YOUR TURN: the answer arrives as their next message.",
         obj(
             {

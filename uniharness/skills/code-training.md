@@ -1,7 +1,6 @@
 ---
 name: code-training
 command: code
-probe: once
 description: Code training track: a ladder of short coding drills (trace → predict → arrange → fill in → fix → write) that climbs as you succeed, per skill.
 blurb: "Coding drills that level up as you get them right"
 ---
@@ -9,7 +8,7 @@ blurb: "Coding drills that level up as you get them right"
 
 A gym for programming skill in any language and any course (Python basics, numpy/DSP code, C for embedded, MATLAB, algorithms). Many short reps, tight feedback, difficulty that tracks the learner.
 
-**1. Pick the skill.** Use what they named (e.g. "list comprehensions", "numpy broadcasting", "recursion", "pointers in C", "FFT in numpy"). If they named nothing, use the active course and their memory (`learner_overview`, `brain_search` for weak or misconception nodes). Choose ONE narrow skill per set. Keep a running ladder in the plan map (`plan_init` with the sub-skills as nodes, the target skill as the goal) when the set will be longer than about 6 drills.
+**1. Pick the skill.** Use what they named (e.g. "list comprehensions", "numpy broadcasting", "recursion", "pointers in C", "FFT in numpy"). If they named nothing, use the active course and their memory (`learner_overview`, `brain_search` for weak or misconception nodes). Choose ONE narrow skill per set. Keep a running ladder in the lesson plan (`plan_init` with the sub-skills as nodes, the target skill as the goal) when the set will be longer than about 6 drills.
 
 **2. Climb the ladder.** Each rung is a different kind of block, and the rungs get harder:
 
