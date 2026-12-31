@@ -160,6 +160,7 @@ class MemoryGraph:
                 node["per_course"][slug] = {
                     "status": v.get("status"), "mastery": v.get("mastery"), "next_review": v.get("next_review"),
                     "last": (v.get("evidence") or [{}])[-1].get("t"),
+                    "proofs": list(v.get("proofs") or []),
                 }
                 self._edge(f"course:{slug}", cid, "covers")
                 for i, m in enumerate(v.get("misconceptions", [])):
@@ -526,7 +527,9 @@ class MemoryGraph:
                 pc = n.get("per_course") or {}
                 if pc:
                     state = "; ".join(
-                        f"{c}: {v.get('status')} ({v.get('mastery')})" + (" · due for review" if (v.get("next_review") or now + 1) <= now else "")
+                        f"{c}: {v.get('status')} ({v.get('mastery')})"
+                        + (f" · shown: {', '.join(v['proofs'])}" if v.get("proofs") else "")
+                        + (" · due for review" if (v.get("next_review") or now + 1) <= now else "")
                         for c, v in pc.items()
                     )
                 else:

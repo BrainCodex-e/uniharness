@@ -35,32 +35,28 @@ def test_a_miss_goes_to_its_likeliest_cause(L):
     s = lesson()
     focus(s.plan, "wave", outcome="correct"), focus(s.plan, "snell", outcome="wrong")
     assert "exact point" in next_move(s, L)
-    focus(s.plan, "snell", outcome="wrong")
-    assert "another route" in next_move(s, L)
     L.record("optics", "Snell", "wrong", misconception="You swapped n1 and n2.")
     assert "You swapped n1 and n2." in next_move(s, L)
     L.record("optics", "Waves", "wrong")
-    assert "go back there" in next_move(s, L) and "“Waves”" in next_move(s, L)
+    assert "“Waves”" in next_move(s, L)
+    focus(s.plan, "snell", outcome="partial")
+    assert "Stop quizzing" in next_move(s, L) and "worked example" in next_move(s, L)
 
 
 def test_a_landed_step_leads_on(L):
     s = lesson()
     focus(s.plan, "wave", outcome="correct")
-    assert "blank box" in next_move(s, L)  # one right answer isn't mastery: what's missing comes first
-    focus(s.plan, "wave", "recall", outcome="correct")
-    assert "own words" in next_move(s, L)
-    focus(s.plan, "wave", "explain", outcome="correct")
-    assert "role hard" in next_move(s, L, "engineering") and "role say" in next_move(s, L, "language") and "tell them honestly" in next_move(s, L)
+    assert "go on to “Snell's law”" in next_move(s, L)
     master(s, "wave")
     assert "go on to “Snell's law”" in next_move(s, L)
     for _ in range(6):
         L.record("optics", "Snell", "correct")
-    assert "no re-teaching" in next_move(s, L)
+    assert "skip it without another check" in next_move(s, L)
     master(s, "snell"), master(s, "lens")
     s.plan["completed"] = False
-    assert "haven't seen" in next_move(s, L)
+    assert "without another question" in next_move(s, L)
     s.plan["unit"] = "optics-1"
-    assert "unit check" in next_move(s, L)
+    assert "unit_check_done" in next_move(s, L)
     s.plan["completed"] = True
     assert "reached the goal" in next_move(s, L)
 
@@ -69,12 +65,12 @@ def test_the_answer_that_just_came_in_counts(L):
     s = lesson()
     focus(s.plan, "wave", outcome="correct"), focus(s.plan, "snell")
     answer(s, "incorrect")
-    assert next_move(s, L).startswith("Don't move on")
+    assert "exact point" in next_move(s, L)
     answer(s, "correct")
-    assert "Stay on “Snell's law”" in next_move(s, L)
+    assert "Continue to the next idea" in next_move(s, L)
     master(s, "snell")
     s.plan["visits"]["snell"]["proofs"].remove("explain")
-    answer(s, "correct", role="explain")  # the proof they just gave counts before the tutor records it
+    answer(s, "correct", role="explain")
     assert "go on to “Lenses”" in next_move(s, L)
     answer(s)  # nobody has judged it yet
     assert "If it's right" in next_move(s, L) and "If not" in next_move(s, L)
@@ -100,3 +96,10 @@ def test_due_reviews_open_a_new_chat(L):
     assert "“Snell” is due for review" in next_move(s, L)
     s.messages *= 3
     assert next_move(s, L) == ""
+
+
+def test_one_good_explanation_advances_without_a_mastery_checklist(L):
+    s = lesson()
+    focus(s.plan, "wave", "explain", "correct")
+    assert "go on to “Snell's law”" in next_move(s, L, "engineering")
+    assert s.plan["visits"]["wave"]["proofs"] == ["explain"]

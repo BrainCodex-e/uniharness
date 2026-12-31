@@ -1,7 +1,6 @@
 ---
 name: feynman
 command: feynman
-probe: once
 description: You explain the topic to a curious, slightly confused student (the agent). Gaps show up fast.
 blurb: "You explain it; it plays a confused student"
 ---

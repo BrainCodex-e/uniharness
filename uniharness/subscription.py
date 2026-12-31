@@ -165,7 +165,7 @@ class SubscriptionBackend:
             yield ev
         rec._flush_results()
         if sess.sdk_session_id and not rec.errored:
-            sess.sdk_synced, sess.sent = len(sess.messages), told
+            sess.sdk_synced, sess.sent = len(sess.messages), {**told, "clean_plan_history": True}
             if not resume:
                 sess.sdk_from = started_from
 

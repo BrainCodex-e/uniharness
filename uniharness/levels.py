@@ -1,8 +1,9 @@
 """How well a step or a concept is understood, worked out from what the learner showed.
 
-A *proof* is the kind of answer they gave. Picking the right option is the weakest: it can be a guess. The rest are given
-unaided, in a blank box: no options, no hints, no worked example in sight.
+A proof records what the learner demonstrated in conversation or on a card.
+A guess or a solution with hints gives limited evidence. Stronger evidence comes from independent reasoning.
 
+    assisted reached the answer with help
     choice   picked the right option
     recall   brought it back from memory
     explain  put it in their own words, with every key point
@@ -16,14 +17,14 @@ tells them, honestly, where they stand.
 
 from __future__ import annotations
 
-PROOFS = ("choice", "recall", "explain", "hard", "say", "apply")
-UNAIDED = PROOFS[1:]
+UNAIDED = ("recall", "explain", "hard", "say", "apply")
+PROOFS = ("choice", "assisted", *UNAIDED)
 FINAL = {"language": ("say",), "engineering": ("hard",), "other": ("apply", "hard")}
 COURSE_KINDS = tuple(FINAL)
 ANY_FINAL = ("hard", "say", "apply")
 LEVELS = ("introduced", "recognises", "recalls", "explains", "mastered")
 # How much of the gap to 1.0 a right answer closes. None: an answer whose kind isn't known.
-GAIN = {None: 0.3, "choice": 0.15, "recall": 0.25, "explain": 0.3, "hard": 0.4, "say": 0.4, "apply": 0.35}
+GAIN = {None: 0.3, "choice": 0.15, "assisted": 0.15, "recall": 0.25, "explain": 0.3, "hard": 0.4, "say": 0.4, "apply": 0.35}
 
 
 def finals(kind: str | None) -> tuple[str, ...]:
@@ -74,6 +75,8 @@ def shown_by(session, claimed: str | None) -> str | None:
         for t in texts:
             if t.startswith("[Answer to ") and "]" in t:
                 q = session.questions.get(t[len("[Answer to "):t.index("]")]) or {}
+                if q.get("hints_used"):
+                    return "assisted"
                 if q.get("kind") == "choice":
                     return "choice"
                 return claimed or (q.get("role") if q.get("role") in UNAIDED else None)

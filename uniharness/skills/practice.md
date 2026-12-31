@@ -1,7 +1,6 @@
 ---
 name: practice
 command: practice
-probe: once
 description: Exam-style problems in your lecturer's style with verified answers, graded hints, and step-by-step grading.
 blurb: "Exam-style problems, graded, with hints when you ask"
 ---

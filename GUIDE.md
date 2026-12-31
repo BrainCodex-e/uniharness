@@ -5,8 +5,7 @@ Everything the app does, in detail. New here? Start with the [README](README.md)
 - [If sign-in doesn't work](#if-sign-in-doesnt-work)
 - [📚 Library: see and control your data](#-library-see-and-control-your-data)
 - [Modes](#modes)
-- [The probe: starting where you are](#the-probe-starting-where-you-are)
-- [The plan map](#the-plan-map)
+- [Syllabus and lesson plan](#syllabus-and-lesson-plan)
 - [Interactive learning (beyond chat)](#interactive-learning-beyond-chat)
 - [🎧 Talk: a tutor you can speak with](#-talk-a-tutor-you-can-speak-with)
 - [Getting things done: homework, exams, Moodle, phone](#getting-things-done-homework-exams-moodle-phone)
@@ -61,13 +60,13 @@ In 🧠, the **Light size** and **Glow** sliders control how the 3D view looks.
 
 ## Modes
 
-**Choose them before you start.** A new chat shows all modes: pick up to 4, then write your first message (or press **Start**). The first one leads; the tutor brings in the others when they fit. To change them later, click the mode name in the top bar. No message is needed.
+Ordinary study, `/teach` and `/lecture` use the built-in **Drill me** skill automatically. It teaches a small step, asks you to finish it and follows up on your reasoning. Use `/grill` for an oral exam. For a specific style, open **Modes** in the top bar and choose up to four. The first one leads. You can change modes during the conversation.
 
 | Command | What it's for |
 |---|---|
-| `/teach <topic>` | Learn something properly: probe → plan → one step + one check at a time |
+| `/teach <topic>` | Work through one example and supply the next step yourself |
 | `/practice <topic>` | Exam-style problems in your course's style; the answer is verified and locked in *before* you see the problem; hint ladder |
-| `/grill <topic>` | Rapid-fire escalating questions with a score. Finds the holes before the exam does |
+| `/grill <topic>` | Defend your reasoning in an oral exam. Ask for a score if you want one |
 | `/verify` | Attach your homework (photo/PDF/text): it finds the **first wrong step** instead of handing you the answer |
 | `/research <topic>` | Look something up properly: several searches, reads and cross-checks sources, cites them, offers to keep the best in your brain |
 | `/stuck` | Socratic hints to get unstuck on a problem without it being done for you |
@@ -94,63 +93,31 @@ Other commands: `/subject <name>`, `/park <thought>`, `/break`, `/normal`, `/don
 
 You don't have to use commands; asking "quiz me on root locus" switches modes by itself.
 
-## The probe: starting where you are
+## Syllabus and lesson plan
 
-Every lesson starts in a **probe phase**: `/teach`, `/lecture`, `/intuition`, `/code`, and a plain "teach me X" (🔍 badge in the top bar):
+Start a chat with a concrete goal. For example, “I need to defend the FFT in my homework. Use my Python file and ask me why each step works.” Answer in your own words. The tutor follows up on your reasoning, repairs the missing step and comes back to it later.
 
-1. The goal is made concrete ("understand entropy" → "predict the sign of ΔS for common processes and say why").
-2. The brain and learner model are checked first: what you've shown before isn't re-tested, and knowledge from *other* courses counts.
-3. A few questions, one at a time, chosen so different mental models give different answers. It asks for your reasoning, not definitions.
-4. Binary search for your edge: a strong answer jumps ahead, a miss narrows back.
-5. You get a card: ✅ solid / 🟡 partial / ⭕ gap per strand, your floor, your edge, and where teaching starts. Those results go into your learner model.
+For a university course, select the subject and add the syllabus, slides and assignments. Choose **Syllabus → Build syllabus** or ask in chat. The tutor uses the lecturer’s sequence and required outcomes when available and labels guesses as provisional. For a personal project, describe what you want to do and how much time you have. A chat without a subject can still have an outline in the conversation.
 
-**Every chat starts this way, with or without a mode.** Name a topic or ask for an explanation and you get the check and then a plan. Quick questions, small talk and given work (homework, a text to fix, slides) are simply answered. If the tutor starts teaching in plain text without a plan, the app sends it back to make one.
+**Syllabus** lists units. Select one to see its goal, prerequisites and saved progress. You can start anywhere. **Plan** shows the steps for this lesson. Open it when useful, select a step to change direction, or continue an unfinished lesson next time. You can start studying straight away.
 
-It opens with a **start card**: a short intro to the topic, what you could focus on, and how to begin (quick check, or overview first). Each question has a short explanation above it, and once you answer, the card shows whether you were right, the right answer and why. The assessment lists what you got right and wrong. The app enforces this: a question without its explanation is refused.
-
-The rules live in `uniharness/prompts/probe.md`; edit them to change how it measures.
-
-## The course map
-
-A whole subject (a language, a university course, a skill) is more than one lesson. After the opening questions the tutor draws its **course map**: every unit the subject needs, in the order they build on each other. Open it with 🧭 *map* under the subject in the sidebar, or 🧭 *Course map* in the memory map.
-
-- **Units, then steps.** Each unit has its own goal and its own lesson map (below). *Continue* opens it where you stopped, however many sittings it takes.
-- **Nothing is locked.** Pick any unit; the tutor says so if it builds on one you haven't finished.
-- **Nothing is skipped.** The opening questions decide where you start and how fast. A unit you seem to know gets a quick pass, and is still checked.
-- **Every unit ends with a unit check**, and a card shows how well you hold each step. What isn't mastered comes back in reviews. The check also asks one thing from an earlier unit.
-- **Sessions open with reviews.** When something from earlier units is due, the tutor offers 2-4 short questions first, at least one without options. Say so if you'd rather go straight on. A miss takes that unit from *mastered* back to *learned*; showing it again brings it back.
-- **Later units remember earlier ones.** Finishing a unit saves a short summary, which later lessons get instead of the old chat. Units you've started are in the memory map too.
+Use **Tools** for the calculator, circuit lab, flashcards, side conversations, memory and timer. The optional diagnostic assessment remains available for custom modes.
 
 **How well you know a step** comes from the kinds of answers you gave, not from how many:
 
 | Level | What you showed |
 |---|---|
 | introduced | it was taught, no right answer yet |
-| recognises it | you picked the right option |
-| recalls it | you brought it back in an empty box |
+| recognises it | you selected the right option or reached the answer with help |
+| recalls it | you recalled it independently |
 | explains it | you put it in your own words |
 | mastered | all of these, and you used it: solved a hard problem (engineering, science, maths), said it yourself (a language), or handled a new case (anything else) |
 
-The tutor tells you the level and what it would do next; **you decide when to move on**. Choose what proves mastery for a subject at the bottom of its course map. Picking right options alone never makes a concept "solid", and a wrong answer later takes "mastered" back.
-
-The rules live in `levels.py` and `coursemap.py`, and the teaching loop in `tools/groups.py` ("The plan").
-
-## The plan map
-
-After the probe, the tutor plans (it's told to think hard here) and draws the plan as a **dependency map** in a panel beside the chat (🗺 in the top bar):
-
-- **Nodes are landmarks**, not lesson steps: ◆ foundations (taken as given) at the bottom, the stations in between, ★ your goal on top. An arrow means "needed before". Only what's on the path to your goal is on the map, and what you already know is shown dashed and skipped.
-- **You approve it first.** The tutor explains the approach in a few sentences and waits: *✓ Looks good* or *✎ Change something*.
-- **It moves with you.** Every question is tagged with its node, so 📍 *you are here* moves as you go. Covered nodes fill in, answer dots show how each one went (green / amber / red), and a small dot shows your mastery of that node's concept. A step counts as covered after a right answer, and its level is written on it.
-- **It changes when it was wrong.** If teaching shows a missing foundation or something you already know, the tutor redraws the map (progress is kept, and the reason is shown under the map). "A map that can't change is a wrong map."
-- **Click a node** to see what it builds on, then *▶ Work on this next*, *✓ I already know this* (it checks you quickly first), or *❓ Why is this on the path?*
-- **It carries over.** An unfinished plan is offered at your next session in that course (*↻ Continue…*).
-
-The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the model is in `plan.py`.
+The syllabus lets you choose how to demonstrate mastery. You decide when to move on.
 
 ## Interactive learning (beyond chat)
 
-- **Question cards.** Every question gets an answer box: if the tutor asks one in plain text, the app adds the box. Checks, predictions and probe questions come as cards: multiple choice, free text, or a number (with tolerance). Each card has a box for your reasoning, which can be messy, and a confidence rating from 1 to 5. The correct answer stays hidden from the page; the server grades the card and tells the tutor. A confident wrong answer is treated as a misconception to fix.
+- **Question cards.** Answer ordinary questions directly in chat. Ask for a quiz if you want cards with choices or automatic marking.
 - **Coding questions.** You get a small editor (Tab indents). **▶ Run tests** runs hidden tests against your code in a sandboxed subprocess. Then you submit. The tests are checked against a reference solution before you ever see the question.
 - **🧮 Solve panel (math, physics, circuits).** Instead of typing just a final number, you work the problem out line by line in a **visual equation editor** (MathLive; no LaTeX needed). Type `/` for a fraction, `^` for a power, `sqrt`, `pi`, `omega`…, or use the ⌨ math keyboard. Enter starts a new line. Every line is checked as you type:
   - ✓ follows from your earlier lines (rearrangements, substitutions)
@@ -197,7 +164,7 @@ The planning rules live in `uniharness/prompts/base.md` ("The plan"), and the mo
 - **Flashcards.** Use `/flashcards`, or the tutor adds cards while you learn. 🃏 reviews the cards that are due, with spaced repetition (SM-2: Again/Hard/Good/Easy, keys 1–4). Grades also feed the mastery model.
 - **Practice from memory.** In 🧠, open any fact, concept or mistake, then click **＋ Practice set**. **🏋️ Practise N selected →** starts a practice session on exactly those.
 
-Guard rails: during the opening probe, the tutor can only ask questions. It can't plan, teach or write to memory until it has finished assessing you. It can't finish with fewer than two questions, and it can't ask its first teaching question until the map is drawn. The app refuses these itself, whichever agent runs the tutor. Until you confirm the plan, it can't start teaching from it. Extracted memory runs through an **identity auditor**, which checks that "the same fact" really is the same fact before merging.
+An explicit diagnostic assessment in the web app requires two questions. Ordinary lessons can start directly. Extracted memory runs through an **identity auditor**, which checks that "the same fact" really is the same fact before merging.
 
 ## 🎧 Talk: a tutor you can speak with
 
@@ -285,13 +252,13 @@ What the new agent gets: every message, each tool call with the start of its res
 
 ### Tools load when needed
 
-Every message carries a small core of tools (question cards, Python, memory, materials, modes). The rest come in groups (plan map, practice panels, circuits, optics, slides, homework/exams, web), each with its own instructions. A group loads when the mode needs it, when your message is clearly about it ("RC circuit", "עדשה"), when your subject or the current plan step is about it (optics and circuits), or when the tutor asks for it (`more_tools`). Once loaded, a group stays for the rest of the session. In a fresh session this roughly halves the fixed per-message overhead (tool descriptions plus system prompt, measured in characters).
+Every message carries a small core of tools (question cards, Python, memory, materials, modes). The rest come in groups (syllabus and lesson plan, practice panels, circuits, optics, slides, homework/exams, web), each with its own instructions. A group loads when the mode needs it, when your message is clearly about it ("RC circuit", "עדשה"), when your subject or the current plan step is about it (optics and circuits), or when the tutor asks for it (`more_tools`). Once loaded, a group stays for the rest of the session. In a fresh session this roughly halves the fixed per-message overhead (tool descriptions plus system prompt, measured in characters).
 
 ## Model, effort and context
 
 **Long chats stay light.** An agent rereads the whole chat with every message, PDFs and pictures included. Once a chat's context passes 60k tokens (`UNIHARNESS_COMPACT_TOKENS`), its older part is left to the brain: from the next message every agent gets what the brain holds of this chat (the facts taught, your answers, what you asked for in your own words) plus your last five or more messages with their replies, word for word. No model writes a summary; anything the brain hasn't read yet is read into it first. You still see the whole chat, and the tutor can look things up in it and in the brain. What changes from message to message (the time, relevant memory, your progress, the plan) travels beside your newest message, and Claude Code is only told what's new, so the rest can be reused from the cache.
 
-**The next move is worked out in code** (`coach.py`): repair a miss before moving on, check weak ground before building on it, go on when a step has landed, bring back what's due. The tutor sees it as a suggestion; what you ask for comes first.
+**Pacing.** A clear explanation can finish a step. The tutor can recognize your own explanation, correction or application during ordinary chat. It records what you showed and uses it in later lessons. A response with hints counts as assisted. Ask for extra practice when you want it.
 
 - In the 🤖 menu, **Model & effort** sets these for this conversation only. Use a faster model or lower effort for quick questions, and raise it for proofs and debugging. Claude Code and the Anthropic API support Low to Max; Codex Low to XHigh; OpenAI-style endpoints Low to High; Gemini CLI has no effort setting. For **Codex** the model list is the one your ChatGPT plan offers, read from Codex's own cache (`~/.codex/models_cache.json`, refreshed whenever Codex runs); *Default* shows the model in `~/.codex/config.toml`, and the context meter uses that model's real window. The default effort for new conversations is in *Default agent & settings…*.
 - If a model refuses an effort level, the reply uses the model's default, you're told once, and that level isn't sent again for that model.
@@ -375,9 +342,13 @@ description: Derive a formula with me doing each step.
 Instructions for the agent, in plain language…
 ```
 
-Add `probe: true` to the header to make the mode start with the probe phase. `probe: once` is for a mode that shapes how a lesson is taught: it starts with the check too, but joins a lesson that already has a map. `task: true` is for given work such as homework or slides: no check. A file with the same `name` as a built-in mode **replaces** it, so you can make `/grill` harsher or `/teach` slower without touching code. See `examples/skills/derive-it.md`. The built-in modes in `uniharness/skills/` are good templates.
+Add `probe: true` to the header to make the mode start with the probe phase. `probe: once` is for a mode that shapes how a lesson is taught: it starts with the check too, but joins a lesson that already has a plan. `task: true` is for given work such as homework or slides: no check. A file with the same `name` as a built-in mode **replaces** it, so you can make `/grill` harsher or `/teach` slower without touching code. See `examples/skills/derive-it.md`. The built-in modes in `uniharness/skills/` are good templates.
 
 ## How you like to learn
+
+Start with your material. The tutor adapts as you talk. At lesson wrap-up it can save up to two teaching suggestions based on your actual words. In **Memory → How I learn**, check the quote behind a suggestion, confirm it, choose the alternative or remove it. Removing a suggestion clears the saved preference. New feedback can bring it back.
+
+Observations start tentative. Matching evidence in another session makes them stronger. They apply to the current subject unless you explicitly request a preference across subjects. Automatic suggestions expire after 90 days without fresh evidence. Confirmed choices stay until edited or removed. Your current request takes priority. The app stores this history in `data/learner.json` separately from your concept scores. The tutor receives only the selected teaching suggestions and their confidence through this feature.
 
 Click **⚙ How I like to learn** for a short form, or edit every setting in `data/profile.yaml`. Everything there goes into the agent's instructions on every message:
 
@@ -480,7 +451,7 @@ The tutor builds each turn's context from the active study mode, learner profile
 | `tools/python_exec.py` | Sandboxed-ish Python runner; plots go to both you and the model |
 | `tools/materials.py` | Subjects, their files, text extraction, reading pages |
 | `docindex.py` | Search index: words (BM25) + meaning (local embeddings), picture pages described in words |
-| `plan.py`, `tools/plan_tools.py` | The plan map: validation (one goal, no cycles, nothing off-path), statuses, carry-over |
+| `plan.py`, `tools/plan_tools.py` | Lesson plan validation (one goal, no cycles, nothing off-path), statuses, carry-over |
 | `memory.py` | One graph of all memory: typed nodes/edges from every store, graph-RAG retrieval, export for the UI |
 | `brain.py` | Knowledge graph: storage, dedupe/merge, graph-RAG retrieval, LLM extraction, imports |
 | `tools/brain_tools.py` | `brain_search`, `brain_add`, `brain_node`, `brain_import`, `begin_probe`, `probe_done` |

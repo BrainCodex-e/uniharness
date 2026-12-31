@@ -161,3 +161,72 @@ def test_a_title_the_learner_gave_is_kept_at_wrap_up(cfg):
     lib.rename_session(a.session.id, "My RC notes")
     a.wrap_up()
     assert a.session.title == "My RC notes"
+
+
+def test_learning_preferences_follow_the_subject_and_the_learner(cfg):
+    from fastapi.testclient import TestClient
+    from uniharness.server import create_app
+    from uniharness.profile import preferences
+
+    class Observer(StubBrainLLM):
+        def structured(self, system, prompt, schema):
+            result = super().structured(system, prompt, schema)
+            if "preferences" in schema["properties"]:
+                result["preferences"] = [
+                    {"style": "examples", "basis": "observed", "quote": "The array example helped"},
+                    {"style": "short", "basis": "general", "quote": "invented feedback"}]
+            return result
+
+    def study():
+        a = Agent(cfg, FakeLLM([[{"type": "text", "text": "The filter shifts the array. " * 15}]]), brain_llm=Observer())
+        chat(a, "/course Signals")
+        chat(a, "The array example helped me see the shift")
+        a.wrap_up()
+        return a
+
+    fresh = Agent(cfg, FakeLLM([]))
+    assert not preferences(fresh.learner)
+    a = study()
+    assert preferences(a.learner)[0]["confidence"] == "Tentative"
+    assert "Start with a concrete example" not in fresh.system_prompt()[1]["text"]
+    b = study()
+    system = b.system_prompt()[1]["text"]
+    assert "Repeated: Start with a concrete example" in system and "The array example helped" not in system
+    client = TestClient(create_app(cfg, lambda: FakeLLM([])))
+    row, = client.get("/api/teaching").json()
+    assert len(row["history"]) == 2
+    def change(style):
+        return client.post("/api/teaching", data={"key": row["id"], "style": style}).status_code
+    assert change("arbitrary") == 400
+    assert change("theory") == 200
+    assert "Confirmed: Start with the general rule" in study().system_prompt()[1]["text"]
+    assert change("forget") == 200 and not preferences(a.learner)
+
+
+def test_explicit_finish_and_preference_expiry(cfg):
+    from uniharness.profile import observe, preferences
+    signal = {"style": "detail", "basis": "general", "quote": "Always show intermediate steps"}
+    tool = {"type": "tool_use", "name": "end_session", "input": {"summary": "Done", "preferences": [signal]}}
+    a = Agent(cfg, FakeLLM([[tool], [{"type": "text", "text": "Done."}]]))
+    chat(a, "Always show intermediate steps in every course. Bye.")
+    assert "Requested: Expand intermediate steps" in a.system_prompt()[1]["text"]
+    observe(a.learner, a.session, [signal], len(a.session.messages))
+    row, = preferences(a.learner)
+    assert len(row["history"]) == 1 and row["scope"] == "*"
+    a.learner.data["teaching"][row["id"]]["history"][0]["date"] = "2000-01-01"
+    assert not preferences(a.learner)
+
+
+def test_expired_request_does_not_block_new_evidence(cfg):
+    from uniharness.profile import observe, preferences
+    a = Agent(cfg, FakeLLM([]))
+    a.session.messages = [{"role": "user", "content": "Keep it brief"}, {"role": "user", "content": "Expanding the steps helped"}]
+    observe(a.learner, a.session, [{"style": "short", "basis": "requested", "quote": "Keep it brief"}], 1)
+    signal = {"style": "detail", "basis": "observed", "quote": "Expanding the steps helped"}
+    observe(a.learner, a.session, [signal], 2)
+    row, = preferences(a.learner)
+    assert row["style"] == "short"
+    a.learner.data["teaching"][row["id"]]["history"][0]["date"] = "2000-01-01"
+    observe(a.learner, a.session, [signal], 2)
+    row, = preferences(a.learner)
+    assert row["style"] == "detail" and row["confidence"] == "Tentative"

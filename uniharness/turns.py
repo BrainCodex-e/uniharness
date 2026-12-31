@@ -404,7 +404,13 @@ def claude_handover(session, content: list[dict]) -> tuple[str | None, list[dict
     from .older import upto
 
     if session.sdk_session_id and session.sdk_synced == n_before and session.sdk_from == upto(session):  # (more of it is left to the brain now: start again)
-        return session.sdk_session_id, content
+        # Rebuild only older SDK conversations that still contain the retired quiz checklist.
+        if session.sent.get("clean_plan_history") or not any(
+            history_result(b) != b.get("content")
+            for m in session.messages if m["role"] == "user" and isinstance(m["content"], list)
+            for b in m["content"] if b.get("type") == "tool_result"
+        ):
+            return session.sdk_session_id, content
     hist = render_history(session) if n_before > 0 else ""
     if not hist:
         return None, content
@@ -418,8 +424,16 @@ HISTORY_HEAD = 0.2  # when trimming, this share of the budget keeps the start (t
 RESULT_CHARS = 400  # how much of each tool result an agent taking over sees
 
 
+def history_result(block: dict):
+    """Keep progress from older plans without replaying their retired quiz instructions."""
+    content = block.get("content")
+    if isinstance(content, str) and content.startswith("At ") and " covered). Level on this step: " in content:
+        return content.partition(" Level on this step: ")[0]
+    return content
+
+
 def _result_text(block: dict, limit: int) -> str:
-    c = block.get("content")
+    c = history_result(block)
     if isinstance(c, list):
         c = " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text")
     c = " ".join(str(c or "").split())

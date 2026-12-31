@@ -51,13 +51,7 @@ def under_way(session) -> bool:
 def opening_text(names: list[str]) -> str:
     if not names:
         return ""
-    if len(names) == 1:
-        return (f"“{names[0]}” is due for review. If their message leaves room for it, open with one quick question on it (role review), in a blank box, "
-                "and record it with record_learning.")
-    listed = ", ".join(f"“{n}”" for n in names)
-    return (f"Due for review: {listed}. If their message leaves room for it, open with 2-{len(names)} of them before anything new, in this order, one short question "
-            "per turn (role review), at least one in a blank box (proof recall or explain). Record each with record_learning. If they've just answered one, "
-            "record that first. If they'd rather go straight on, do.")
+    return f"“{names[0]}” is due for review. Weave it into a relevant example if useful. Skip a separate warm-up."
 
 
 def from_before(course: dict, learner) -> tuple[str, str] | None:
@@ -77,4 +71,5 @@ def from_before(course: dict, learner) -> tuple[str, str] | None:
 def check_text(course: dict, learner) -> str:
     """How to run the unit check, naming the question from before."""
     old = from_before(course, learner)
-    return "mixed questions over all of it" + (f", and one on “{old[0]}” from the earlier unit “{old[1]}” (record_learning)" if old else "") + ", then unit_check_done"
+    return "Use unit_check_done with existing evidence. No extra quiz." + (
+        f" If they request more practice, consider “{old[0]}” from the earlier unit “{old[1]}”." if old else "")

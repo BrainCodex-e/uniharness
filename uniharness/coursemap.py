@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import time
 
-from .levels import after
+from .levels import UNAIDED, after
 from .plan import SLUG, PlanError, in_order
 from .plan import progress as plan_progress
 
@@ -130,7 +130,7 @@ def reviewed(cmap: dict | None, concept: str, outcome: str, proof: str | None, k
             u["levels"] = {k: v or "introduced" for k, v in plan_progress(plan, u.get("kind"))["levels"].items()}
         elif outcome == "wrong":  # on the unit's list, but no step of its plan carries it
             slipped.add(concept)
-        elif proof and proof != "choice":
+        elif proof in UNAIDED:
             slipped.discard(concept)
         u["slipped"] = sorted(slipped)
         if u.get("levels") and not slipped and all(x == "mastered" for x in u["levels"].values()):

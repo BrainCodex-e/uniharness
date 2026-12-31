@@ -138,7 +138,7 @@ def test_tool_loop_practice_flow(cfg):
     a = Agent(cfg, llm)
     evs = run(a, "quiz me with a problem")
     starts = [e for e in evs if e["type"] == "tool_start"]
-    assert [s["name"] for s in starts] == ["run_python", "commit_answer", "ask_question"]  # the problem was posed in plain text, so the app adds an answer box
+    assert [s["name"] for s in starts] == ["run_python", "commit_answer"]
     assert starts[1]["secret"] and starts[1]["input"] is None  # answer hidden from the UI
     # second model call saw the tool results
     tr = llm.calls[1]["messages"][-1]["content"]
@@ -234,7 +234,19 @@ def test_teach_and_grill_mode(cfg):
 
     sk = load_skills(cfg.builtin_skills_dir, cfg.user_skills_dir)
     s = sk["teach-and-grill"]
-    assert s.command == "drill" and s.probe == "once"  # the check and a map come first, then Learn or Prep
-    assert "Learn it" in s.body and "Prep it" in s.body and "commit_answer" in s.body
+    assert s.command == "drill" and not s.probe
+    assert "reasoning" in s.body and "Revisit" in s.body and "begin_probe" not in s.body
     assert find_by_command(sk, "/drill") is s
     assert {"plan", "practice"} <= G.for_skill("teach-and-grill")
+
+
+def test_drill_guides_ordinary_study_once_and_respects_other_tasks(cfg):
+    a = Agent(cfg, FakeLLM([]))
+    drill = find_by_command(a.skills(), "/drill")
+    assert drill and drill.source == "builtin"
+    for modes in ([], ["teach-me"], ["teach-and-grill"], ["teach-me", "teach-and-grill"]):
+        a.choose_skills(modes)
+        prompt = "\n".join(part["text"] for part in a.system_prompt())
+        assert prompt.count(drill.body) == 1
+    a.choose_skills(["mock-exam"])
+    assert drill.body not in str(a.system_prompt())
