@@ -275,6 +275,29 @@ def test_brain_search_stays_in_the_subject_unless_asked(apart):
     assert "EEG" in t_search({"query": "distribution of independent channels", "scope": "all"}, ctx).content
 
 
+def test_a_pair_waiting_on_same_idea_joins_the_two_languages(apart):
+    """A Hebrew lesson and an English one leave two copies of one idea. Until the learner decides, the walk crosses."""
+    a, _ = apart
+    a.materials.create("Optics")
+    a.brain.merge({"propositions": [
+        P("h1", "בזווית קריטית האור נשבר במקביל לגבול.", ["זווית קריטית"]),
+        P("en1", "Snell's law n1 sin θ1 = n2 sin θ2 gives the critical angle: sin θc = n2/n1.", ["critical angle"])]}, "optics", None)
+    a.brain.save()
+    q = "מה קורה בזווית קריטית?"
+    assert "Snell's law" not in a.memory.context_for(q, "optics")      # two islands: nothing links them
+    assert a.learner.book.ask("זווית קריטית", "critical angle", "the same angle, in Hebrew and English")
+    assert "Snell's law" in a.memory.context_for(q, "optics")          # the waiting pair is a way across
+    m = a.memory.ensure()
+    assert m.home["concept:critical-angle"] == {"optics"} and "optics" not in m.bridges
+
+
+def test_a_waiting_pair_never_opens_another_subject(apart):
+    a, _ = apart
+    a.learner.book.ask("EEG signals", "sum of random variables", "a wrong guess")
+    ctx = a.memory.context_for("what's the distribution of X+Y for independent X and Y?", "probability")
+    assert "EEG" not in ctx and "brain-activity" not in a.memory.ensure().bridges.get("probability", set())
+
+
 def test_concept_evidence_is_local_to_detail(world, cfg):
     from fastapi.testclient import TestClient
     from uniharness.server import create_app

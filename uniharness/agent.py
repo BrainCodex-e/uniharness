@@ -682,7 +682,7 @@ class Agent:
         for m in reversed(self.session.messages):
             if m["role"] == "user" and isinstance(m["content"], list):
                 t = " ".join(b.get("text", "") for b in m["content"] if b.get("type") == "text")
-                if t.strip():
+                if t.strip() and not t.startswith("[tutor-only]"):
                     return t[:2000]
         return ""
 
