@@ -273,3 +273,26 @@ def test_brain_search_stays_in_the_subject_unless_asked(apart):
     ctx = ToolContext(a.cfg, a.session, a.learner, a.materials, a.skills(), llm=a.llm, brain=a.brain)
     assert "EEG" not in t_search({"query": "distribution of independent channels"}, ctx).content
     assert "EEG" in t_search({"query": "distribution of independent channels", "scope": "all"}, ctx).content
+
+
+def test_concept_evidence_is_local_to_detail(world, cfg):
+    from fastapi.testclient import TestClient
+    from uniharness.server import create_app
+
+    a, old = world
+    old.messages = [{"role": "user", "content": [{"type": "text", "text": "I shift and sum"},
+                                                {"type": "text", "text": "[tutor-only] hidden"}]}]
+    old.save(cfg.sessions_dir)
+    a.learner.record(old.course, "convolution", "correct", "plan node n: Explained the sum",
+                     session=old.id, answer=0, proof="explain")
+    c = TestClient(create_app(cfg, lambda: FakeLLM([])))
+    url = "/api/memory/node/concept:convolution"
+    state = c.get(url).json()["per_course"][old.course]
+    latest, earlier = state["evidence"]
+    assert latest["reply"] == "I shift and sum" and latest["session"] == old.id and latest["index"] == 0
+    assert latest["proof"] == "explain" and latest["note"] == "Explained the sum"
+    assert earlier["proof"] is None and "reply" not in earlier
+    assert "I shift and sum" not in c.get("/api/memory").text
+    old.exam = {"finished": False}
+    old.save(cfg.sessions_dir)
+    assert not c.get(url).json()["per_course"][old.course]["evidence"]

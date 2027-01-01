@@ -1,4 +1,4 @@
-"""The lesson plan (plan_init · plan_focus · plan_mark · plan_confirm · plan_continue) and the course map above it
+"""The lesson plan (plan_init · plan_focus · plan_mark · plan_confirm · plan_continue) and the syllabus above it
 (course_map_init · unit_start · unit_check_done)."""
 
 from __future__ import annotations
@@ -7,7 +7,7 @@ import copy
 
 from .. import coursemap as CM
 from ..concepts import note_new
-from ..levels import COURSE_KINDS, missing, shown_by
+from ..levels import COURSE_KINDS, UNAIDED, shown_by
 from .. import reviews as R
 from ..plan import KINDS, OUTCOMES, QTYPES, PlanError, build_plan, describe, focus, node, progress
 from . import Tool, ToolContext, ToolResult, obj
@@ -36,11 +36,6 @@ def _open(ctx: ToolContext, plan: dict) -> None:
     (s.assessment or {}).pop("map_due", None)
 
 
-def _reviews_first(ctx: ToolContext) -> str:
-    text = R.opening_text(R.opening(ctx.session, ctx.learner))
-    return text + " Then " if text else "Start with "
-
-
 def t_init(args, ctx: ToolContext) -> ToolResult:
     s = ctx.session
     old = None if (s.assessment or {}).get("map_due") else s.plan  # a new topic gets its own map, to approve again
@@ -62,14 +57,10 @@ def t_init(args, ctx: ToolContext) -> ToolResult:
             ctx.brain.link_concepts(concept_of[a], concept_of[b], s.course)
     ctx.brain.save()
     if s.phase == "probe":
-        s.phase = "teach"  # drawing the map means measuring is done
+        s.phase = "teach"  # drawing the plan means measuring is done
     _sync_course(ctx)
     p = progress(plan)
-    if not plan["confirmed"]:
-        nxt = ("The learner now sees the map beside the chat. In your message: explain the approach in a few sentences "
-               "(don't redraw or list the map), then ask them to confirm or change it, and STOP: don't teach until they confirm.")
-    else:
-        nxt = "Map updated (learner already approved the plan; no need to re-confirm). Carry on teaching."
+    nxt = "The plan is ready. Summarize it in one sentence and start immediately unless they only asked for planning."
     return ToolResult(
         f"Plan v{plan['version']} saved: {p['total']} nodes, goal '{plan['goal_id']}'. {nxt}{note}",
         summary=("plan drawn" if first else f"plan redrawn (v{plan['version']})"),
@@ -83,25 +74,23 @@ def t_focus(args, ctx: ToolContext) -> ToolResult:
         return ToolResult("No plan yet.", is_error=True)
     kind = ctx.materials.kind(s.course)
     try:
-        proof = shown_by(s, args.get("proof")) if args.get("outcome") else None
-        n = focus(s.plan, args["node"], args.get("type", "check"), args.get("outcome"), proof, kind)
+        qtype = args.get("type", "check")
+        claimed = args.get("proof") or (qtype if qtype in UNAIDED else None)
+        proof = shown_by(s, claimed) if args.get("outcome") else None
+        n = focus(s.plan, args["node"], qtype, args.get("outcome"), proof, kind)
     except ValueError as e:
         return ToolResult(str(e), is_error=True, summary="unknown node")
-    # Answers on a node with a concept also update the learner model.
-    if args.get("outcome") and n["concept"] and s.course:
-        ctx.learner.record(s.course, n["concept"], args["outcome"], f"plan node {n['id']}: {args.get('evidence', '')}", session=s.id, proof=proof,
+    if args.get("outcome") and s.course:
+        ctx.learner.record(s.course, n["concept"] or n["title"], args["outcome"], args.get("evidence", ""), session=s.id, proof=proof,
                            answer=answer_no(s))
     _sync_course(ctx)
-    done = " The goal is reached: congratulate briefly, have them state it in their own words, then offer practice or wrap-up." if s.plan.get("completed") else ""
     p = progress(s.plan, kind)
-    lvl = ""
-    if args.get("outcome"):
-        got = p["levels"].get(n["id"])
-        left = missing(s.plan["visits"][n["id"]].get("proofs"), kind)
-        lvl = f" Level on this step: {got}." + (f" Not shown yet: {', '.join(left)}. Recommend, with that reason; whether to move on is their call." if left else "")
-        if s.plan.get("unit") and p["done"] == p["total"]:
-            lvl += " Every step of this unit is covered: offer the unit check when they're ready (" + R.check_text(ctx.learner.course(s.course), ctx.learner) + ")."
-    return ToolResult(f"At {n['id']} ({p['done']}/{p['total']} covered).{lvl}{done}", summary=f"→ {n['title']}", state_changed=True)
+    done = ""
+    if s.plan.get("completed"):
+        done = " Goal reached. Wrap up briefly."
+    elif args.get("outcome") == "correct" and s.plan.get("unit") and p["done"] == p["total"]:
+        done = " Unit covered. " + R.check_text(ctx.learner.course(s.course), ctx.learner)
+    return ToolResult(f"At {n['id']} ({p['done']}/{p['total']} covered).{done}", summary=f"→ {n['title']}", state_changed=True)
 
 
 def t_mark(args, ctx: ToolContext) -> ToolResult:
@@ -135,17 +124,17 @@ def t_continue(args, ctx: ToolContext) -> ToolResult:
     p = progress(s.plan)
     return ToolResult(
         f"Continuing plan '{s.plan['goal']}' ({p['done']}/{p['total']} covered, last at {s.plan.get('current') or 'the start'}). "
-        + _reviews_first(ctx) + "a quick review question on where you stopped (plan_focus type review), then go on.\n\n" + describe(s.plan, ctx.materials.kind(s.course)),
+        "Resume where you stopped.\n\n" + describe(s.plan, ctx.materials.kind(s.course)),
         summary="plan continued",
         state_changed=True,
     )
 
 
-# --------------------------------------------------------------------------- the course map
+# --------------------------------------------------------------------------- the syllabus
 def t_map(args, ctx: ToolContext) -> ToolResult:
     s = ctx.session
     if not s.course or s.course == "general":
-        return ToolResult("Not saved: a course map belongs to a subject, and this chat has none. "
+        return ToolResult("Not saved: a syllabus belongs to a subject, and this chat has none. "
                           + ("Only the learner can move it to one: say so in one line, and teach this lesson with a plan (plan_init) meanwhile."
                              if ctx.cfg.course_locked() else "Create it first (create_course), or teach this one lesson with a plan (plan_init)."), is_error=True)
     kind = args.get("kind")
@@ -156,7 +145,7 @@ def t_map(args, ctx: ToolContext) -> ToolResult:
     try:
         cmap = CM.build_map(args.get("goal", ""), args.get("units") or [], old, args.get("reason", ""))
     except PlanError as e:
-        return ToolResult(f"Course map rejected: {e}. Fix and call course_map_init again.", is_error=True, summary="course map invalid")
+        return ToolResult(f"Syllabus rejected: {e}. Fix and call course_map_init again.", is_error=True, summary="syllabus invalid")
     here = args.get("current_plan_unit")
     if here and not CM.unit(cmap, here):
         return ToolResult(f"current_plan_unit '{here}' isn't one of the units.", is_error=True)
@@ -171,17 +160,14 @@ def t_map(args, ctx: ToolContext) -> ToolResult:
     ctx.learner.save()
     nxt = CM.next_units(cmap)
     return ToolResult(
-        f"Course map v{cmap['version']} saved: {len(cmap['units'])} units, kind {ctx.materials.kind(s.course) or 'not set'}. The learner can open it (🧭 Course map). "
-        + ("Tell them in a few sentences what it covers and which unit you'd start with and why "
-           f"({nxt[0]['title'] if nxt else 'none left'}), and ask if that's right. Don't list the units. When they agree, unit_start." if not old
-           else "Say in one line what changed.") + note,
-        summary="course map drawn" if not old else f"course map redrawn (v{cmap['version']})", state_changed=True)
+        f"Syllabus saved ({len(cmap['units'])} units). Give a short outline and recommend {nxt[0]['title'] if nxt else 'review'}. "
+        "If studying now, use unit_start and begin." + note, summary="syllabus saved", state_changed=True)
 
 
 def t_unit(args, ctx: ToolContext) -> ToolResult:
     s, cmap = ctx.session, _map(ctx)
     if not cmap:
-        return ToolResult("This subject has no course map yet: draw it with course_map_init.", is_error=True)
+        return ToolResult("This subject has no syllabus yet: draw it with course_map_init.", is_error=True)
     try:
         u = CM.start(cmap, args["unit"])
     except PlanError as e:
@@ -193,13 +179,13 @@ def t_unit(args, ctx: ToolContext) -> ToolResult:
         _open(ctx, u["plan"])
         p = progress(s.plan)
         return ToolResult(f"Unit '{u['title']}' continues ({p['done']}/{p['total']} covered, last at {s.plan.get('current') or 'the start'}).{warn} "
-                          + _reviews_first(ctx) + "a quick review question on where you stopped.\n\n" + describe(s.plan, ctx.materials.kind(s.course)), summary=f"unit: {u['title']}", state_changed=True)
+                          "Resume where you stopped.\n\n" + describe(s.plan, ctx.materials.kind(s.course)), summary=f"unit: {u['title']}", state_changed=True)
     # The course is measured already, so a unit needs no opening check of its own: its map comes next.
     was = s.assessment if s.assessment and not s.assessment.get("unit") else {}
     s.assessment = {**was, "goal": u["goal"], "unit": u["id"], "map_due": True}
     s.plan, s.phase = None, "teach"
-    how = ("They seem to know this one: plan a short recap of each step, then the unit check. It's still gone over and checked." if u["quick"]
-           else "Plan it in full, usually 6-12 steps; it takes as long as understanding takes.")
+    how = ("Build on what they already know and skip familiar steps." if u["quick"]
+           else "Plan a few milestones and start immediately.")
     again = " They finished it before: aim at the steps that weren't mastered." if u.get("learned_at") else ""
     return ToolResult(f"Unit '{u['title']}' is current. Goal: {u['goal']}. Concepts: {', '.join(u['concepts']) or 'none listed'}. {how}{again}{warn} "
                       "Now draw its lesson plan with plan_init.", summary=f"unit: {u['title']}", state_changed=True)
@@ -228,7 +214,7 @@ def t_unit_done(args, ctx: ToolContext) -> ToolResult:
     if back:
         card += ["", "**Back in reviews tomorrow:** " + ", ".join(dict.fromkeys(n["concept"] for n in back))]
     nxt = CM.next_units(cmap)[:3] if cmap else []
-    tell = " Next on the course map: " + "; ".join(f"{x['id']} ({x['title']})" for x in nxt) + ". Recommend one and let them choose (unit_start)." if nxt else ""
+    tell = " Next on the syllabus: " + "; ".join(f"{x['id']} ({x['title']})" for x in nxt) + ". Recommend one and let them choose (unit_start)." if nxt else ""
     done = "mastered" if u and u.get("mastered_at") else "learned"
     return ToolResult(f"Recorded: '{title}' is {done}; {p['mastered']} of {len(levels)} steps mastered. The learner sees each step's level on a card, so don't repeat it: "
                       f"say in a sentence or two what's strong and what one more practice would fix.{tell}", summary=f"{title}: {done}", card="\n".join(card), state_changed=True)
@@ -238,7 +224,7 @@ NODE = {
     "type": "object",
     "properties": {
         "id": {"type": "string", "description": "permanent slug: lowercase a-z 0-9 - _ (e.g. pdf-of-sum)"},
-        "title": {"type": "string", "description": "short label shown on the map"},
+        "title": {"type": "string", "description": "short label shown on the plan"},
         "kind": {"type": "string", "enum": list(KINDS), "description": "foundation = taken as given; goal = the one sink"},
         "concept": {"type": "string", "description": "learner-model concept name this node exercises (links mastery colours)"},
         "held": {"type": "boolean", "description": "learner already holds this (from the probe): shown as known, not taught"},
@@ -250,11 +236,7 @@ NODE = {
 TOOLS = [
     Tool(
         "plan_init",
-        "Draw (or redraw) the learning plan as a dependency MAP the learner sees live beside the chat. Nodes are structural "
-        "landmarks: foundations (unconditional truths, taken as given) at the bottom, major stations, and exactly one goal. "
-        "Edges {from, to} mean 'from must be understood before to'. Minimal tree: nothing the learner holds is re-taught "
-        "(mark those held), nothing off the path to the goal. Redraw whenever teaching shows the map was wrong: same ids keep "
-        "their history. The first time, present the approach in prose and ask the learner to confirm before teaching.",
+        "Save a short lesson plan. Connect steps with edges from prerequisite to next step, ending at exactly one goal. Keep ids when revising.",
         obj(
             {
                 "goal": {"type": "string"},
@@ -270,43 +252,39 @@ TOOLS = [
     ),
     Tool(
         "plan_focus",
-        "Tag the map with where the lesson is. Call when you ask a question about a node (type predict before teaching it, "
-        "check after; recall/explain/hard/say/apply for the proofs), and again with the outcome and proof once the learner answers. It returns "
-        "their understanding level on the step, to recommend from. This moves 'you are here' on the map. Stay on "
-        "a node as long as it needs; move on by asking about the next one.",
+        "Track the current step and record evidence from natural answers. Use proof only for what they actually showed. "
+        "Move on when the idea is clear. No required sequence of question types.",
         obj(
             {
                 "node": {"type": "string"},
                 "type": {"type": "string", "enum": list(QTYPES)},
-                "outcome": {"type": "string", "enum": list(OUTCOMES), "description": "only after the learner answered"},
+                "outcome": {"type": "string", "enum": list(OUTCOMES), "description": "only for reasoning or an answer the learner actually supplied"},
                 "proof": PROOF,
                 "evidence": {"type": "string"},
             },
             ["node", "type"],
         ),
         t_focus,
-        label="Moving on the map",
+        label="Moving on the plan",
     ),
     Tool(
         "plan_mark",
         "Mark a node as already held by the learner (they showed it, so skip it) or back to 'to learn'.",
         obj({"node": {"type": "string"}, "held": {"type": "boolean", "default": True}}, ["node"]),
         t_mark,
-        label="Updating the map",
+        label="Updating the plan",
     ),
-    Tool("plan_confirm", "The learner approved the plan: call this, then start teaching.", obj({}), t_confirm, label="Plan approved"),
+    Tool("plan_confirm", "Compatibility for older sessions only. New plans are active immediately.", obj({}), t_confirm, label="Plan approved"),
     Tool(
         "plan_continue",
-        "Continue the unfinished plan of this course: the current unit's, or a lesson off the course map (shown in your context when one exists).",
+        "Continue the unfinished plan of this course: the current unit's, or a lesson off the syllabus (shown in your context when one exists).",
         obj({}),
         t_continue,
         label="Continuing your plan",
     ),
     Tool(
         "course_map_init",
-        "Draw (or redraw) the COURSE MAP: the whole subject as units, each a sub-subject with its own goal that later gets its own lesson plan. Covers "
-        "everything the subject needs, not only their first goal. Size follows the subject: a language 20-40 units, a university course one per topic of its "
-        "syllabus, a small skill 3-5. Redrawing: send every unit again; the same ids keep their history, and give a reason.",
+        "Save the syllabus in teaching order, based on the learner’s goal and course sources. When revising send all units and preserve ids.",
         obj(
             {
                 "goal": {"type": "string", "description": "what they can do at the end of the whole course"},
@@ -326,9 +304,9 @@ TOOLS = [
             ["goal", "units"],
         ),
         t_map,
-        label="Drawing the course map",
+        label="Saving the syllabus",
     ),
-    Tool("unit_start", "Make a unit of the course map the current one: continues its lesson plan, or asks you to draw it (plan_init). The learner may pick any unit.",
+    Tool("unit_start", "Make a unit of the syllabus the current one: continues its lesson plan, or asks you to draw it (plan_init). The learner may pick any unit.",
          obj({"unit": {"type": "string", "description": "unit id"}}, ["unit"]), t_unit, label="Opening a unit"),
     Tool("unit_check_done", "The unit check is over (or the learner wants to finish this plan): records the level each step reached from its tagged answers, brings "
          "what isn't mastered back in reviews, and shows the result. Tag every answer of the check with plan_focus first.",

@@ -75,13 +75,13 @@ def test_a_session_opens_with_earlier_units_mixed(world):
     assert names[-1] == "ordering"  # the unit under way comes last, though it's the weakest
     assert "greetings" in names[:2] and len(names) == 4  # a different unit each time, not all of Sounds first
     move = next_move(s, a.learner, "language")
-    assert "open with 2-4 of them" in move and "blank box" in move and "go straight on" in move
+    assert names[0] in move and names[1] not in move and "Skip a separate warm-up" in move
     # answered ones drop off, right or wrong, and it ends
     s.questions["q1"] = {"id": "q1", "role": "review", "node": None}
     a.learner.record("spanish", names[0], "wrong", session=s.id)
     said(s, "[Answer to q1] x")
     left = R.opening(s, a.learner)
-    assert names[0] not in left and len(left) == 3 and "Due for review" in next_move(s, a.learner, "language")
+    assert names[0] not in left and len(left) == 3 and "due for review" in next_move(s, a.learner, "language")
     said(s, *"abcde")
     assert R.opening(s, a.learner) == []
 
@@ -94,7 +94,7 @@ def test_it_is_not_repeated_or_forced(world):
         setattr(s, k, v)
         assert next_move(s, a.learner) == "", k
     s = said(Session(course="spanish", skill="teach-me"), "hi")
-    assert "Due for review" in next_move(s, a.learner, lesson=True)
+    assert "due for review" in next_move(s, a.learner, lesson=True)
 
 
 def test_an_answer_on_the_current_step_is_not_interrupted(world):
@@ -102,16 +102,16 @@ def test_an_answer_on_the_current_step_is_not_interrupted(world):
     s.plan = build_plan("g", "", [{"id": "x", "title": "X", "concept": "ordering"}], [])
     s.plan["confirmed"], s.plan["current"] = True, "x"
     s.questions["q1"] = {"id": "q1", "role": "check", "node": "x", "verdict": "incorrect"}
-    assert next_move(s, a.learner).startswith("Don't move on")
+    assert "exact point" in next_move(s, a.learner)
 
 
-def test_the_reviews_come_first_when_a_unit_is_opened(world, cfg):
+def test_resuming_a_unit_does_not_require_a_review_round(world, cfg):
     a = Agent(cfg, FakeLLM([[{"type": "tool_use", "name": "unit_start", "input": {"unit": "cafe"}}], SAY]))
     CM.unit(a.learner.course("spanish")["course_map"], "cafe")["plan"] = {**build_plan("g", "", [{"id": "x", "title": "X", "concept": "ordering"}], []), "unit": "cafe"}
     list(a.send("/course Spanish"))
     list(a.send("continue"))
     out = str(a.session.messages)
-    assert "Due for review" in out and "where you stopped" in out
+    assert "review question" not in out and "Resume where you stopped" in out
 
 
 def test_the_unit_check_names_a_question_from_before(world):

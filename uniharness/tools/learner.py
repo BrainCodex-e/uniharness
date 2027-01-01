@@ -17,7 +17,7 @@ from pathlib import Path
 
 from ..concepts import ConceptBook, note_new
 from ..coursemap import reviewed
-from ..levels import GAIN, PROOFS, after, level, shown_by
+from ..levels import GAIN, PROOFS, UNAIDED, after, level, shown_by
 from ..store import read_json, slugify, write_json
 from . import Tool, ToolContext, ToolResult, obj
 
@@ -136,6 +136,8 @@ class LearnerModel:
         if outcome == "wrong" and confidence and confidence >= 4 and not misconception:
             misconception = f"confidently wrong: {evidence[:120]}"
         entry = again or {"t": datetime.fromtimestamp(now).strftime("%Y-%m-%d %H:%M"), "outcome": outcome, "note": evidence[:240]}
+        if again and not entry.get("note"):
+            entry["note"] = evidence[:240]
         if confidence:
             entry["confidence"] = confidence
         if session:
@@ -161,7 +163,7 @@ class LearnerModel:
             iv = 1.0
         elif outcome == "correct":
             m = m + GAIN[proof] * (1 - m)
-            if proof != "choice":
+            if proof is None or proof in UNAIDED:
                 c["unaided"] = True
             iv = 1.0 if iv < 1 else min(iv * 2.3, 120)
             c["reps"] += 1
@@ -423,14 +425,14 @@ def t_set_exam(args, ctx: ToolContext) -> ToolResult:
 
 
 PROOF = {"type": "string", "enum": list(PROOFS),
-         "description": "what the answer showed: choice = picked an option; recall = brought it back unaided from a blank box; explain = own words, every "
+         "description": "what they demonstrated in conversation or on a card: choice = selected or guessed; recall = recalled independently; explain = own words, every "
                         "key point; hard = multi-step, new context, combined with another idea, no hints; say = built the sentence from their own language, "
-                        "no word bank; apply = a new case. Leave out if they had hints or the answer in sight."}
+                        "no word bank; apply = a new case. Use assisted for hints or a visible solution."}
 
 TOOLS = [
     Tool(
         "record_learning",
-        "Update the learner model after evidence about one concept. Call after every check/answer: "
+        "Update the learner model after evidence about one concept. Include spontaneous explanations, corrections and applications in ordinary chat. "
         "outcome=correct|partial|wrong from the learner's actual answer, or 'taught' when you just introduced it. "
         "Name concepts at a reusable grain ('Nyquist encirclement counting', not 'question 3'). "
         "Include the learner's self-reported confidence (1–5) if they gave one, and a specific misconception if you saw one.",

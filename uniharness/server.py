@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .agent import Agent
 from .config import PACKAGE_DIR, Config
-from .profile import load_profile
+from .profile import load_profile, preferences
 from .session import Session
 from .store import safe_join, slugify
 
@@ -731,10 +731,32 @@ def create_app(cfg: Config, make_llm, make_brain=None, managed: bool = False) ->
         if d["type"] == "fact":
             d["fact"] = brain().node_detail(d["brain_id"])
         elif d["type"] == "concept":
-            from .mistakes import about
+            from .mistakes import about, evidence_for
 
-            d["answers"] = about(cfg, nid.split(":", 1)[1])
+            key = nid.split(":", 1)[1]
+            d["answers"] = about(cfg, key)
+            d["per_course"] = evidence_for(cfg, memory().learner, key, d.get("per_course", {}))
         return d
+
+    @app.get("/api/teaching")
+    def teaching():
+        return preferences(LearnerModel.shared(cfg.learner_path))
+
+    @app.post("/api/teaching")
+    def update_teaching(key: str = Form(...), style: str = Form(...)):
+        learner = LearnerModel.shared(cfg.learner_path)
+        with learner.lock:
+            row = next((r for r in preferences(learner) if r["id"] == key), None)
+            if not row:
+                raise HTTPException(404)
+            if style == "forget":
+                del learner.data["teaching"][key]
+            elif style in row["choices"]:
+                learner.data["teaching"][key] = {"style": style, "scope": row["scope"], "manual": True, "history": []}
+            else:
+                raise HTTPException(400)
+            learner.save()
+        return {"ok": True}
 
     @app.get("/api/mistakes")
     def mistakes():

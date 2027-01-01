@@ -6,6 +6,15 @@
    around the text can be left out. */
 window.UI = (() => {
   const HE = {
+    "How I learn":"איך אני לומד", "No preferences yet. Start studying as usual.":"עדיין אין העדפות. אפשר להתחיל ללמוד כרגיל.",
+    "After lessons, the tutor remembers what helped. Automatic suggestions fade after 90 days. Your choices stay until you change or remove them.":"אחרי השיעור המורה זוכר מה עזר לך. הצעות אוטומטיות פגות אחרי 90 יום. הבחירות שלך נשמרות עד לשינוי או הסרה.",
+    "Could not load preferences":"טעינת ההעדפות נכשלה", "Could not save preference":"שמירת ההעדפה נכשלה",
+    "Tentative":"התרשמות ראשונית", "Repeated":"עלה בכמה שיעורים", "Requested":"לפי בקשתך", "Confirmed":"באישורך", "Confirm":"אישור",
+    "Start with a concrete example":"להתחיל בדוגמה מוחשית", "Start with the general rule":"להתחיל בכלל",
+    "Keep explanations brief":"לקצר בהסברים", "Expand intermediate steps":"לפרט את שלבי הביניים",
+    "Pose the full problem first":"להתחיל מהבעיה המלאה", "Work through a guided example first":"להתחיל בדוגמה מודרכת",
+    "Show a diagram when useful":"להציג תרשים כשזה עוזר", "Prefer a verbal explanation":"להעדיף הסבר מילולי",
+    "Emphasize why it works":"להדגיש למה זה עובד", "Emphasize practical use":"להדגיש שימוש מעשי",
     // sidebar
     "Tokens":"אסימונים", "Show cached and uncached tokens":"פירוט אסימונים לפי שימוש במטמון",
     "Last reply, including tool steps":"התשובה האחרונה, כולל שימוש בכלים", "Uncached input":"קלט חדש",
@@ -16,8 +25,12 @@ window.UI = (() => {
     "no subject":"ללא נושא", "New subject…":"נושא חדש…", "1 file":"קובץ אחד", "{n} files":"{} קבצים", "only you switch":"רק אצלך ההחלטה", "tutor may switch":"המורה יכול להחליף",
     "The tutor never changes the subject by itself; it only suggests. Click to let it switch.":"המורה אף פעם לא מחליף נושא בעצמו, רק מציע. לחיצה תאפשר לו להחליף.",
     "The tutor may switch or create subjects when the topic changes. Click to lock.":"המורה יכול להחליף או ליצור נושא כשהשיחה עוברת לעניין אחר. לחיצה תנעל.",
-    "Modes":"מצבי לימוד", "normal":"רגיל", "Upcoming":"מה מתקרב", "homework":"שיעורי בית", "Plan homework with the tutor":"תכנון שיעורי הבית עם המורה", "Plan":"תוכנית", "open map":"פתיחת המפה", "Parked for later":"נשמר לאחר כך",
+    "Modes":"מצבי לימוד", "normal":"רגיל", "Upcoming":"מה מתקרב", "homework":"שיעורי בית", "Plan homework with the tutor":"תכנון שיעורי הבית עם המורה", "Plan":"תוכנית", "open plan":"פתיחת התוכנית", "Parked for later":"נשמר לאחר כך",
     // a concept in the memory map
+    "What you've demonstrated":"מה כבר הראית", "With help":"עם עזרה", "Multiple choice":"בחירה מבין אפשרויות", "Independent recall":"שליפה עצמאית",
+    "Explanation in your own words":"הסבר במילים שלך", "New multi-step problem":"בעיה חדשה בכמה שלבים", "Original phrasing":"ניסוח עצמאי", "New application":"יישום במקרה חדש",
+    "Correct":"נכון", "Partly correct":"נכון חלקית", "Incorrect":"לא נכון", "Introduced":"הוצג בשיעור", "Answer type unknown":"סוג התשובה לא תועד",
+    "Independent application still unconfirmed":"עדיין אין עדות ליישום עצמאי", "Tutor note":"הערת המורה", "View in lesson":"לתשובה בשיעור", "Earlier evidence":"דוגמאות קודמות", "Past misunderstandings":"אי־הבנות שעלו בעבר", "Graded questions":"שאלות שנבדקו",
     "You know this well":"הנושא יושב טוב", "Getting there":"בדרך הנכונה", "Needs work":"צריך חיזוק", "Not checked yet":"עוד לא נבדק אצלך",
     "Last practised":"תרגול אחרון:", "Next review":"החזרה הבאה:", "Time to review it":"הגיע הזמן לחזור על זה", "You met this, but haven't answered a question on it.":"הנושא כבר עלה, אבל עוד לא ענית עליו על שאלה.",
     "You missed a question here. Look at it again first.":"הייתה כאן טעות בשאלה. כדאי להתחיל ממנה.", "This builds on something that still needs work. Start there:":"זה נשען על משהו שעוד צריך חיזוק. כדאי להתחיל שם:",
@@ -28,11 +41,16 @@ window.UI = (() => {
     "Same idea?":"אותו רעיון?", "Look for the same idea twice":"חיפוש רעיונות כפולים", "Same idea":"אותו רעיון", "Different ideas":"רעיונות שונים", "Joined":"אוחדו", "Joined with":"אוחד עם", "The tutor joined this with":"המורה איחד עם", "Also called":"נקרא גם",
     "Sometimes one idea gets saved under two names, and your answers are split between them. Join the ones that mean the same thing. You can always undo it.":"לפעמים רעיון אחד נשמר בשני שמות, והתשובות שלך מתחלקות ביניהם. כאן מאחדים שמות שמתכוונים לאותו דבר. תמיד אפשר לבטל.",
     "{n} answers":"{} תשובות", "1 answer":"תשובה אחת", "No answers yet":"אין עדיין תשובות", "Reading the list… this takes about half a minute.":"קורא את הרשימה… זה לוקח בערך חצי דקה.", "Nothing new found.":"לא נמצא משהו חדש.", "That didn't work. Try again in a moment.":"זה לא הצליח. כדאי לנסות שוב עוד רגע.", "Undo the newer change to this concept first.":"צריך לבטל קודם את השינוי החדש יותר ברעיון הזה.",
-    // course map
-    "Course map":"מפת הקורס", "map":"מפה", "Every unit of this subject, and how far you are":"כל היחידות בנושא הזה, וההתקדמות בהן", "learned":"נלמד", "started":"בתהליך", "mastered":"בשליטה מלאה",
+    // Syllabus and study tools
+    "Learn by finishing each step yourself":"לומדים דרך השלמת כל שלב בעצמך",
+    "Learn one step, defend it, then try a new case":"ללמוד שלב אחד, להסביר אותו ולנסות מקרה חדש",
+    "Defend your reasoning one question at a time":"להסביר את דרך החשיבה שלך, שאלה אחת בכל פעם",
+    "🧮 Calculator":"🧮 מחשבון", "🔌 Circuit lab":"🔌 מעבדת מעגלים", "📱 Phone buddy":"📱 עוזר בטלפון",
+    "🃏 Flashcards":"🃏 כרטיסיות", "🧠 Memory":"🧠 זיכרון",
+    "Tools":"כלים", "Syllabus":"סילבוס", "map":"מפה", "Every unit of this subject, and how far you are":"כל היחידות בנושא הזה, וההתקדמות בהן", "learned":"נלמד", "started":"בתהליך", "mastered":"בשליטה מלאה",
     "What proves you've mastered it":"מה מוכיח שליטה מלאה", "Not chosen yet":"עוד לא נבחר", "Language: say it yourself":"שפה: להגיד את זה לבד", "Engineering, science, maths: solve a hard problem":"הנדסה, מדעים, מתמטיקה: לפתור בעיה קשה", "Anything else: use it on a new case":"כל השאר: ליישם על מקרה חדש",
-    "This subject has no course map yet. The tutor draws one after a few opening questions: every unit the subject needs, and the order to learn them in.":"לנושא הזה עוד אין מפת קורס. המורה מצייר אותה אחרי כמה שאלות פתיחה: כל היחידות שהנושא צריך, והסדר ללמוד אותן.",
-    "Draw the course map":"לצייר את מפת הקורס", "{n} of {n} units learned":"נלמדו {} מתוך {} יחידות", "{n} mastered":"{} בשליטה מלאה", "Start this unit":"להתחיל את היחידה", "Go over it again":"לעבור על זה שוב", "quick pass":"מעבר מהיר", "not started":"עוד לא התחיל",
+    "Build a syllabus from your goals and course materials.":"אפשר לבנות סילבוס לפי המטרות שלך וחומרי הקורס.",
+    "Build syllabus":"בניית סילבוס", "{n} of {n} units learned":"נלמדו {} מתוך {} יחידות", "{n} mastered":"{} בשליטה מלאה", "Start this unit":"להתחיל את היחידה", "Go over it again":"לעבור על זה שוב", "quick pass":"מעבר מהיר", "not started":"עוד לא התחיל",
     "introduced":"הוצג", "recognises it":"מזוהה", "recalls it":"נשלף מהזיכרון", "explains it":"מוסבר במילים שלך",
     "From memory":"מהזיכרון", "In your own words":"במילים שלך", "A hard one":"שאלה קשה", "Say it yourself":"להגיד לבד", "A new case":"מקרה חדש",
     "Drawing the course map":"מצייר את מפת הקורס", "Opening a unit":"פותח יחידה", "Recording the unit check":"רושם את בדיקת היחידה",
@@ -68,7 +86,7 @@ window.UI = (() => {
     "Focus mode: hide sidebar (Ctrl+.)":"מצב ריכוז: הסתרת סרגל הצד (Ctrl+.)", "measuring what you know":"בודקים מה כבר ידוע", "Click to leave this mode":"לחיצה ליציאה מהמצב", "Engineering calculator (units, ||, complex, conversions)":"מחשבון הנדסי (יחידות, ||, מרוכבים, המרות)",
     "Circuit lab: draw and simulate circuits":"מעבדת מעגלים: שרטוט וסימולציה", "Phone buddy: reviews, deadlines and questions in Telegram":"עוזר בטלפון: חזרות, מועדים ושאלות ב-Telegram", "Flashcards due for review":"כרטיסיות שמחכות לחזרה",
     "Ask a quick side question without derailing the lesson":"שאלה צדדית קצרה בלי להפריע לשיעור", "Aside":"שאלה בצד", "Branch":"הסתעפות", "Branch: dig into a topic in its own conversation; the lesson waits where you left it":"הסתעפות: להעמיק בנושא בשיחה נפרדת. השיעור מחכה באותו מקום",
-    "Your learning plan map":"מפת תוכנית הלימוד", "Which agent runs your tutor":"איזה סוכן מפעיל את המורה", "agent":"סוכן", "Library":"ספרייה", "Library: your files, sessions, memory and agents":"ספרייה: קבצים, שיחות, זיכרון וסוכנים",
+    "Your lesson plan":"תוכנית השיעור", "Which agent runs your tutor":"איזה סוכן מפעיל את המורה", "agent":"סוכן", "Library":"ספרייה", "Library: your files, sessions, memory and agents":"ספרייה: קבצים, שיחות, זיכרון וסוכנים",
     "Your knowledge brain (Ctrl+B)":"מוח הידע שלך (Ctrl+B)", "Focus time. Click when you take a break":"זמן ריכוז. לחיצה כשיוצאים להפסקה", "{n} min":"{} דק'", "{n} min: break?":"{} דק': הפסקה?", "this chat":"בשיחה הזו",
     "{} (this conversation)":"{} (בשיחה הזו)", "{} (picked for this conversation)":"{} (נבחר לשיחה הזו)", "{} (default). Click to change it for this conversation":"{} (ברירת מחדל). לחיצה לשינוי בשיחה הזו",
     "≈{} sent":"נשלחו ≈{}", "Context: {} tokens used by the last reply.":"הקשר: התשובה האחרונה השתמשה ב-{} אסימונים.", "Context: {} of {} tokens used by the last reply.":"הקשר: התשובה האחרונה השתמשה ב-{} מתוך {} אסימונים.",
@@ -77,7 +95,7 @@ window.UI = (() => {
     "Start a new chat; this one is wrapped up into memory first, so the tutor still knows what you covered.":"פתיחת שיחה חדשה. השיחה הזו תסוכם קודם לזיכרון, כך שהמורה יזכור מה עברנו.", "Fresh chat":"שיחה חדשה",
     // chat
     "What are we doing today?":"מה לומדים היום?", "Ask about anything. You don't need to pick a subject.":"אפשר לשאול על כל דבר. לא חייבים לבחור נושא.", "Continue: {} ({n}/{n})":"להמשיך: {} ({}/{})", "10-minute quick review":"חזרה קצרה של 10 דקות", "Teach me something":"ללמוד משהו חדש",
-    "Grill me":"לתחקר אותי", "Check my homework":"לבדוק את שיעורי הבית", "Plan for an exam":"לתכנן לקראת מבחן", "Research a question":"לחקור שאלה", "Study from my own files":"ללמוד מהקבצים שלי",
+    "Drill me":"ללמוד ולתרגל", "Grill me":"לתחקר אותי", "Check my homework":"לבדוק את שיעורי הבית", "Plan for an exam":"לתכנן לקראת מבחן", "Research a question":"לחקור שאלה", "Study from my own files":"ללמוד מהקבצים שלי",
     "Ask anything, or type / for modes… (drop or paste photos & PDFs)":"אפשר לשאול כל דבר, או להקליד / למצבי לימוד… (אפשר גם לגרור או להדביק תמונות וקובצי PDF)", "Attach photo / PDF":"צירוף תמונה או PDF", "Insert an equation (Ctrl+M or Alt+=)":"הוספת משוואה (Ctrl+M או Alt+=)", "Insert an equation (Ctrl+M)":"הוספת משוואה (Ctrl+M)",
     "Draw a sketch, circuit or diagram":"ציור סקיצה, מעגל או תרשים", "Dictate (click to start/stop)":"הכתבה (לחיצה להתחלה ולעצירה)", "Dictate":"הכתבה", "Dictation language":"שפת ההכתבה", "Enter to send · Shift+Enter new line":"Enter לשליחה · Shift+Enter לשורה חדשה", "Send":"שליחה",
     "Drop files to attach":"אפשר לשחרר כאן קבצים", "{n} attachment":"קובץ מצורף", "{n} attachments":"{} קבצים מצורפים", "Plan updated":"התוכנית עודכנה", "Your plan":"התוכנית שלך", "Open map":"פתיחת המפה", "Thinking…":"חושב…", "Thought":"מחשבה", "Thought for {}s":"חשב {} שניות",
@@ -298,9 +316,9 @@ window.UI = (() => {
   const SAY = {
     "Quiz me from memory on {} p.{}. One question at a time, and don't show me what it says before I try.":"תבחן אותי מהזיכרון על {} p.{}. שאלה אחת בכל פעם, ובלי להראות לי מה כתוב שם לפני שאנסה.",
     "Ask me a new question on the same idea as {}, which I got wrong. Let me try before you explain.":"תשאל אותי שאלה חדשה על אותו רעיון כמו {}, שבה טעיתי. תן לי לנסות לפני שתסביר.",
-    "Draw the course map for this subject.":"תצייר את מפת הקורס של הנושא הזה.", "Let's work on the unit \"{}\".":"בוא נעבוד על היחידה \"{}\".", "Let's go over the unit \"{}\" again.":"בוא נעבור שוב על היחידה \"{}\".",
+    "Build a syllabus for this subject using my goals and course materials.":"בנה סילבוס לנושא הזה לפי המטרות שלי וחומרי הקורס.", "Let's work on the unit \"{}\".":"בוא נעבוד על היחידה \"{}\".", "Let's go over the unit \"{}\" again.":"בוא נעבור שוב על היחידה \"{}\".",
     "I'd like to change the plan: ":"אני רוצה לשנות את התוכנית: ", "Let's continue my unfinished plan.":"בוא נמשיך את התוכנית שלא סיימתי.", "The plan looks good, let's start.":"התוכנית נראית טוב, בוא נתחיל.", "Let's work on \"{}\" next.":"בוא נעבוד עכשיו על \"{}\".",
-    "I think I already know \"{}\". Check me with one quick question; if I'm right, mark it as known on the map.":"נראה לי שאת \"{}\" כבר למדתי. תבדוק אותי בשאלה קצרה אחת, ואם אני צודק/ת, תסמן במפה שזה ידוע.", "Actually I'm not sure about \"{}\". Please teach it instead of skipping it.":"בעצם אין לי ביטחון ב-\"{}\". בבקשה ללמד את זה במקום לדלג.", "Why do I need \"{}\" for the goal? (Short answer, then carry on.)":"למה צריך את \"{}\" בשביל המטרה? (תשובה קצרה, ואז נמשיך.)",
+    "I think I already know \"{}\". Check me with one quick question; if I'm right, mark it as known in the plan.":"נראה לי שאת \"{}\" כבר למדתי. תבדוק אותי בשאלה קצרה אחת, ואם אני צודק/ת, תסמן במפה שזה ידוע.", "Actually I'm not sure about \"{}\". Please teach it instead of skipping it.":"בעצם אין לי ביטחון ב-\"{}\". בבקשה ללמד את זה במקום לדלג.", "Why do I need \"{}\" for the goal? (Short answer, then carry on.)":"למה צריך את \"{}\" בשביל המטרה? (תשובה קצרה, ואז נמשיך.)",
     "I added these files to my materials: {}. Take a quick look and tell me in two lines what they cover.":"הוספתי את הקבצים האלה לחומרים שלי: {}. תסתכל עליהם בקצרה ותגיד לי בשתי שורות מה יש בהם.", "Why is this true? \"{}\" (memory node {})":"למה זה נכון? \"{}\" (memory node {})", "Last time I had this misconception: \"{}\". Check with one or two questions whether I still think that.":"בפעם הקודמת הייתה לי התפיסה השגויה הזו: \"{}\". תבדוק בשאלה או שתיים אם היא עדיין שם.",
     "Give me a quick 3-question recap quiz on the lesson \"{}\" (memory node {}).":"תן לי חידון חזרה קצר של 3 שאלות על השיעור \"{}\" (memory node {}).",
   };

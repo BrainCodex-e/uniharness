@@ -144,7 +144,7 @@ def t_probe_done(args, ctx: ToolContext) -> ToolResult:
         if outcome and not ctx.learner.answered_since(course, st["concept"], s.id, since):
             ctx.learner.record(course, st["concept"], outcome, "probe: " + st.get("evidence", ""), session=s.id, answer=answer_no(s))
     s.assessment = {k: args.get(k) for k in ("goal", "strands", "floor", "ceiling", "start_from")}
-    s.assessment["map_due"] = True  # nothing is taught before the map is drawn
+    s.assessment["map_due"] = True  # the next plan starts a new topic
     s.phase = "teach"
     lines = [f"**Where you are** · goal: {args.get('goal', '')}"]
     for st in strands:
@@ -160,7 +160,7 @@ def t_probe_done(args, ctx: ToolContext) -> ToolResult:
         lines.append(f"**Starting from:** {args['start_from']}")
     card = "\n".join(lines)
     return ToolResult(
-        "Assessment saved and shown to the learner as a card. Now plan. If they're learning a whole subject that has no course map yet, draw that first (course_map_init), agree on the first unit and open it (unit_start). Then draw the lesson map with plan_init from start_from to the goal (mark strands they hold as held), explain the approach, and ask them to confirm." + note,
+        "Assessment saved. Make a brief plan with plan_init and begin." + note,
         summary="assessment",
         card=card,
         state_changed=True,
@@ -240,8 +240,8 @@ TOOLS = [
     ),
     Tool(
         "begin_probe",
-        "Start a new learning goal. Shows a start card: your short intro to the topic, what they could focus on, and a menu of how to begin "
-        "(quick check / overview first). Always call it before the first opening question. After calling it, END YOUR TURN.",
+        "Only for an explicit diagnostic assessment or a mode requiring a probe. Shows a start card: your short intro to the topic, what they could focus on, and a menu of how to begin "
+        "(quick check / overview first). Use only for this assessment. After calling it, END YOUR TURN.",
         obj({
             "goal": {"type": "string", "description": "the topic or goal in a few words; the card's title"},
             "intro": {"type": "string", "description": "2-4 plain sentences for someone new to it: what it is, why it matters, what it lets you do. Leave out the rules and results you are about to ask about. In the lesson's language."},

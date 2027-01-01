@@ -35,7 +35,8 @@ def test_intro_and_menu_come_before_any_question(cfg):
     llm = FakeLLM([use("ask_question", **FULL), use("begin_probe", goal="Lenses"), START, use("ask_question", **FULL), say("Pick one."),
                    use("ask_question", **Q), use("ask_question", **{**Q, "about": "x"}), use("ask_question", **FULL), say("")])
     a = Agent(cfg, llm)
-    evs = list(a.send("/teach lenses"))
+    a.session.phase = "probe"
+    evs = list(a.send("Assess lenses"))
     assert len(refused(evs)) == 3  # no start card yet; a card without an intro; a question before they chose
     c = card(evs)
     assert c["kind"] == "start" and c["prompt"] == INTRO and [w["id"] for w in c["ways"]] == ["check", "overview"]
@@ -77,27 +78,26 @@ DONE = use("probe_done", goal="Lenses", strands=[{"concept": "image", "level": "
 CHECK = use("ask_question", prompt="Why?", kind="free", role="check")
 
 
-def test_no_plan_without_answers_and_no_teaching_without_a_plan(cfg):
+def test_explicit_assessment_needs_two_answers_then_teaching_can_start(cfg):
     llm = FakeLLM([DONE, START, say(""), DONE, use("ask_question", **FULL), say(""), DONE, use("ask_question", **FULL), say(""),
                    DONE, CHECK, PLAN, say("OK?")])
     a = Agent(cfg, llm)
-    assert len(refused(a.send("/teach lenses"))) == 1  # not a single question asked
+    a.session.phase = "probe"
+    assert len(refused(a.send("Assess lenses"))) == 1  # not a single question asked
     assert len(refused(a.send("", answer={"qid": "q1", "way": "teach"}))) == 1  # an old card's "skip" still means the check
     assert len(refused(a.send("", answer={"qid": "q2", "choice": "a"}))) == 1  # one isn't enough
     evs = list(a.send("I don't know, just start"))  # typed instead of using the card: it counts, so nobody gets stuck
-    assert len(refused(evs)) == 1  # a teaching question before the map
-    assert a.session.phase == "teach" and a.session.plan and not a.session.plan["confirmed"]
-    assert a._phase_block("plan_focus", {"node": "ray"})  # and the map waits for their yes
+    assert not refused(evs)
+    assert a.session.phase == "teach" and a.session.plan["confirmed"]
+    assert a._phase_block("plan_focus", {"node": "ray"}) is None
 
 
 @pytest.mark.parametrize("modes", [["anatomy", "intuition", "practice", "grill-me"], ["grill-me", "intuition"], ["code-training"]])
-def test_every_learning_mode_starts_with_the_check(cfg, modes):
+def test_learning_modes_can_start_directly(cfg, modes):
     a = Agent(cfg, FakeLLM([]))
     a.choose_skills(modes)
-    assert a.session.phase == "probe" and "plan_init" in a.tools
-    a.session.phase, a.session.assessment = "teach", {"goal": "g"}
-    a.choose_skills(["intuition", "practice"])  # another way of teaching the same lesson
-    assert a.session.phase == "teach" and "HOW THE MODE FITS" in a.system_prompt()[1]["text"]
+    assert a.session.phase is None and "plan_init" in a.tools
+    assert a._phase_block("plan_init", {}) is None
 
 
 def test_given_work_needs_no_check(cfg):
@@ -107,32 +107,22 @@ def test_given_work_needs_no_check(cfg):
         assert a.session.phase is None
 
 
-def test_a_plain_chat_is_checked_too(cfg):
-    a = Agent(cfg, FakeLLM([say("Hi")] * 9))
-    list(a.send("what is the speed of light?"))
-    assert a.session.phase is None  # a quick question gets an answer
-    assert "begin_probe" in a._phase_block("ask_question", {"role": "check"}) and a._phase_block("ask_question", {"role": "review"}) is None
-    list(a.send("I want to learn optics"))
-    assert a.session.phase == "probe"
-    b = Agent(cfg, FakeLLM([say("שלום")]))
-    list(b.send("תלמד אותי אופטיקה"))
-    assert b.session.phase == "probe"
+@pytest.mark.parametrize("request_text", ["I want to learn optics", "תלמד אותי אופטיקה", "/teach lenses", "/drill lenses", "/lecture optics"])
+def test_lesson_starts_with_a_plan_and_question_in_one_turn(cfg, request_text):
+    a = Agent(cfg, FakeLLM([PLAN, use("plan_focus", node="ray", type="predict"), say("Where will the rays meet?")]))
+    evs = list(a.send(request_text))
+    assert not refused(evs) and not a.session.questions
+    assert a.session.phase != "probe" and a.session.plan["current"] == "ray"
+    assert "PHASE: PROBE" not in a.system_prompt()[0]["text"]
 
 
-def test_a_lesson_from_before_this_rule_gets_its_check(cfg):
-    a = Agent(cfg, FakeLLM([START, say("")]))
-    a.session.skill, a.session.extras = "anatomy", ["intuition", "practice"]
-    a.session.settle_modes(a.skills())
-    assert "begin_probe" in a._phase_block("ask_question", {"role": "check"})
-
-
-def test_a_new_topic_gets_its_own_map_to_approve(cfg):
+def test_a_new_assessment_gets_its_own_active_plan(cfg):
     from uniharness.plan import build_plan
     a = Agent(cfg, FakeLLM([START, say(""), use("ask_question", **FULL), say(""), use("ask_question", **FULL), say(""), DONE, PLAN, say("OK?")]))
     a.session.plan = {**build_plan("old", "", [{"id": "x", "title": "x", "kind": "goal"}, {"id": "y", "title": "y"}], [{"from": "y", "to": "x"}]), "confirmed": True}
     list(a.send("/teach lenses")); list(a.send("", answer={"qid": "q1", "way": "check"}))
     list(a.send("", answer={"qid": "q2", "choice": "a"})); list(a.send("", answer={"qid": "q3", "choice": "b"}))
-    assert a.session.plan["goal"] == "Lenses" and not a.session.plan["confirmed"]
+    assert a.session.plan["goal"] == "Lenses" and a.session.plan["confirmed"] and a.session.plan["version"] == 1
 
 
 def test_anatomy_helps_and_never_leads(cfg):
@@ -148,15 +138,13 @@ def test_anatomy_helps_and_never_leads(cfg):
     assert b.session.skill == "teach-me" and b.session.phase == "teach" and "a lock" in str(b.session.messages)
 
 
-def test_a_question_in_plain_text_gets_a_box(cfg):
+def test_plain_text_stays_in_chat_and_explicit_cards_still_work(cfg):
     ask = "A gene has 5 editing sites.\n\n**How many versions can it make?**"
     a = Agent(cfg, FakeLLM([say(ask), say("Right."), say("Done.\n\nWant to go on?"), use("ask_question", prompt="Why does it double?", kind="free", role="review"), say("What do you think, why?")]))
-    q = card(a.send("go on"))
-    assert q["in_text"] and q["prompt"] == "**How many versions can it make?**"
-    shown = [p for m in a.transcript() if m["role"] == "assistant" for p in m["parts"] if p.get("question")]
-    assert [p["question"]["id"] for p in shown] == [q["id"]]  # still there after a reload
-    list(a.send("", answer={"qid": q["id"], "text": "32"}))
-    assert "[Answer to q1] 32" in str(a.session.messages)
+    assert not [e for e in a.send("go on") if e.get("question")]
+    assert not a.session.questions and not a.session.text_questions
+    list(a.send("32"))
+    assert a.session.messages[-2]["content"][0]["text"] == "32"
     assert not [e for e in a.send("ok") if e.get("question")]  # an offer isn't a question to answer
     assert len([e for e in a.send("ok") if e.get("question")]) == 1  # one box, not two
 

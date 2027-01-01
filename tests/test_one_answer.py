@@ -72,3 +72,32 @@ def test_a_new_check_counts_after_older_answers(cfg):
     list(a.send("a later answer"))
     a._run_tool(a.all_tools["probe_done"], {"name": "probe_done", "input": {"goal": "g", "strands": [{"concept": "Snell", "level": "gap", "evidence": "forgot"}]}})
     assert [e["outcome"] for e in a.learner.course("optics")["concepts"]["snell"]["evidence"]] == ["correct", "wrong"]
+
+
+def test_unsolicited_explanation_is_remembered_without_an_extra_question(cfg):
+    note = focus("correct", type="explain")
+    a = Agent(cfg, FakeLLM([[PLAN], say("Light enters glass."), [note], say("Exactly.")]))
+    list(a.send("/course Optics"))
+    list(a.send("/drill refraction"))
+    list(a.send("The ray bends toward the normal because the larger index makes the sine smaller."))
+    assert not a.session.questions
+    assert a.session.plan["visits"]["s"]["proofs"] == ["explain"]
+    b = Agent(cfg, FakeLLM([]))
+    c = b.learner.course("optics")["concepts"]["snell"]
+    assert c["reps"] == 1 and c["evidence"][-1]["k"] == "explain"
+    assert "shown: explain" in b.memory.context_for("Snell", "optics", step=["Snell"])
+
+
+def test_assisted_answers_do_not_become_independent_explanations(cfg):
+    a, c = lesson(cfg, [PLAN], *[[focus("correct", type="explain", proof="assisted")] for _ in range(8)])
+    assert c["reps"] == 8 and c["status"] != "solid"
+    assert c["proofs"] == a.session.plan["visits"]["s"]["proofs"] == ["assisted"]
+
+
+def test_plan_step_without_concept_keeps_the_explanation(cfg):
+    plan = use("plan_init", goal="Refraction", nodes=[{"id": "s", "title": "Snell"}], edges=[])
+    a, c = lesson(cfg, [plan], [use("plan_focus", node="s", type="explain", outcome="correct"), noted("correct")])
+    assert len(c["evidence"]) == 1
+    e = c["evidence"][0]
+    assert e["k"] == "explain" and e["note"] == "their answer"
+    assert a.session.messages[e["a"]]["role"] == "user"

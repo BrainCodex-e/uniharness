@@ -7,6 +7,7 @@ from datetime import datetime
 
 from . import Tool, ToolContext, ToolResult, obj
 from .groups import GROUPS
+from ..profile import OBSERVATIONS, observe
 
 def t_set_course(args, ctx: ToolContext) -> ToolResult:
     slug = ctx.materials.resolve(args["course"])
@@ -95,6 +96,7 @@ def t_load_skill(args, ctx: ToolContext) -> ToolResult:
 
 def t_end(args, ctx: ToolContext) -> ToolResult:
     ctx.session.ended = True
+    observe(ctx.learner, ctx.session, args.get("preferences"), len(ctx.session.messages))
     learned = ""
     if ctx.llm is not None and ctx.brain is not None:
         from ..brain import extract_session
@@ -220,7 +222,7 @@ TOOLS = [
         "end_session",
         "Wrap up: save a 2–4 sentence summary of what was covered/learned and concrete next steps, so the next session "
         "starts where this one ended. Call when the learner is done or says bye.",
-        obj({"summary": {"type": "string"}, "next_steps": {"type": "string"}, "title": {"type": "string"}}, ["summary"]),
+        obj({"preferences": OBSERVATIONS, "summary": {"type": "string"}, "next_steps": {"type": "string"}, "title": {"type": "string"}}, ["summary"]),
         t_end,
         label="Saving where we stopped",
     ),

@@ -71,26 +71,23 @@ def test_redraw_keeps_history_and_approval():
 def test_plan_tools_flow_and_next_session(cfg):
     llm = FakeLLM([
         [{"type": "tool_use", "name": "plan_init", "input": {"goal": "Characteristic functions", "approach": "From convolution to products.", "nodes": NODES, "edges": EDGES}}],
-        [{"type": "text", "text": "Here's my plan. Does it look right?"}],
-        [{"type": "tool_use", "name": "plan_confirm", "input": {}}, {"type": "tool_use", "name": "plan_focus", "input": {"node": "conv", "type": "predict"}}],
+        [{"type": "tool_use", "name": "plan_focus", "input": {"node": "conv", "type": "predict"}}],
         [{"type": "text", "text": "What is (f*g)(t)?"}],
         [{"type": "tool_use", "name": "plan_focus", "input": {"node": "conv", "type": "check", "outcome": "correct", "evidence": "wrote the integral"}}],
         [{"type": "text", "text": "Right."}],
     ])
     a = Agent(cfg, llm)
-    a.session.assessment = {"goal": "g"}  # already measured: this is about the map
     list(a.send("/course Probability"))
     evs = list(a.send("I want to understand characteristic functions"))
     tool_res = a.session.messages[2]["content"][0]["content"]
-    assert "NOT" not in tool_res and "confirm" in tool_res and "STOP" in tool_res
+    assert "start immediately" in tool_res and "confirm" not in tool_res
     st = [e for e in evs if e["type"] == "state"][-1]["state"]
-    assert st["plan"]["version"] == 1 and st["plan_progress"]["total"] == 4 and not st["plan"]["confirmed"]
-    list(a.send("The plan looks good, let's start."))
-    assert "NOT YET CONFIRMED" in note_of(llm.calls[2])
+    assert st["plan"]["version"] == 1 and st["plan_progress"]["total"] == 4 and st["plan"]["confirmed"]
     assert a.session.plan["confirmed"] and a.session.plan["current"] == "conv"
     evs = list(a.send("f*g = ∫ f(τ) g(t−τ) dτ"))
     st = [e for e in evs if e["type"] == "state"][-1]["state"]
     assert st["plan_progress"]["statuses"]["conv"] == "current"
+    assert "Not shown yet" not in str(a.session.messages)
     assert a.learner.course("probability")["concepts"]["convolution"]["status"] in ("learning", "shaky")
     assert st["plan_mastery"]["conv"] is not None
     # next session in the same course: unfinished plan is offered and can be continued
@@ -106,7 +103,6 @@ def test_invalid_plan_is_reported_to_the_tutor(cfg):
     llm = FakeLLM([[{"type": "tool_use", "name": "plan_init", "input": {"goal": "g", "nodes": [{"id": "a", "title": "a"}, {"id": "b", "title": "b"}], "edges": [{"from": "a", "to": "b"}, {"from": "b", "to": "a"}]}}],
                    [{"type": "text", "text": "fixing"}]])
     a = Agent(cfg, llm)
-    a.session.assessment = {"goal": "g"}  # already measured: this is about the map
     evs = list(a.send("plan"))
     end = next(e for e in evs if e["type"] == "tool_end")
     assert not end["ok"] and a.session.plan is None
@@ -120,15 +116,17 @@ def test_phase_rules_apply_to_every_agent(cfg):
     ])
     a = Agent(cfg, llm)
     list(a.send("/course Probability"))
-    evs = list(a.send("/teach characteristic functions"))  # starts in the probe
+    a.session.phase = "probe"
+    evs = list(a.send("assess characteristic functions"))
     end = next(e for e in evs if e["type"] == "tool_end")
     assert not end["ok"] and a.session.plan is None
     assert "probe_done" in str(llm.calls[1]["messages"][-1]["content"][0]["content"])
-    # after the probe, a drawn but unapproved plan can't be taught from yet
+    # Resuming a legacy unconfirmed plan should not block a question.
     a.session.phase = "teach"
     from uniharness.plan import build_plan
     a.session.plan = build_plan("g", "", NODES, EDGES)
-    assert "approved" in a._phase_block("plan_focus", {"node": "conv"})
+    a.session.plan["confirmed"] = False
+    assert a._phase_block("plan_focus", {"node": "conv"}) is None
     assert a._phase_block("ask_question", {"role": "check"}) is None  # an off-map question is fine
     a.session.plan["confirmed"] = True
     assert a._phase_block("plan_focus", {"node": "conv"}) is None

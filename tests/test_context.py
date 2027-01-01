@@ -245,3 +245,28 @@ def test_the_note_is_short_and_about_the_current_step(cfg):
     assert "You let ω change with the medium." in note  # what the step builds on, though "ok" matches nothing
     assert len(re.findall("You mixed up number", note)) <= 2
     assert len(note) < 3500
+
+
+def test_resumed_drill_omits_retired_questions_but_preserves_the_chat(cfg, monkeypatch):
+    be = Backend(monkeypatch)
+    a = Agent(cfg, be)
+    a.choose_skills(["teach-and-grill"])
+    old = "At rna (2/5 covered). Level on this step: recognises. Not shown yet: recall, explain, hard."
+    a.session.messages = [
+        U("Study RNA"),
+        {"role": "assistant", "content": [{"type": "tool_use", "id": "p", "name": "plan_focus", "input": {}}]},
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "p", "content": old}]},
+        T("Which base?"), U("I don't know"),
+    ]
+    for history in (render_history(a.session), str(a._trimmed_messages())):
+        assert "At rna (2/5 covered)." in history and "Not shown yet" not in history
+    a.session.sdk_session_id, a.session.sdk_synced = "stale", len(a.session.messages) - 1
+    a.session.messages.pop()
+    list(a.send("I don't know"))
+    assert be.turns[0]["resume"] is None and "Not shown yet" not in str(be.turns[0]["content"])
+    list(a.send("Continue"))
+    assert be.turns[1]["resume"] == "s1"
+    assert a.session.messages[2]["content"][0]["content"] == old
+    prompt = "\n".join(part["text"] for part in a.system_prompt())
+    assert "Ask exactly one question per turn" not in prompt
+    assert "without another question" in prompt

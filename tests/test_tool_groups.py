@@ -181,7 +181,7 @@ def test_coursework_during_mock_exam(cfg):
 def test_group_prompt_and_menu(cfg):
     a = Agent(cfg, FakeLLM([]))
     stable = a.system_prompt()[0]["text"]
-    assert OPTICS_TEXT not in stable and "# The plan: a live dependency map" not in stable
+    assert OPTICS_TEXT not in stable and "# Study plan" not in stable
     assert menu_of(a) == set(G.GROUPS)
     a.load_groups(["optics"])
     assert OPTICS_TEXT in a.system_prompt()[0]["text"]
@@ -194,7 +194,7 @@ def test_group_prompt_and_menu(cfg):
 
 def test_base_prompt_moved_text(cfg):
     base = (cfg.prompts_dir / "base.md").read_text(encoding="utf-8")
-    for gone in ("# The plan: a live dependency map", "# Researching on the web", "**Solve panel**", "**Circuit lab**",
+    for gone in ("# Study plan", "# Researching on the web", "**Solve panel**", "**Circuit lab**",
                  "**Ray diagrams**", "**Code-training blocks**", "**Coding questions**", "**Interactive demos**"):
         assert gone not in base
         assert any(gone in g["prompt"] for g in G.GROUPS.values()), gone

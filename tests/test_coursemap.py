@@ -69,14 +69,14 @@ def test_from_map_to_unit_check(cfg):
     tag = lambda n, p: {"type": "tool_use", "name": "plan_focus", "input": {"node": n, "type": p, "outcome": "correct", "proof": p}}
     a = agent(cfg,
               use("course_map_init", goal="Hold conversations", kind="language", units=UNITS), SAY,
-              use("unit_start", unit="sounds"), use("ask_question", prompt="?", kind="free"),
+              use("unit_start", unit="sounds"),
               use("plan_init", goal="Read aloud", nodes=STEPS, edges=[{"from": "vowels", "to": "words"}]), SAY,
-              use("plan_confirm"), use("unit_check_done"),
+              use("unit_check_done"),
               [tag("vowels", "recall"), tag("vowels", "explain"), tag("vowels", "say"), tag("words", "recall")], use("unit_check_done"), SAY)
     list(a.send("I want to learn Spanish"))
     assert a.materials.kind("spanish") == "language"
     list(a.send("yes, sounds first"))
-    assert "Draw the map first" in results(a)  # a unit is planned before it's taught
+    assert a.session.plan["confirmed"]
     assert a.session.plan["unit"] == "sounds" and "active_plan" not in a.learner.course("spanish")
     evs = list(a.send("looks good"))
     assert "Nothing to record" in results(a)  # a check with no answers can't be recorded
@@ -103,14 +103,15 @@ def test_next_session_goes_on_in_the_unit(cfg):
     d = agent(cfg, use("unit_start", unit="past"), SAY, measured=False)
     d.session.phase = "probe"
     list(d.send("past tense please"))
-    assert "haven't finished (Café and food)" in results(d) and "quick" not in d.session.phase and "short recap" in results(d)
+    assert "haven't finished (Café and food)" in results(d) and "quick" not in d.session.phase and "skip familiar steps" in results(d)
     assert CM.unit(d.learner.course("spanish")["course_map"], "sounds")["plan"]["goal"] == "Read aloud"
 
 
-def test_a_first_map_needs_a_check_and_an_older_plan_moves_into_it(cfg):
+def test_syllabus_without_assessment_and_an_older_plan_moves_into_it(cfg):
     a = agent(cfg, use("course_map_init", goal="g", units=UNITS), SAY, measured=False)
-    list(a.send("draw it"))
-    assert "begin_probe" in results(a) and "course_map" not in a.learner.course("spanish")
+    list(a.send("Build my university syllabus"))
+    assert "Syllabus saved" in results(a) and a.learner.course("spanish")["course_map"]["units"]
+    assert "official syllabus" in a.system_prompt()[0]["text"]
     from uniharness.plan import build_plan
 
     a.learner.course("spanish")["active_plan"] = build_plan("Old", "", STEPS, [{"from": "vowels", "to": "words"}])
