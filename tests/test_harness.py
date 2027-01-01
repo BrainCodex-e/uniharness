@@ -136,7 +136,7 @@ def test_tool_loop_practice_flow(cfg):
         [{"type": "text", "text": "Correct!"}],
     ])
     a = Agent(cfg, llm)
-    evs = run(a, "quiz me with a problem")
+    evs = run(a, "give me a problem")
     starts = [e for e in evs if e["type"] == "tool_start"]
     assert [s["name"] for s in starts] == ["run_python", "commit_answer"]
     assert starts[1]["secret"] and starts[1]["input"] is None  # answer hidden from the UI

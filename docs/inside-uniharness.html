@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside UniHarness · A visual guide to the tutor</title>
+<style>
+:root{--paper:#f8f7f2;--white:#fffefa;--ink:#142e35;--soft:#53666a;--rule:#d5ded9;--sea:#077366;--mint:#d9f1e7;--purple:#6347ad;--lilac:#ece6ff;--rust:#ad5022;--peach:#fbe8d3;--blue:#295ea2;--ice:#dfedff;--nav:65px;--serif:Georgia,'Times New Roman',serif;--mono:ui-monospace,'DejaVu Sans Mono',monospace}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--nav) + 16px)}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 system-ui,sans-serif}
+button,select{font:inherit;color:inherit;cursor:pointer}button,a{touch-action:manipulation}button{background:transparent;border:none}
+a{color:var(--sea);text-underline-offset:3px}a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+h1,h2,h3,p,figure{margin:0}
+main,.top>div,footer{width:min(1480px,94%);margin:auto}
+.top{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--rule)}
+.top>div,nav,.row,.key,.controls,.chips,.version{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.top>div{height:var(--nav);justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-size:18px;letter-spacing:-.7px;font-weight:750;color:inherit;text-decoration:none}
+nav a{color:var(--soft);font-size:14px;font-weight:550;text-decoration:none;padding:7px 5px}
+nav a:is(:hover,[aria-current]){color:var(--sea);text-decoration:underline;text-underline-offset:7px}
+.version,.over,.src,.type,code,.kicker{font:12px/1.55 var(--mono)}
+.version{gap:8px;color:var(--soft)}.version i{height:7px;width:7px;border-radius:50%;background:var(--sea)}
+.over,.type,.kicker{text-transform:uppercase;font-weight:600;letter-spacing:1.25px;color:var(--sea)}
+header{padding:38px 0 24px;display:grid;grid-template-columns:1.12fr 1fr;gap:32px;align-items:end}
+h1,h2,.panel h3,.big{font-family:var(--serif);font-weight:400;letter-spacing:-.045em;line-height:1.06}
+h1{font-size:clamp(36px,4.6vw,74px)}h1 em{color:var(--sea)}
+header p,.intro p{font-size:clamp(16px,1.24vw,19px);max-width:66ch;color:#39545a}
+.box{border:1px solid #cbd8d2;background:var(--white);border-radius:20px;overflow:hidden;box-shadow:0 3px 10px #15292304}
+.work{display:grid;grid-template-columns:minmax(0,1fr) clamp(298px,25%,366px)}
+.scene,.graph{position:relative;isolation:isolate;background:radial-gradient(#617c6a20 .8px,transparent 1px) 0 0/17px 17px}
+.scene{aspect-ratio:1000/606;min-height:480px;align-self:center;width:100%}
+.wires{width:100%;height:100%;position:absolute;inset:0;z-index:-1;overflow:visible}
+.sea{--c:var(--sea);--f:var(--mint)}.purple{--c:var(--purple);--f:var(--lilac)}.rust{--c:var(--rust);--f:var(--peach)}.blue{--c:var(--blue);--f:var(--ice)}
+.node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--white);border:1px solid color-mix(in srgb,var(--c) 35%,var(--white));border-radius:15px;width:18.2%;height:22%;padding:5px 1px;line-height:1.25;box-shadow:0 3px 0 color-mix(in srgb,var(--c) 9%,var(--white));transition:background .2s,box-shadow .2s}
+.node:hover,.node[aria-pressed=true]{box-shadow:0 0 0 2px var(--c);background:var(--f)}
+.node svg{height:57%;width:88%;color:var(--c);overflow:visible}
+.node b{font-size:clamp(13px,1.12vw,17px);letter-spacing:-.035em}
+.node small{color:var(--soft);font-size:clamp(11px,.9vw,14px);margin-top:2px}
+.node .n{position:absolute;top:7px;left:9px;color:var(--c);font:11px var(--mono)}
+.node.core{background:var(--mint);border-color:var(--sea)}.node.core[aria-pressed=true]{box-shadow:0 0 0 3px var(--sea),0 0 0 9px #0773661a}
+.key{padding:13px 20px;gap:10px 23px;color:var(--soft);font-size:13px;border-bottom:1px solid var(--rule)}
+.key span{display:flex;align-items:center;gap:7px}
+.key i{width:23px;border-top:2px solid var(--c)}.key .rust i{border-top-style:dashed}.key .blue i{border-top-style:dotted}
+.panel{background:#f1f5ef;border-left:1px solid var(--rule);display:flex;flex-direction:column;padding:clamp(18px,1.8vw,28px);gap:15px;min-width:0}
+.panel h3{font-size:clamp(27px,2.2vw,36px)}
+.panel p,.explain,.aside,.copy p,li{color:#334e55;font-size:15px}
+.demo{border-left:3px solid var(--sea);padding:2px 0 2px 13px;font-size:14px;line-height:1.55}
+.demo .type{margin-bottom:7px;display:block;font-size:11px}
+.src{display:block;overflow-wrap:anywhere;font-size:11.5px;color:var(--soft)}
+.src a{display:inline-block;color:inherit;margin-right:10px}
+.panel .src{margin-top:auto}
+.controls{gap:8px}.btn,.chips button{font-size:14px;line-height:1.3;font-weight:600;background:var(--white);border:1px solid #bbc9c5;border-radius:8px;padding:10px 14px}
+.btn:hover,.chips button:hover{border-color:var(--sea);color:var(--sea)}
+.btn.primary,.chips button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.btn.primary:hover{background:var(--sea)}.btn[disabled]{opacity:.4;cursor:default}
+.chips{gap:5px}.chips button{padding:9px 13px}
+.wrap{padding:0 max(0px,calc((100% - 1210px)/2))}
+section{margin:84px 0 0}.intro{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:end;margin-bottom:26px}
+h2{font-size:clamp(35px,3.5vw,55px)}.over{margin-bottom:11px}h3{font-size:20px;line-height:1.2;letter-spacing:-.03em}
+.copy h3,.copy p,.copy .src{margin-bottom:12px}.copy>:last-child{margin-bottom:0}
+code{font-size:.88em;overflow-wrap:anywhere;background:#194b3c0c;padding:.13em .27em;border-radius:4px;color:#165f58}
+details{border-bottom:1px solid var(--rule)}summary{cursor:pointer;list-style:none;padding:18px 0;display:flex;align-items:center;justify-content:space-between;gap:15px;font-size:17px;font-weight:600;letter-spacing:-.025em}
+summary::-webkit-details-marker{display:none}summary:after{content:"+";font:24px/1 var(--mono);color:var(--sea)}details[open] summary:after{content:"−"}
+details .copy{padding:0 0 20px;max-width:90ch}
+.split,.trio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,40px)}
+.trio{grid-template-columns:repeat(3,minmax(0,1fr))}
+.band{padding:25px 0;margin-top:24px;border-top:1px solid var(--rule)}
+.qa{padding:22px clamp(16px,2.3vw,30px);background:var(--ink);color:#fcfff9;display:flex;flex-direction:column;gap:7px}
+.qa .type{color:#9cdcc8}.qa q{font:clamp(19px,2.1vw,28px)/1.35 var(--serif);letter-spacing:-.015em}
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--rule)}
+.graph{height:530px;min-width:0}.graph .node{width:17.7%;height:auto;min-height:68px;padding:9px 3px;border-radius:13px;box-shadow:none}
+.graph .node small{font:11px var(--mono);color:var(--c)}.graph .node b{font-size:14px}.graph .node.on{background:var(--f);border-color:var(--c)}
+.graph .node.on:before{content:"";height:7px;width:7px;background:var(--c);border-radius:50%;position:absolute;top:6px;left:7px}
+.graph .node[aria-pressed=true]{outline:2px solid var(--c);outline-offset:3px}
+.graph .node:focus-visible{box-shadow:0 0 0 6px #428be46b}
+.graph .node.off{background:#f6f7f4;color:#586b70;border:1px dashed #a6b4b4}.graph .node.off small{color:#53666a}
+.graph .node:hover{border-color:var(--ink)}.graph .node .tag{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--c);margin:0 0 3px}
+.stage{padding:16px 22px;background:#eff5ee;min-height:85px;border-bottom:1px solid var(--rule)}
+.stage b{color:var(--sea)}
+.excerpt{padding:19px;background:#eef3ef;font:13px/1.65 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap;border-radius:10px}
+.bridge-label{font:12px var(--mono);fill:var(--sea);paint-order:stroke;stroke:var(--white);stroke-width:8;stroke-linejoin:round}
+#part{border-top:1px solid var(--rule);padding:22px;display:grid;grid-template-columns:1fr 1fr;gap:26px}
+#part h3{margin-bottom:8px}
+#part ul{list-style:none;padding:0;margin:0}#part li{padding:3px 0;font-size:14px}#part .type{margin-bottom:6px}
+figcaption{margin-top:10px;font-size:13px;color:var(--soft)}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:10px;border-bottom:1px solid var(--rule);vertical-align:top}th{color:var(--soft);font-weight:600}
+tfoot td{border-bottom:0}
+</style>
+</head>
+<body>
+<style>
+.strip{display:flex;gap:0;margin:24px 0;border-block:1px solid var(--rule);padding:25px 0}
+.strip>div{flex:1;position:relative;padding:0 23px;border-left:1px solid var(--rule)}
+.strip>div:first-child{padding-left:0;border:none}.strip>div:last-child{padding-right:0}
+.strip>div+div:before{content:"→";position:absolute;left:-10px;top:2px;font:19px/1.4 var(--mono);background:var(--paper);color:var(--sea)}
+.strip b{display:block;margin-bottom:7px;font-size:18px;letter-spacing:-.04em}
+.strip p,.small{font-size:14px;color:var(--soft)}.strip .type{display:block;font-size:11px;margin-bottom:8px}
+#evidence{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:linear-gradient(115deg,#e5f3eb,#f8f4ea 50%,#ece9fa);padding:34px;gap:20px}
+.sheet{position:relative;margin:0 auto;padding:26px 25px;width:min(100%,370px);border:1px solid #b4c6c0;box-shadow:4px 5px var(--white),5px 6px #c6cec4,10px 11px #ffffffa0;border-radius:5px;background:var(--white)}
+.sheet .type{font-size:11px;margin-bottom:18px;letter-spacing:.7px}.sheet p{font:18px/1.5 var(--serif);margin-bottom:8px}
+.sheet mark{background:var(--peach);color:var(--ink)}.bridge{text-align:center;color:var(--rust);font:13px/1.6 var(--mono)}
+.bridge svg{display:block;margin:0 auto 10px;max-width:110px;width:100%}
+.pad{padding:clamp(18px,2.4vw,32px)}
+.big{display:block;font-size:clamp(32px,3vw,46px)}
+.meter{display:flex;align-items:stretch;margin:7px 0 15px;height:29px;border-radius:5px;overflow:hidden;background:#ebefec}
+.meter i{display:block;background:var(--c)}.meter i+i{border-left:2px solid var(--white)}
+.amount{display:flex;justify-content:space-between;gap:15px;align-items:center;font-size:14px}.amount b{font:14px var(--mono)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin-bottom:16px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px}
+#tokens .box{margin-bottom:22px}
+#tokens .copy h3{margin-bottom:18px}
+.with-rule{border-left:1px solid var(--rule);padding-left:clamp(20px,3vw,42px)}
+#gain{font-weight:600;color:var(--sea)}
+#storage td:nth-child(1){width:26%}#storage td:nth-child(2){width:40%}
+footer{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;border-top:1px solid var(--rule);margin-top:65px;padding:24px 0 42px;color:var(--soft);font-size:13px}
+@media(min-width:1120px){.scene{min-height:495px}}
+@media(max-width:1119px){.work{display:block}.scene{max-height:600px}.panel{border-left:none;border-top:1px solid var(--rule);display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:10px 25px}.panel .kicker,.panel h3,.panel p,.panel .src{grid-column:1}.panel .controls{grid-column:2;grid-row:4}.panel .demo{grid-column:2;grid-row:2/4}.panel h3{font-size:28px}.version{display:none}.node b{font-size:16px}.node small{font-size:13px}}
+@media(max-width:810px){header,.intro{display:block}header p,.intro p{margin-top:14px}.node b{font-size:14px}.node small{font-size:11.5px}nav{gap:7px}nav a{font-size:13px;padding-inline:2px}.strip>div{padding-inline:16px}.split,.trio{grid-template-columns:1fr}.with-rule{border:0;padding:0}.graph .node b{font-size:13px}#evidence{padding:22px;gap:15px}.sheet{padding:18px}.sheet p{font-size:16px}.bridge{font-size:11px}.bridge svg{max-width:65px}}
+@media(max-width:670px){
+:root{--nav:54px}main,.top>div,footer{width:94%}
+.top>div{gap:6px}.brand{font-size:0;gap:0}.brand svg{width:25px}nav{gap:9px}nav a{font-size:12px;padding:7px 0}nav a:last-child{display:none}
+header{padding:24px 3px 18px}header p,.intro p{font-size:15px}
+.scene{aspect-ratio:auto;min-height:0;height:690px;max-height:none}.node{width:39%;height:12.2%;border-radius:10px}.node svg{height:51%}.node b{font-size:13px}.node small{font-size:10.8px;margin:1px 0 0}.node .n{font-size:10px;left:5px;top:4px}
+.key{padding:10px 12px;gap:7px 13px;font-size:12px}.key i{width:17px}
+.panel{display:flex;align-items:stretch}.panel .controls{order:-1}.controls .btn{min-height:44px}.panel p,.demo,.aside{font-size:14px}
+section{margin-top:56px}.intro{margin-bottom:20px}.chips button,.btn{font-size:13px;padding:8px 10px;min-height:42px}
+.toolbar{padding:13px;gap:9px}.stage,#part{padding:15px;font-size:14px}#part{display:block}#part ul{margin-top:11px}
+.graph{height:640px}.graph .node{width:28%;min-height:70px;padding:6px 2px}.graph .node .tag{font-size:9px;letter-spacing:0}.graph .node b{font-size:12px}.graph .node.on:before{width:5px;height:5px;top:4px;left:4px}
+.strip{display:block;padding:0;border-bottom:none}.strip>div,.strip>div:first-child{padding:12px 0;border-left:0;border-bottom:1px solid var(--rule)}.strip>div+div:before{display:none}.strip .type,.strip b{margin-bottom:3px}
+#evidence{display:flex;flex-direction:column;padding:20px 16px 28px}.bridge{font-size:13px;display:flex;align-items:center;gap:15px;margin:8px 0}.bridge svg{transform:rotate(90deg);margin:0;width:40px}
+th,td{font-size:12px;padding:8px 5px;overflow-wrap:anywhere}
+#storage table,#storage tbody,#storage td{display:block;width:100%!important}#storage tr{display:block;border-bottom:1px solid var(--rule);padding:13px 0}#storage td{border:0;font-size:14px;padding:3px 0}#storage thead{display:none}
+}
+@media(max-width:385px){nav{gap:7px}nav a{font-size:11.5px}.chips button{padding:8px 7px;font-size:12px}.node small{font-size:10px}.key{font-size:11px;gap:7px 11px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{.top,button:not(.node),footer a{display:none}.box,.strip,details,table,.graph{break-inside:avoid}.panel{display:block}.scene{height:510px}.work{display:block}section{margin-top:35px}.box{overflow:visible}*{print-color-adjust:exact}}
+</style>
+<div class="top"><div>
+<a class="brand" href="#map" aria-label="UniHarness map"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="9" fill="#0c655c"/><path d="M8 9v8a8 8 0 0 0 16 0V9m-8 2v13" stroke="#fff" stroke-width="1.8"/><g fill="#a4ebc7"><circle cx="8" cy="9" r="2.5"/><circle cx="16" cy="11" r="2.5"/><circle cx="24" cy="9" r="2.5"/></g></svg>UniHarness</a>
+<nav aria-label="Guide"><a href="#map">System</a><a href="#recall">Recall</a><a href="#pages">Pages</a><a href="#tokens">Tokens</a><a href="#learning">Learning</a><a href="#storage">Storage</a></nav>
+<span class="version"><i></i>two-tabs / 223010d</span>
+</div></div>
+<main>
+<header id="map"><h1>How your tutor <em>remembers</em></h1>
+<p>UniHarness looks up what you’ve studied, gives the tutor a short note, then lets it ask for more. Follow a question through the system or select any part to see what it does.</p></header>
+<div class="box work">
+<div style="align-self:center"><div class="key"><span class="sea"><i></i>Automatic</span><span class="rust"><i></i>On request</span><span class="blue"><i></i>Saved for later</span><span class="purple"><i></i>Tutor model</span></div>
+<div class="scene" id="scene" role="group" aria-label="How a question becomes a reply"></div></div>
+<aside class="panel" aria-label="Component details">
+<div class="kicker" id="step"></div><h3 id="name" aria-live="polite"></h3><p id="description"></p><div id="example" class="demo"></div><div class="src" id="files"></div>
+<div class="controls"><button class="btn" id="prev" aria-label="Previous part">←</button><button class="btn primary" id="next">Start tour →</button><button class="btn" id="overview">Map</button></div>
+</aside></div>
+<div class="wrap">
+<div class="strip" aria-label="The model and tool loop">
+<div><span class="type">01 · Prepare</span><b>One question arrives</b><p>The app gathers the chat, instructions, available tools and relevant memories.</p></div>
+<div><span class="type">02 · Decide</span><b>The tutor responds</b><p>It can write an answer, request one or more tools, or do both in a single step.</p></div>
+<div><span class="type">03 · Repeat ↺</span><b>Tools return results</b><p>The tutor reads what came back. It can request another tool. Each new model call can cost tokens.</p></div>
+<div><span class="type">04 · Finish</span><b>The reply ends</b><p>With no tool request left, control returns to you. UniHarness saves the chat and checks for new knowledge.</p></div>
+</div>
+<details><summary>Who runs this loop when I switch models?</summary><div class="copy">
+<p><b>Direct API.</b> UniHarness runs the loop. It builds one context note for the reply. Each step refreshes the instructions, available tools and working copy of history, then streams the model’s output. It pairs each tool request with its result using an ID, saves the batch and calls the model again. The default limit is 24 steps. A step can request several tools. An error or a limit can also end a turn.</p>
+<p><b>Claude Code.</b> Its SDK runs the loop and gets the same configured step limit. It can resume its own conversation when its history matches the app’s. UniHarness sends only changes to the note on resume. A switch or a new history cutoff can force a fresh start with rendered history.</p>
+<p><b>Codex and Gemini CLI.</b> The app prepares the prompt again for each turn. The external agent runs its own loop and calls UniHarness tools through a local bridge called MCP. The API loop’s step limit does not control these CLIs. When a backend fixes its tool list for the turn and the tutor loads another group, the app can issue one follow-up turn to make it available.</p>
+<p>All three paths share the same tool checks. If a tool is blocked during a lesson phase or fails, the model gets an error result so it can adjust. The chat can show a short label even when the model receives much more text.</p>
+<div class="src">agent.py:773,893 subscription.py:103 cli_agents.py:68,306 turns.py:323,398 toolhost.py:54</div></div></details>
+<details><summary>What goes into a request besides memory?</summary><div class="copy">
+<p>The system instructions combine the teaching rules, your profile, a list of available modes and the active tool groups’ guidance. The current subject adds conventions, glossary entries and filenames. The chosen mode and lesson phase can change the instructions.</p>
+<p>Beside the newest message, a private <code>&lt;app_context&gt;</code> note can contain the time, deadlines, learner progress, assessment, active plan, parked questions, returned branches, selected memories and the coach’s advice. These items have different origins. The current plan comes straight from the session. Choosing facts by relevance is retrieval.</p>
+<p>History and tool descriptions also travel to the tutor. A message like <code>/help</code> can be answered entirely in the app. During a mock exam, an answer can be recorded without requesting tutor feedback.</p>
+<div class="src">agent.py:180,265,321,390,677 tools/learner.py:240</div></div></details>
+<section id="recall">
+<div class="intro"><div><div class="over">01 / Automatic memory</div><h2>Watch one fact lead to another</h2></div>
+<p><b>RAG</b> means retrieval-augmented generation. The app finds useful information and adds it to the model’s input before it writes. Here, saved connections also guide the search. That’s the graph part of Graph RAG.</p></div>
+<figure><div class="box">
+<div class="qa"><span class="type">Example question · Probability</span><q>How do I find the distribution of X + Y if X and Y are independent?</q></div>
+<div class="toolbar">
+<div class="chips" id="modes" role="group" aria-label="Search method"><button aria-pressed="true">Words only</button><button aria-pressed="false">Words + meaning</button></div>
+<div class="chips" id="rounds" role="group" aria-label="Retrieval stage"><button>Match</button><button>Hop 1</button><button>Hop 2</button><button>Hop 3</button><button>Brief</button></div>
+</div>
+<div class="stage" id="explanation" aria-live="polite"></div>
+<div class="graph" id="graph" role="group" aria-label="Twelve example memories with fifteen links"></div>
+<div id="part" aria-live="polite"></div>
+</div><figcaption>Recorded on a small invented library using the real memory code. A dot marks an active node. Numbers show accumulated relevance, never confidence or mastery. Select any node to see its links. The example starts with word search so the effect of each hop is visible.</figcaption></figure>
+<div class="trio band">
+<div class="copy"><h3>1. Find starting points</h3><p>The search combines up to 2,000 characters of the latest user text with the lesson goal, current step title and assessment goal when present. A matching item is a <b>seed</b>. A course is too broad to be a seed.</p><p>Word search found one fact through “independent.” Meaning search also recognized related ideas. On a graph this small, every eligible item made its list.</p><div class="src">agent.py:307,669 memory.py:283</div></div>
+<div class="copy"><h3>2. Follow the links</h3><p>For three rounds, each active item passes some relevance to its neighbors. A fact can lead to a concept, which can lead to a known mistake. The question never had to mention the mistake.</p><p>Links work in both directions for recall. A prerequisite still has a direction when the tutor explains which idea comes first.</p><div class="src">memory.py:45,204,316</div></div>
+<div class="copy"><h3>3. Pack the brief</h3><p>Only items strong enough for their category make the initial selection. The current lesson can bring back its own prerequisites and mistakes. A final pass can add facts needed to explain a chain of reasoning.</p><p>The tutor sees text with statements, progress and sources. The app draws a wider set of matches in the brain view.</p><div class="src">memory.py:333,347,372 brain.py:262</div></div>
+</div>
+<details id="packet"><summary>Read the memory text the tutor receives</summary><div class="copy">
+<p id="packetNote"></p>
+<pre class="excerpt" id="briefText"></pre>
+<p>Only the retrieval portion of the note is shown. The app adds the rest of the current context separately. Both versions come from the same synthetic records. The scripted turn used the hybrid version.</p>
+<div class="src">memory.py:372 agent.py:307,321</div></div></details>
+<details><summary>How does the app combine exact words and similar meanings?</summary><div class="copy">
+<p><b>Words.</b> BM25 favors distinctive matching words. If a memory scores zero, overlapping groups of three characters can rescue near matches. For example, “filter” and “filters” share several groups. In the current subject, a positive lexical score gets a 1.25× boost.</p>
+<p><b>Meaning.</b> The optional local model <code>multilingual-e5-small-q8</code> turns each text into 384 numbers called an embedding. Similar directions suggest similar meaning, even across languages. A query and a passage get different prefixes. The encoder reads at most 512 of its own tokens per item. It runs on the CPU, outside the tutor.</p>
+<p><b>Combining lists.</b> Reciprocal rank fusion uses positions because the two score scales differ. A first place contributes 1/61, second place 1/62, and so on through the best 50 from each list. An item appearing in both earns both contributions. When semantic matches exist, the combined score gets a 1.25× current-subject boost too. The top 12 become seeds, with the best scaled to 1.</p>
+<p>With more than 24 missing memory texts, the app starts embedding in the background and can use vectors already available. If the model is absent or a query fails, it can still use the word results. A vector hit can be weak. On this tiny example, all ten non-course nodes became hybrid seeds. More matches alone tell us little about search quality.</p>
+<div class="src">search.py:20,37 memory.py:256,283 docindex.py:35,82</div></div></details>
+<details><summary>Why does a mistake light up before the old lesson?</summary><div class="copy">
+<p>Start with the probability fact at 1. It has two links. Each neighbor receives the current score times the link weight times 0.85, divided by the square root of the number of outgoing neighbors. That last step reduces the influence of busy hubs. Scores accumulate, so a node can finish above 1.</p>
+<p>The fact passes about <b>0.481</b> to its concept (weight 0.8) and <b>0.240</b> to its source (0.4). The concept has five links. In the next round, it passes about <b>0.183</b> to the mistake (1.0) and <b>0.165</b> to convolution (0.9). The old lesson is another hop away. It ends at <b>0.042</b>, below the automatic cutoff of about 0.147 in this run.</p>
+<p>The brain animation can include up to 40 non-course nodes before selection. A glowing node can be useful in the search even if the final note omits it.</p>
+<div class="src">memory.py:45,316,347 agent.py:999</div></div></details>
+<details><summary>What can fit in the brief, and how can the tutor ask for more?</summary><div class="copy">
+<p>These are the first selection limits. A candidate has to score strictly above the cutoff, relative to the strongest activated item.</p>
+<table><thead><tr><th>Result</th><th>Automatic brief</th><th>brain_search</th></tr></thead><tbody>
+<tr><td>Cutoff</td><td>12%</td><td>2%</td></tr>
+<tr><td>Facts</td><td>5</td><td>10</td></tr><tr><td>Concepts</td><td>4</td><td>6</td></tr><tr><td>Mistakes</td><td>3</td><td>4</td></tr><tr><td>Past lessons</td><td>2</td><td>3</td></tr><tr><td>Sources</td><td>2</td><td>4</td></tr><tr><td>Exams</td><td>1</td><td>2</td></tr>
+</tbody></table>
+<p>The brief can then prioritize the current step and its direct prerequisites, taking up to five concepts total and front-loading associated mistakes. A reasoning chain can add up to three facts to the brief or eight to the broader search. These are item counts. A long fact consumes more tokens than a short one.</p>
+<p>In the word-only example, <code>brain_search</code> brings back the old lesson, quiz and related facts that the brief skipped. <code>brain_node</code> can open a particular node to inspect its neighbors or the reasons behind a fact.</p>
+<div class="src">memory.py:333,363,372 tools/brain_tools.py:15,35 brain.py:262</div></div></details>
+</section>
+<section id="pages">
+<div class="intro"><div><div class="over">02 / On-demand retrieval</div><h2>Where the files come in</h2></div><p>A saved fact might name a lecture. To check the actual wording, the tutor can search your files and open the relevant page. This is a second RAG path, triggered by a tool request.</p></div>
+<figure><div class="box" id="evidence">
+<div class="sheet"><div class="type">Probability · sums.md · 1</div><p>For independent continuous random variables with densities, the density of their sum is <mark>the convolution</mark> of the two densities.</p><p class="small">For each possible total, convolution combines all pairs of contributions that give that total.</p></div>
+<div class="bridge"><svg viewBox="0 0 110 32" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 16h102" stroke-dasharray="4 4"/><path d="m12 9-8 7 8 7m86-14 8 7-8 7"/><circle cx="55" cy="16" r="13" fill="#fffaf1"/><path d="M51 12a4 4 0 1 1 6 4q-2 1-2 3m0 2v2"/></svg>Suggested link<br>Unverified</div>
+<div class="sheet"><div class="type">Signals · filters.md · 1</div><p>In a linear time-invariant system the output is <mark>the convolution</mark> of the input and the impulse response.</p><p class="small">For each possible total, convolution combines all pairs of contributions that give that total.</p></div>
+</div><figcaption>Real search result from 22 invented pages. The Probability search returned the left page. A separate comparison suggested the Signals page on the right. The shared sentence was included deliberately to make the mechanism visible.</figcaption></figure>
+<div class="strip">
+<div><span class="type">Index</span><b>Prepare the library</b><p>Extract PDF pages or split plain text into 1,500-character chunks. Reuse identical files by content. Add available descriptions of figures.</p></div>
+<div><span class="type">Search</span><b>Find a passage</b><p><code>search_materials</code> ranks words and, when available, meaning. The default is five results with up to 900 characters each, plus labels and possible links.</p></div>
+<div><span class="type">Read</span><b>Open the page</b><p><code>read_material</code> can request a page range. It defaults to the first eight. Text is clipped at 30,000 characters. A visual check can add up to four PDF page images.</p></div>
+<div><span class="type">Check</span><b>Compare subjects</b><p>For a suggested link, the tutor is told to read both pages and save what matches and what differs, or reject the pair. This instruction still depends on tutor behavior.</p></div>
+</div>
+<details><summary>Where does the GraphRAG Zero idea appear?</summary><div class="copy">
+<p><code>Connections.of</code> implements a small local idea inspired by GraphRAG Zero. After a successful search within a named subject other than General, the code compares the matches with pages from other subjects. It reuses the existing vectors. No tutor reads the entire library to produce suggestions.</p>
+<p>The comparison needs a working embedder and at least 20 eligible pages with vectors across the library. It skips pages with fewer than eight qualifying words and repeated boilerplate. It subtracts the average vector and, for large enough groups, the average for Hebrew or other pages. This reduces matches caused by shared wording or language.</p>
+<p>For a new match, the centered similarity must reach 0.24, and the pair must be among each other’s top three by subject. By default up to two links are appended. Saved explanations get priority among candidates. Rejected pairs are skipped. A failed link lookup still leaves the ordinary search results available.</p>
+<p><code>save_connection</code> stores the decision in <code>brain/links.json</code>, keyed by the pages’ content. A positive decision needs both a similarity and a difference. This path does not update mastery or insert a prerequisite in the memory graph. The code uses its own page comparison and graph walk. It does not run the full GraphRAG Zero system.</p>
+<div class="src">tools/materials.py:325,358 links.py:24,49,80,110,131</div></div></details>
+<details><summary>Does uploading a PDF make the tutor learn the whole book?</summary><div class="copy">
+<p><b>Attach.</b> The web server saves originals. Within a single message it considers the shortest PDFs first and allocates a shared budget of 20 pages to whole files. A file that won’t fit becomes a pointer. A 6-page handout and a 90-page book therefore send the handout and a reference to the book. How an included PDF reaches the model depends on the backend. Text uploads can still add up to 60,000 characters each.</p>
+<p><b>Index.</b> The page index can search course files and eligible chat attachments. It caches text by file and vectors by content. Word search uses filenames, descriptions and text. Meaning search takes the better similarity from the text and description when both exist. If more than 24 pages need vectors, that search uses words while indexing runs in the background. Scans without readable text or a description can be missed.</p>
+<p><b>Import.</b> A separate brain import can send extracted text to a model to create sourced facts and reasoning chains. Generating descriptions of picture-heavy pages can also use a model. These are additional operations with their own costs.</p>
+<div class="src">server.py:278 docindex.py:152,195,219,295,343 tools/materials.py:58,215,245 tools/brain_tools.py:56 brain.py:595</div></div></details>
+<details><summary>Can it look up my old messages or search the web?</summary><div class="copy">
+<p><code>search_this_chat</code> becomes available once the chat has been shortened. It uses word search over the older rendered transcript. Up to four matching entries, each clipped to 3,000 characters, return in chronological order. It can recover a phrase or a previous tool result that a stored fact left out.</p>
+<p>With web research enabled and the tools available, <code>web_search</code> returns candidates and <code>web_fetch</code> returns page content. These make network requests. <code>brain_import_url</code> can separately extract facts from up to 60,000 characters and keep the URL as a source. Ordinary search alone does not perform that import.</p>
+<div class="src">tools/session_tools.py:132 turns.py:427 tools/web_tools.py:16,32,47</div></div></details>
+</section>
+<section id="tokens">
+<div class="intro"><div><div class="over">03 / Context and cost</div><h2>What the tutor has to read</h2></div><p>A token is a small piece of text. Model input includes the instructions, descriptions of available tools and messages, including retrieved text. The local search itself spends no tutor tokens.</p></div>
+<div class="box pad split">
+<div class="copy"><h3>Tool descriptions in one request</h3>
+<div class="amount"><span>All 64 registered tools</span><b>≈ 12,149</b></div><div class="meter"><i class="purple" style="width:100%"></i></div>
+<div class="amount"><span>33 offered in this turn</span><b>≈ 4,757</b></div><div class="meter"><i class="purple" style="width:39.16%"></i></div>
+<p id="gain">About 7,392 fewer tokens of tool descriptions in this example.</p>
+<p>The app sends core tools and relevant groups. Some groups are triggered by the message, subject or mode. The tutor can ask for more. The comparison changes only the list of tool descriptions.</p>
+<div class="src">agent.py:127,145 tools/groups.py:13,75</div></div>
+<div class="copy with-rule"><h3>One question, three model requests</h3>
+<div class="legend"><span><i class="sea"></i>Instructions</span><span><i class="purple"></i>Tools</span><span><i class="rust"></i>Messages</span></div>
+<div id="requests"></div>
+<p>Each tool result becomes more text to read. The tutor first requested a search, then opened the Probability page, then answered. It left the Signals suggestion unverified.</p>
+<div class="src">agent.py:802,835,881 llm.py:50,209</div></div>
+</div>
+<div class="aside"><b>How to read these estimates.</b> I captured the three request objects passed to the project’s scripted tutor and counted serialized UTF-8 bytes divided by four, using the app’s own estimator. The first request included a note of about 331 tokens. Roughly 265 of those came from hybrid memory. The repeat calls reuse the same note. The totals show input size before any cache discount. They exclude replies and background jobs. Actual tokenization, caching and billing depend on the backend.</div>
+<details><summary>See the request breakdown and the effect of a wider search</summary><div class="copy">
+<table><thead><tr><th>Request</th><th>Rules</th><th>Tools</th><th>Messages</th><th>Total</th></tr></thead><tbody>
+<tr><td>1 · Ask</td><td>5,218</td><td>4,757</td><td>379</td><td>10,355</td></tr>
+<tr><td>2 · Search returned</td><td>5,218</td><td>4,757</td><td>730</td><td>10,706</td></tr>
+<tr><td>3 · Page returned</td><td>5,218</td><td>4,757</td><td>868</td><td>10,845</td></tr>
+</tbody></table>
+<p>These estimates use the complete serialized parts together, so rounding individual parts down loses one token per row. The last request represents about 10,845 tokens of context. Adding the three request sizes gives about 31,906 input tokens presented across the loop, including repeated text. Neither number measures a bill.</p>
+<p>For the same example with word search alone, the automatic memory text was about 142 tokens. The broader <code>brain_search</code> result was about 258. With embeddings, both were about 265. Even a strict brief can include every eligible item in a tiny library.</p>
+<p>These measurements use the <code>FakeLLM</code> request capture. Its scripted usage counters are placeholders and were excluded. A real API backend may report token counts directly, including cached input. The CLI path estimates its own formatted prompt.</p>
+<div class="src">llm.py:50,209 agent.py:881 cli_agents.py:327</div></div></details>
+<details><summary>What gets trimmed, cached or sent only once?</summary><div class="copy">
+<p><b>Fewer inputs.</b> The app chooses relevant memory, offers selected tool groups, limits page excerpts and can substitute pointers for large PDFs. Images can be resized. Fetching or opening more material adds tokens back.</p>
+<p><b>API history.</b> Old tool outputs are replaced with a placeholder in batches. At the default setting of 10, 19 results still fit. At 20, the oldest 10 are trimmed. With 27, the latest 17 stay. Images and documents age out in batches of four user-role messages, which can include tool results. Old signed reasoning blocks are omitted outside the current loop. The stored conversation stays intact.</p>
+<p><b>Reusing a prompt.</b> Stable instructions go first. The changing note goes beside the newest message. The Anthropic API path marks reusable boundaries before the latest user message and at the end. A cache hit can reduce repeat work and cost while the text still occupies context. Support and hits vary.</p>
+<p><b>Resuming a chat.</b> When Claude Code can resume, the app hashes previously sent sections and memory lines and leaves out repeats. Other API requests and stateless CLI turns rebuild their notes. The plain-text handover keeps up to 160,000 characters, shortening tool results to 400 characters and favoring the beginning and end of long histories.</p>
+<p><b>Local vector caches.</b> Saving vectors saves CPU work when the app restarts. It does not shrink a passage once that passage is part of a model request.</p>
+<div class="src">agent.py:321,354 llm.py:91,131 subscription.py:112 turns.py:398,414,470 memory.py:217 docindex.py:246</div></div></details>
+<details><summary>What happens when the chat grows past 60,000 tokens?</summary><div class="copy">
+<p>The default threshold is 60,000 tokens of reported or estimated context, or 180,000 characters of rendered history. The app also needs enough older turns to move. It keeps the five latest learner turns with their replies, initially requiring two older learner turns and later five more to move the cutoff again.</p>
+<p>It first checks that extraction has covered the old tutor text and that there are stored facts for this chat or its lineage. If needed, a background model can extract the missing facts. If extraction fails or there are no facts to use, the app leaves that history in place.</p>
+<p>The app then builds a replacement note locally from up to 40 facts within a 6,000-character fact budget, 15 answer records, 25 learner requests, 10 tool summaries and attached filenames. This particular note needs no summary model call. An ordinary end-of-session summary is a separate operation. The full transcript remains searchable.</p>
+<div class="src">config.py:47 agent.py:509 older.py:19,46,61,95</div></div></details>
+</section>
+<section id="learning">
+<div class="intro"><div><div class="over">04 / Feedback and storage</div><h2>What changes for next time?</h2></div><p>The app keeps what the tutor explained separate from what you demonstrated. A stored fact can be correct even when your last answer was wrong. The next question can bring back both.</p></div>
+<div class="box pad split">
+<div class="copy"><div class="over">Knowledge • Brain</div><h3>“The densities combine by convolution.”</h3><p>A tutor can add a statement with <code>brain_add</code>. The background reader can also extract facts from new tutor prose. The app keeps sources, concept names, course tags and chains such as “these two premises support this conclusion.”</p><p>It can reuse an existing statement across courses. Seeing a statement in this store doesn’t establish whether you can use it.</p><div class="src">brain.py:87,141,166,538 tools/brain_tools.py:26</div></div>
+<div class="copy with-rule"><div class="over">Progress • LearnerModel</div><h3>“I added the densities point by point.”</h3><p>A recorded answer can change the mastery score, review date and list of mistakes for one concept in one course. The same concept can have a different status elsewhere.</p><p>For example, from 0.50 a recorded correct answer moves mastery to 0.65. A wrong answer from that same starting score moves it to 0.30 and schedules review in 12 hours. These are app rules, not a measured probability of understanding.</p><div class="src">tools/learner.py:26,99,124,283</div></div>
+</div>
+<div class="strip">
+<div><span class="type">Lesson · 1</span><b>Find the starting point</b><p>A lesson can start with an introduction and an opening check. The normal web flow requires at least two probe questions after the start card.</p></div>
+<div><span class="type">Lesson · 2</span><b>Draw the plan</b><p><code>probe_done</code> records assessed concepts. <code>plan_init</code> creates the map and saves prerequisite links. The tutor asks you to confirm the plan.</p></div>
+<div><span class="type">Lesson · 3</span><b>Teach and check</b><p>The tutor focuses on a step. Your answer comes back as another turn. A tool can record evidence and update progress. “Taught” alone can lift the score to 0.30.</p></div>
+<div><span class="type">Lesson · 4 ↺</span><b>Adjust the next step</b><p>The coach uses the outcome and prerequisites to suggest moving on, trying another example or revisiting a gap. The next brief can include that advice.</p></div>
+</div>
+<div class="src">agent.py:724,923 tools/brain_tools.py:116 tools/plan_tools.py:25,58,87 coach.py:89</div>
+<details><summary>When does the background model run?</summary><div class="copy">
+<p>The transcript is saved at the end of the turn. Once at least 6,000 new characters of tutor prose have accumulated by default, the app can launch the background reader. It skips the learner’s guesses and raw tool results. The reader can use the tutor’s backend or a separately configured one.</p>
+<p>For each chunk the code looks up up to 30 related existing facts to help the model reuse names and IDs. It requests structured facts and chains. A second model check can resolve possible duplicates. A local overlap check can merge very similar statements at a threshold of 0.82. The app advances its reading position after extraction returns successfully.</p>
+<p>Other triggers can run sooner. A subject switch or a quiet wrap-up can try extraction from 200 characters. The <code>end_session</code> tool uses 300. When the last active browser tab leaves a chat, the server can wrap it up. Managed mode also checks for 20 minutes of inactivity. A wrap-up can separately request a summary and next steps, using up to the last 24,000 characters of transcript.</p>
+<p>These operations can consume model tokens even after the visible answer. There is no training step here. Next time, the app can retrieve different records and put them in the prompt.</p>
+<div class="src">agent.py:490,597,619 brain.py:483,519,553 backends.py:215 server.py:127,150,166 tools/session_tools.py:96</div></div></details>
+<details><summary>What happens to branches and quick side questions?</summary><div class="copy">
+<p>A branch copies the lesson conversation up to the fork into a new session. Its reading position starts at the fork so it skips extracting the same lesson again. When it closes, a short summary can go back to the parent. The main lesson can keep its place.</p>
+<p>A quick side question uses a separate completion with up to 6,000 characters of rendered history and a broader memory lookup. It has no tool loop. The question and answer live in the session’s side list.</p>
+<div class="src">branches.py:21,44,64 agent.py:1029,1046</div></div></details>
+</section>
+<section id="storage">
+<div class="intro"><div><div class="over">05 / File guide</div><h2>Where to look in the code</h2></div>
+<p>Paths below use the default <code>data/</code> folder. The combined memory graph is a view built from several records. It refreshes when the underlying versions or session index change.</p></div>
+<table><thead><tr><th>Part</th><th>Saved under data/</th><th>Where it is used</th></tr></thead><tbody>
+<tr><td><b>Chat history</b></td><td><code>sessions/&lt;id&gt;.json</code>, <code>sessions/_index.json</code></td><td>Messages, questions, plan, summaries of tool calls and the cutoff for older messages.<div class="src">session.py:120,171 agent.py:464</div></td></tr>
+<tr><td><b>Facts and reasons</b></td><td><code>brain/graph.json</code></td><td>Statements, chains, sources, imports and prerequisite links.<div class="src">brain.py:52,67</div></td></tr>
+<tr><td><b>Progress and names</b></td><td><code>learner.json</code>, <code>concepts.json</code></td><td>Per-course evidence, exams, reviews, active plans and concept aliases.<div class="src">tools/learner.py:49 concepts.py:43</div></td></tr>
+<tr><td><b>Searchable memory</b></td><td>Rebuilt in memory. Vectors in <code>index/memory_vectors.npz</code></td><td>Seven node types and eleven kinds of links. Includes titles and available summaries for up to 400 listed chats.<div class="src">memory.py:85,110,153,217</div></td></tr>
+<tr><td><b>Course and chat files</b></td><td><code>courses/&lt;subject&gt;/</code>, <code>sessions/&lt;id&gt;_files/</code></td><td>Originals remain available for a targeted search or page read.<div class="src">server.py:278 tools/materials.py:215</div></td></tr>
+<tr><td><b>Page index</b></td><td><code>index/pages.json</code>, <code>index/described.json</code>, <code>index/vectors.npz</code></td><td>Extracted text, generated page descriptions and optional page vectors.<div class="src">docindex.py:195,213,246</div></td></tr>
+<tr><td><b>Page decisions</b></td><td><code>brain/links.json</code></td><td>Explained and removed page pairs. New suggestions are computed when needed.<div class="src">links.py:36,110</div></td></tr>
+</tbody></table>
+<p class="small" style="margin-top:20px">Source links point to this checkout’s Python files under <code>uniharness/</code>. The numbers are line references for commit <code>223010d</code>. They may shift after edits. All examples use synthetic study material. This guide reads no personal files.</p>
+</section>
+</div></main>
+<footer><span>UniHarness · two-tabs / 223010d · Local walkthrough</span><a href="#map">Back to the system ↑</a></footer>
+<script>
+const $=id=>document.getElementById(id);
+const small=matchMedia('(max-width:670px)');
+const ink='var(--ink)', sea='var(--sea)', rust='var(--rust)', blue='var(--blue)', purple='var(--purple)';
+const cards=[
+['Your question','Start here','blue','The app opens your chat','The web server saves attachments, checks that this chat is free and passes your message to the agent. It sends your browser a stream of text, tool activity and state updates. The agent records your question and identifies relevant tool groups.','How do I find the distribution of X + Y if X and Y are independent?','server.py:278 agent.py:464,677'],
+['Knowledge','Facts and reasons','sea','What has been taught?','Brain stores individual statements, the ideas they concern and where they came from. It can link several supporting statements to a conclusion. A fact encountered in two subjects can reuse one record with both subject tags.','A stored fact says to convolve the two densities. Its source points to sums.md.','brain.py:87,141,166'],
+['Learner record','Answers and gaps','sea','What did you understand?','The learner record tracks outcomes, mistakes, confidence and review dates by subject. A common concept name lets the graph connect subjects while preserving separate progress. It also supplies a short course overview directly to the note.','Your previous attempt added densities point by point. That mistake is a useful clue for the tutor.','tools/learner.py:99,124,240 concepts.py:43'],
+['Past chats','Titles and summaries','sea','Which lesson might help?','The memory graph takes titles and available summaries from the session index and learner record. It can connect a lesson to what was taught and practised there. The working history of this chat travels separately.','An earlier Signals lesson on filters used convolution. The full transcript can stay on disk.','memory.py:145,167 session.py:171'],
+['Memory graph','Automatic recall','sea','Find the useful connections','This is a searchable view across records. A word or meaning match lights up an item. Three rounds of following links can surface prerequisites, old mistakes or a source. The app ranks and filters those items locally.','Follow the path from the density rule to sums, then to the mistake and to convolution. Try it in the Recall section.','memory.py:110,283,316,372'],
+['Context note','Selected text','sea','Give the tutor a brief','The agent writes a note with matching memories, current progress, the plan and next-step advice when available. It adds the note beside your latest message. The raw chat you read does not contain copies of these notes.','The tutor gets both the density rule and a warning to check the earlier mistake.','agent.py:265,307,321'],
+['Instructions','Mode and tools','purple','Set up the tutor','The system prompt supplies teaching rules, your profile and mode, course conventions and the current phase. Separate tool descriptions tell the tutor what it can ask the app to do. The app only offers the relevant groups.','This example sent 33 of 64 tool descriptions. A circuits lesson could load a different set.','agent.py:127,145,180 tools/groups.py:75'],
+['Tutor model','Answer or call a tool','purple','Decide what is missing','The model sees your question, instructions, context, tools and available chat history. It can reply immediately or request help. Results return to the model, which gets another chance to answer. This is the inner loop.','The scripted tutor asks for a source, opens the matched page, then answers. Three requests serve one question.','agent.py:773,802,835 turns.py:323'],
+['Tools','Requests and results','rust','Do one specific job','The app checks the tool against the lesson phase and runs it. A tool can search memory more deeply, open a page, calculate something or record progress. Its result can be much longer than the label in chat.','The first call requests search_materials with one result. The next asks read_material for page 1.','agent.py:841,893,923 tools/brain_tools.py:15'],
+['Course pages','Document search','rust','Find the source text','The page index searches files by words and optional local embeddings. It returns short passages with page references. The tutor can then open exactly the page it needs, including an image when appropriate.','The search returns page 1 of Probability’s sums.md. This is evidence from a file, separate from recall of a saved fact.','tools/materials.py:221,325,347 docindex.py:295'],
+['Page links','Other subjects','rust','Look for a useful analogy','A named-subject search can compare the matched pages with other courses using existing vectors. A suggestion is tentative. The tutor should inspect both pages before using the connection, then explain or reject it.','The search suggested filters.md in Signals. The sample tutor opened only sums.md, so the analogy stayed unverified.','links.py:49,80,110 tools/materials.py:358'],
+['Reply and save','Back to you','blue','Remember the right things','Text streams to you as it is generated. At the end the app saves the chat and checks for background extraction and shortening. Tools can update learner progress during a turn. Later, a wrap-up can add a lesson summary.','The short scripted response ends without triggering the usual 6,000-character extraction threshold. Its chat still gets saved.','agent.py:482,490,509,619 session.py:120']
+];
+const place=[[13,49],[13,17],[37,17],[61,17],[37,49],[61,49],[85,17],[85,49],[61,81],[37,81],[13,81],[85,81]];
+const phone=[[24,41.8],[24,9],[70,9],[24,25.4],[70,25.4],[70,41.8],[24,58.2],[70,58.2],[70,74.6],[24,74.6],[24,91],[70,91]];
+function icon(i){
+ const d=(shape,fill="none")=>'<path d="'+shape+'" fill="'+fill+'"/>';
+ const circ=(x,y,r,fill='var(--white)')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'"/>';
+ const lines=(x,y,n,len)=>Array.from({length:n},(_,j)=>d('M'+x+' '+(y+j*7)+'h'+(j===n-1?len*.6:len))).join('');
+ const f='var(--f)',c='currentColor',w='var(--white)';
+ const art=[
+ d('M17 10h56v34H17zM10 49l7-5h56l7 5v2H10z',f)+d('M21 14h48v26H21z',w)+d('M27 22l5 4-5 4m10 1h9M54 21a4 4 0 1 1 6 4q-2 1-2 4m0 4v.5'),
+ d('M16 13v30c0 11 56 11 56 0V13',f)+d('M16 13a28 8 0 1 0 56 0a28 8 0 1 0-56 0',w)+d('M16 23c0 11 56 11 56 0M16 33c0 11 56 11 56 0M24 22v1m0 9v1m0 9v1'),
+ d('M16 9h56v40H16z',w)+circ(31,23,7,f)+d('M20 41q1-15 11-10 10-5 11 10z',f)+d('M48 18h15m-15 6h9m-9 16V33h4v7m4 0V30h4v10m4 0V26h4v14',c),
+ d('M13 7h50v28H31l-10 8v-8h-8z',f)+lines(21,14,2,33)+d('M36 25h40v22h-6v6l-9-6H36z',w)+lines(42,32,2,25),
+ d('M44 10C37 0 26 4 24 12 14 10 9 19 12 25 4 33 12 44 20 43 23 51 33 56 40 50L44 46ZM46 10C53 0 64 4 66 12 76 10 81 19 78 25 86 33 78 44 70 43 67 51 57 56 50 50L46 46Z',w)+d('M25 12l7 10-12 10m12-10 2 16-14-6m14 6 6 12m26-38-8 10 12 10m-12-10-2 16 14-6m-14 6-6 12M32 22h26M34 38h22')+[[25,12],[32,22],[20,32],[34,38],[66,12],[58,22],[70,32],[56,38]].map(([x,y],j)=>circ(x,y,j%2?3.6:2.7,j%2?f:c)).join(''),
+ d('M19 11h40l11 10v31H19z',f)+d('M24 5h36l10 10v32H24Z',w)+d('M60 5v11h10M30 17h16M30 26l3 3 5-6m-8 13 3 3 5-6M43 27h18M43 37h15'),
+ d('M18 14h54M18 28h54M18 42h54')+circ(33,14,6,f)+circ(58,28,6,f)+circ(44,42,6,f),
+ d('M24 8h42v42H24z',f)+d('M30 14h30v30H30z',w)+[0,1,2,3].map(j=>d('M'+(33+j*8)+' 4v4m0 42v4M20 '+(17+j*8)+'h4m42 0h4')).join('')+d('M37 23l15-4v18l-15-3zM37 23l15 14m0-18L37 34')+[[37,23],[52,19],[37,34],[52,37]].map(p=>circ(...p,2.6,c)).join(''),
+ d('M14 18h62v31H14zM34 18v-8h22v8',f)+d('M14 19h62v12H14z',w)+d('M26 28h6v8h-6zM58 28h6v8h-6z',c)+d('M20 42h50'),
+ d('M12 12h28l5 6h31v31H12z',f)+d('M20 7h48v38H20z',w)+lines(27,13,3,34)+d('M12 49l6-22h62l-5 22z',f)+d('M29 37h18'),
+ d('M8 9h30v40H8zM52 9h30v40H52z',w)+lines(13,16,2,20)+lines(58,35,2,18)+d('M14 37h18M58 18h16M27 37Q44 38 45 28T62 18')+circ(27,37,3,f)+circ(62,18,3,f),
+ d('M16 8h54v37H16z',w)+lines(23,16,3,33)+circ(65,38,13,f)+d('M58 38l5 5 9-10')
+ ];
+ return '<svg aria-hidden="true" viewBox="0 0 90 58" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" fill="none">'+art[i]+'</svg>'
+}
+function sources(s){
+ return s.replace(/([a-z_]+(?:\/[a-z_]+)?\.py):(\d+(?:,\d+)*)/g,(_,file,lines)=>lines.split(',').map(n=>'<a href="../uniharness/'+file+'#L'+n+'">'+file+':'+n+'</a>').join(' '));
+}
+document.querySelectorAll('.src').forEach(el=>el.innerHTML=sources(el.textContent));
+function position(el,p){el.style.left=p[0]+'%';el.style.top=p[1]+'%'}
+let current=-1;
+const steps=cards.map(([title,sub,col],i)=>{
+ const b=document.createElement('button');b.className='node '+col+(i===4?' core':'');
+ b.innerHTML='<span class="n">'+String(i+1).padStart(2,'0')+'</span>'+icon(i)+'<b>'+title+'</b><small>'+sub+'</small>';
+ b.onclick=()=>select(i);$('scene').append(b);return b;
+});
+function layer(el){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('class','wires');svg.setAttribute('aria-hidden','true');el.prepend(svg);return svg;
+}
+const paths=layer($('scene'));
+function draw(){
+ const mobile=small.matches,p=mobile?phone:place;
+ steps.forEach((b,i)=>position(b,p[i]));
+ const w=paths.clientWidth,h=paths.clientHeight;
+ let html='';
+ function path(points,a,b,col,both=false){
+  const active=current===a||current===b;
+  const pts=points.map(([x,y])=>[x*w/100,y*h/100]);
+  const arrow=([x,y],[u,v])=>'<path transform="translate('+x+' '+y+') rotate('+Math.atan2(y-v,x-u)*180/Math.PI+')" d="M-6 -4L0 0 -6 4"/>';
+  const dash=col===rust?'5 4':col===blue?'1 5':'';
+  html+='<g stroke="'+col+'" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(active?2.7:1.65)+'" opacity="'+(current===-1||active?1:.27)+'"><path stroke-dasharray="'+dash+'" d="M'+pts.join(' L')+'"/>'+arrow(pts.at(-1),pts.at(-2))+(both?arrow(pts[0],pts[1]):'')+'</g>';
+ }
+ const line=(a,b,col=sea,both=false)=>{
+  const [x,y]=p[a],[u,v]=p[b],dx=u-x,dy=v-y;
+  const t=1/Math.max(Math.abs(dx)/(mobile?19.5:9.1),Math.abs(dy)/(mobile?6.1:11))+3/Math.hypot(dx*w/100,dy*h/100);
+  path([[x+dx*t,y+dy*t],[u-dx*t,v-dy*t]],a,b,col,both);
+ };
+ for(const i of [0,1,2,3])line(i,4);
+ line(4,5);line(5,7);line(6,7,purple);line(7,8,rust,true);line(8,9,rust,true);line(9,10,rust,true);
+ if(!mobile){
+  line(7,11,purple);line(4,8,rust,true);
+  path([[94.5,81],[97.5,81],[97.5,2],[61,2],[61,5.4]],11,3,blue);
+  path([[61,2],[13,2],[13,5.4]],11,1,blue);
+  path([[37,2],[37,5.4]],11,2,blue);
+ }else{
+  path([[90.5,58.2],[98,58.2],[98,91],[90.5,91]],7,11,purple);
+  path([[70,97.4],[70,99.2],[1.2,99.2],[1.2,25.4],[4,25.4]],11,3,blue);
+  path([[1.2,25.4],[1.2,9],[4,9]],11,1,blue);
+  path([[1.2,9],[1.2,1],[70,1],[70,2.6]],11,2,blue);
+  path([[90.5,27],[94,27],[94,73],[90.5,73]],4,8,rust,true);
+ }
+ paths.innerHTML=html;
+}
+function select(i){
+ current=i;
+ const entry=cards[i];
+ $('step').textContent=entry?'Part '+(i+1)+' of 12':'The big picture';
+ $('name').textContent=entry?entry[3]:'Which part is the “brain”?';
+ $('description').textContent=entry?entry[4]:'The tutor writes the reply. The knowledge store keeps ideas. The learner record tracks your progress. A local graph connects them with past chats and finds what’s useful for this question.';
+ $('example').innerHTML='<span class="type">'+(entry?'In our example':'Try the walkthrough')+'</span>'+(entry?entry[5]:'A Probability question brings back a mistake and a familiar idea from Signals. Follow the numbered parts, then try the graph below.');
+ $('files').innerHTML=entry?sources(entry[6]):'<a href="#recall">Skip to the memory experiment ↓</a>';
+ $('prev').disabled=i<0;$('overview').hidden=i<0;
+ $('next').textContent=i<0?'Start tour →':i===11?'Try recall ↓':'Next →';
+ steps.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));draw();
+}
+$('prev').onclick=()=>select(current-1);$('overview').onclick=()=>select(-1);
+$('next').onclick=()=>current===11?location.hash='recall':select(current+1);
+select(-1);
+const records=[
+ ['Probability','Course','blue','A broad subject groups related concepts and exams. It can relay a match but cannot start one.'],
+ ['Signals','Course','blue','This subject holds a previous lesson and a separate record of practice.'],
+ ['Convolution','Concept','sea','Practised in Signals. The saved plan says this operation helps you understand sums of variables.'],
+ ['Sum of variables','Concept','sea','The central Probability concept connects the formula to the earlier mistake, exam and prerequisite.'],
+ ['Adding densities','Mistake','rust','The learner tried adding two densities point by point. For a sum of independent variables with densities, the tutor needs to check that confusion.'],
+ ['January quiz','Exam','blue','The saved quiz lists “Sum of variables” among its topics. This link can bring a relevant assessment into view.'],
+ ['Filter lesson','Lesson','blue','A past Signals chat both taught facts and recorded practice on convolution.'],
+ ['Pair contributions','Fact','purple','For each possible total, convolution combines the contributions of pairs that give that total.'],
+ ['Filter output','Fact','purple','In a linear time-invariant system the output is the convolution of the input and the impulse response.'],
+ ['Filtering','Concept','sea','This topic appeared in a stored fact. There is no test record for it yet.'],
+ ['Density rule','Fact','purple','For independent continuous random variables with densities, the density of their sum is the convolution of the two densities.'],
+ ['sums.md','Source','rust','A source reference attached to the fact. The tutor can use it to locate the original passage.']
+];
+const edges=[
+ [1,2,'covers',.15],[0,3,'covers',.15],[4,3,'mistake',1],[5,0,'for',.15],[6,1,'in',.15],[6,2,'practised',.6],[7,2,'about',.8],[6,7,'taught',.5],[8,9,'about',.8],[6,8,'taught',.5],[10,3,'about',.8],[10,11,'from',.4],[8,7,'because',1],[2,3,'needed_for',.9],[5,3,'tests',.6]
+];
+const desktopGraph=[[34,87],[64,87],[64,51],[34,51],[11,48],[11,87],[89,70],[64,16],[89,38],[89,10],[34,16],[11,16]];
+const phoneGraph=[[83,27],[83,52],[50,52],[50,27],[17,27],[83,9],[83,72],[50,72],[50,91],[17,91],[50,9],[17,9]];
+const results=[
+ [[0,0,0,0,0,0,0,0,0,0,1,0],[0,0,0,.481,0,0,0,0,0,0,1,.240],[.027,0,.165,.481,.183,.110,0,0,0,0,1.228,.240],[.037,.01,.165,.851,.183,.112,.042,.056,0,0,1.228,.295]],
+ [[0,0,.359,.477,.462,.484,.349,.375,.354,.364,1,.394],[.071,.045,.758,1.662,.643,.593,.619,.745,.860,.503,1.279,.634],[.148,.088,1.382,2.148,1.094,.870,.940,1.186,1.193,.702,1.721,.701],[.201,.148,1.807,3.089,1.279,.987,1.293,1.630,1.613,.832,1.892,.807]]
+];
+const notes=[
+ ['<b>One direct match.</b> “Independent” finds the density rule. The source, your earlier mistake and the Signals lesson are still out of reach.',
+ '<b>The rule has two neighbors.</b> It belongs to the concept “Sum of variables” and points to the source sums.md. Both get some of its score.',
+ '<b>The old mistake surfaces.</b> The concept connects to the misconception, the quiz and a prerequisite called convolution. That prerequisite crosses into Signals.',
+ '<b>One more step reaches the lesson.</b> New links lead to an earlier Signals chat and a fact about pairs. Some relevance flows back to the initial match.',
+ '<b>Five items make the brief.</b> One fact, two concepts, a mistake and a source clear the cutoff. The old lesson was reached, but its score was too low to send.'],
+ ['<b>Ten direct matches.</b> The local embedding model ranks every eligible item in this tiny example. Only course hubs are excluded. The density rule ranks first on both lists.',
+ '<b>The center shifts.</b> “Sum of variables” receives contributions from several neighbors. It now ranks above the density rule.',
+ '<b>Both subjects contribute.</b> The prerequisite joins Signals to Probability. Multiple paths add to the score of each concept.',
+ '<b>Scores accumulate.</b> The sum concept finishes at 3.089. This measures relevance inside this example. It says nothing about how well you know the topic.',
+ '<b>Ten items make the brief.</b> All eligible records pass here, including a past lesson and the quiz. The extra text raises the memory estimate from about 142 to 265 tokens.']
+];
+let mode=0,round=0,chosen=10;
+function briefText(hybrid){
+ const parts=['## Facts already in their memory',
+ '[n4] (fact) '+records[10][3]+'  · probability · learner: Sum of variables shaky'];
+ if(hybrid)parts.push('[n1] (fact) For each possible total, convolution combines all pairs of contributions that give that total.  · signals · learner: Convolution learning',
+ '[n2] (fact) '+records[8][3]+'  · signals',
+ '[c3] n2 ⇒ n1: Each shifted copy contributes to the output sample.');
+ parts.push('','## Their state on these concepts',
+ '- Sum of variables: probability: shaky (0.0) · builds on: Convolution',
+ '- Convolution: signals: learning (0.405)');
+ if(hybrid)parts.push('- Filtering: not tested yet');
+ parts.push('','## Misconceptions caught before (check they\'re gone)','- [Sum of variables] Tried adding the two densities point by point.');
+ if(hybrid)parts.push('','## Past lessons on this','- 2026-12-28 · A lesson on filters');
+ parts.push('','## Sources it came from (cite these)','- sums.md (probability/materials/sums.md)');
+ if(hybrid)parts.push('','## Related deadlines','- Quiz 2027-01-15: Sum of variables');
+ return parts.join('\n');
+}
+const graph=$('graph'),wires=layer(graph);
+const dots=records.map(([label,type,col],i)=>{
+ const b=document.createElement('button');b.className='node '+col;
+ b.innerHTML='<span class="tag">'+type+'</span><b>'+label+'</b><small></small>';
+ b.onclick=()=>{chosen=i;paint()};graph.append(b);return b;
+});
+function paint(){
+ const p=small.matches?phoneGraph:desktopGraph,w=wires.clientWidth,h=wires.clientHeight;
+ const score=results[mode][Math.min(round,3)], cutoff=round===4?Math.max(...score)*.12:0;
+ const on=score.map((s,i)=>s>cutoff&&(round!==4||i>1));
+ $('explanation').innerHTML=notes[mode][round];
+ if(round===4)$('explanation').innerHTML+=' <a href="#packet" onclick="document.getElementById(\'packet\').open=true">Read the brief ↓</a>';
+ $('briefText').textContent=briefText(mode);
+ $('packetNote').textContent=(mode?'Words + meaning':'Words only')+' · about '+Math.floor(new TextEncoder().encode($('briefText').textContent).length/4)+' tokens of memory text. Change the search method above to compare.';
+ Array.from($('modes').children).forEach((b,i)=>b.setAttribute('aria-pressed',mode===i));
+ Array.from($('rounds').children).forEach((b,i)=>b.setAttribute('aria-pressed',round===i));
+ dots.forEach((b,i)=>{
+   position(b,p[i]);b.setAttribute('aria-pressed',chosen===i);b.className='node '+records[i][2]+(on[i]?' on':' off');
+   b.lastChild.textContent=round===4?(on[i]?'Included':'Left out'):score[i]?score[i].toFixed(3):'—';
+ });
+ wires.innerHTML=edges.map(([a,b,kind,weight])=>{
+  let [x,y]=p[a],[u,v]=p[b];
+  const hit=chosen===a||chosen===b,hot=on[a]&&on[b];
+  const path='M'+x*w/100+' '+y*h/100+'L'+u*w/100+' '+v*h/100;
+  return '<path d="'+path+'" fill="none" stroke="'+(hit?purple:hot?sea:'#b6c4be')+'" stroke-width="'+(hit?3:1+weight)+'" stroke-dasharray="'+(hot?'none':'5 5')+'"/>';
+ }).join('');
+ const label=(x,y,t)=>'<text text-anchor="middle" class="bridge-label" x="'+x+'%" y="'+y+'%">'+t+'</text>';
+ wires.innerHTML+=small.matches?label(50,40,'Prerequisite'):label(49,51.8,w<815?'Needs':'Prerequisite')+label(34,34,'About')+label(64,34,'About')+label(34,70,'Covers')+label(64,70,'Covers');
+ const links=edges.filter(([a,b])=>chosen===a||chosen===b);
+ const human={covers:'covers',mistake:'is a mistake about',for:'belongs to',in:'took place in',practised:'practised',about:'concerns',taught:'taught',from:'comes from',because:'supports',needed_for:'is needed for',tests:'tests'};
+ $('part').innerHTML='<div><div class="type">'+records[chosen][1]+' · Score '+score[chosen].toFixed(3)+'</div><h3>'+records[chosen][0]+'</h3><p class="explain">'+records[chosen][3]+'</p></div><div><div class="type">Links and weights</div><ul>'+links.map(([a,b,k,weight])=>'<li>'+records[a][0]+' <b>'+human[k]+'</b> '+records[b][0]+' · '+weight+'</li>').join('')+'</ul></div>';
+}
+Array.from($('modes').children).forEach((b,i)=>b.onclick=()=>{mode=i;paint()});
+Array.from($('rounds').children).forEach((b,i)=>b.onclick=()=>{round=i;chosen=[10,3,4,6,mode?3:10][round];paint()});
+paint();
+new ResizeObserver(draw).observe($('scene'));new ResizeObserver(paint).observe(graph);
+$('requests').innerHTML=[['1 · Question',379,'10,355'],['2 · Search results',730,'10,706'],['3 · Open page',868,'10,845']].map(([t,n,total])=>'<div class="amount"><span>'+t+'</span><b>≈ '+total+'</b></div><div class="meter">'+[5218,4757,n].map((v,i)=>'<i class="'+['sea','purple','rust'][i]+'" style="width:'+100*v/10844+'%"></i>').join('')+'</div>').join('');
+const nav=Array.from(document.querySelectorAll('nav a'));
+function track(){
+ const here=nav.filter(a=>document.querySelector(a.hash).getBoundingClientRect().top<146).at(-1)||nav[0];
+ nav.forEach(a=>a===here?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+}
+addEventListener('scroll',track,{passive:true});track();
+</script>
+</body>
+</html>

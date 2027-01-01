@@ -54,7 +54,6 @@ def test_the_instructions_do_not_change_between_messages(cfg, monkeypatch):
     a = Agent(cfg, be)
     a.materials.create("Optics")
     a.session.course = "optics"
-    a.session.assessment = {"goal": "g"}  # a lesson is under way
     list(a.send("hello there"))
     a.learner.record("optics", "Snell's law", "correct")
     a.brain.add_node("Snell's law: n1 sin θ1 = n2 sin θ2.", concepts=["Snell's law"], course="optics")
@@ -84,7 +83,6 @@ def test_notes_only_say_what_is_new(cfg, monkeypatch):
     a.learner.record("optics", "Snell's law", "correct")
     a.brain.add_node("Snell's law: n1 sin θ1 = n2 sin θ2.", concepts=["Snell's law"], course="optics")
     a.session.parked = [{"text": "why is the sky blue"}]
-    a.session.assessment = {"goal": "g"}  # a lesson is under way
     for t in ("snell's law please", "more on snell's law"):
         list(a.send(t))
     note = be.turns[1]["content"][0]["text"]

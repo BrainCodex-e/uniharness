@@ -7,7 +7,6 @@ import queue
 import subprocess
 import threading
 
-from . import __version__
 from .backends import turn_choice
 from .cli_agents import codex_context_window, user_prompt
 from .llm import Usage
@@ -82,7 +81,7 @@ class CodexThread:
                 self.send(id=msg["id"], error={"code": -32601, "message": "Unsupported request"})
 
     def start(self, model, system, tools):
-        self.request(1, "initialize", {"clientInfo": {"name": "uniharness", "version": __version__},
+        self.request(1, "initialize", {"clientInfo": {"name": "uniharness", "version": "0.1.0"},
                                        "capabilities": {"experimentalApi": True}})
         self.send(method="initialized", params={})
         result = self.request(2, "thread/start", {

@@ -158,8 +158,6 @@ def t_map(args, ctx: ToolContext) -> ToolResult:
     if kind and not (old and ctx.materials.kind(s.course)):  # on a redraw, what the learner chose stays
         ctx.materials.set_kind(s.course, kind)
     ctx.learner.save()
-    if s.phase == "probe":
-        s.phase = "teach"  # only a subject measured before gets here from the check
     nxt = CM.next_units(cmap)
     return ToolResult(
         f"Syllabus saved ({len(cmap['units'])} units). Give a short outline and recommend {nxt[0]['title'] if nxt else 'review'}. "

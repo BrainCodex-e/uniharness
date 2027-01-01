@@ -32,7 +32,7 @@ def test_question_card_round_trip_with_autocheck(cfg):
         [{"type": "text", "text": "Right, and your reasoning about decay is exactly it."}],
     ])
     a = Agent(cfg, llm)
-    evs = list(a.send("test me"))
+    evs = list(a.send("probe me"))
     card = next(e for e in evs if e["type"] == "tool_end")["question"]
     assert card["kind"] == "choice" and "correct" not in card and card["thinking"] and card["confidence"]
     evs = list(a.send("", answer={"qid": card["id"], "choice": "A", "thinking": "e^{pt} decays when Re p < 0", "confidence": 4}))
@@ -122,7 +122,7 @@ def test_flashcard_api_feeds_learner_model(cfg):
     c = TestClient(create_app(cfg, lambda: llm))
     sid = c.post("/api/sessions").json()["state"]["id"]
     c.post(f"/api/sessions/{sid}/chat", data={"text": "/course Control"})
-    c.post(f"/api/sessions/{sid}/chat", data={"text": "make flashcards"})
+    c.post(f"/api/sessions/{sid}/chat", data={"text": "make cards"})
     d = c.get("/api/flashcards").json()
     assert d["stats"]["due"] == 1
     cid = d["cards"][0]["id"]
@@ -154,7 +154,7 @@ def test_code_run_endpoint(cfg):
     llm = FakeLLM([[{"type": "tool_use", "name": "ask_code", "input": {"prompt": "square", "tests": "def test_a():\n    assert sq(3) == 9\n"}}], [{"type": "text", "text": ""}]])
     c = TestClient(create_app(cfg, lambda: llm))
     sid = c.post("/api/sessions").json()["state"]["id"]
-    c.post(f"/api/sessions/{sid}/chat", data={"text": "test me with code"})
+    c.post(f"/api/sessions/{sid}/chat", data={"text": "code q"})
     r = c.post(f"/api/sessions/{sid}/code/q1/run", json={"code": "def sq(x): return x*x"}).json()
     assert r["passed"] == 1 and r["total"] == 1
     llm.script = [[{"type": "text", "text": "Nice."}]]

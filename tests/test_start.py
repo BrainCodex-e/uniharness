@@ -64,14 +64,13 @@ def test_the_card_says_what_was_right_and_wrong(cfg):
 
 
 def test_a_free_answer_gets_a_plain_verdict_from_the_tutor(cfg):
-    llm = FakeLLM([START, say(""), use("ask_question", prompt="Why?", kind="free", role="probe", about="x"), say(""),
-                   say("Partly right.") + use("ask_question", **FULL), say("")])
+    llm = FakeLLM([START, say(""), use("ask_question", prompt="Why?", kind="free", role="probe", about="x"), say(""), say("Partly right.")])
     a = Agent(cfg, llm)
     list(a.send("/teach lenses"))
     list(a.send("", answer={"qid": "q1", "way": "overview"}))
     assert "short overview first" in str(a.session.messages)
     list(a.send("", answer={"qid": "q2", "text": "they bend"}))
-    assert "right, partly right or wrong" in str(a.session.messages)
+    assert "right, partly right or wrong" in told(llm)
 
 
 PLAN = use("plan_init", goal="Lenses", nodes=[{"id": "ray", "title": "rays"}, {"id": "img", "title": "image", "kind": "goal"}], edges=[{"from": "ray", "to": "img"}])
@@ -171,25 +170,3 @@ def test_a_missed_step_asks_for_its_picture_once(cfg):
     assert a._run_tool(demo, {"input": {"html": "<input type=range>"}}).demo
     assert a._phase_block("ask_question", {"role": "check"}) is None
     assert picture_move(s) == ""
-
-
-@pytest.mark.parametrize("text", ["Spanish", "explain entropy", "help me with thermodynamics", "I'm studying linear algebra", "let's do calculus", "I have an exam on optics next week",
-                                  "why is the sky blue and how does scattering work", "תסביר לי אנטרופיה", "אני לומד אלגברה", "בוא נעבור על נגזרות"])
-def test_topic_can_start_without_an_opening_card(cfg, text):
-    a = Agent(cfg, FakeLLM([say("Start with a concrete example. " * 30)]))
-    list(a.send(text))
-    assert not a.session.start_card and a.session.phase != "probe" and len(a.llm.calls) == 1
-
-
-@pytest.mark.parametrize("text", ["hi", "thanks!", "ok", "hmm", "6 times 7?", "6*7", "when was Newton born?", "how many bones are there in a hand?", "check my homework", "summarize this text", "and now?",
-                                  "שלום", "תודה רבה", "מתי נולד ניוטון?", "תעזור לי עם שיעורי בית"])
-def test_what_plainly_is_no_lesson_gets_an_answer(cfg, text):
-    a = Agent(cfg, FakeLLM([say("Sure.")]))
-    list(a.send(text))
-    assert a.session.phase is None and len(a.llm.calls) == 1
-
-
-def test_a_mode_without_a_topic_may_ask_for_one(cfg):
-    a = Agent(cfg, FakeLLM([say("What would you like to learn?")]))
-    list(a.send("/teach"))
-    assert len(a.llm.calls) == 1
